@@ -19,6 +19,11 @@ export function createAuthApi(http = defaultHttp) {
       data(http.post('/auth/register', { fullName, email, password })),
     /** 200 `{ customer }` + HttpOnly session cookie. */
     signIn: ({ email, password }) => data(http.post('/auth/login', { email, password })),
+    /** 200 `{ customer }` + HttpOnly session cookie via verified Firebase Google token. */
+    signInGoogle: ({ idToken }, options) => data(http.post('/auth/google', { idToken }, options)),
+    /** 200 `{ linked: true }` after password verification + verified Firebase Google token. */
+    linkGoogle: ({ idToken, password }, options) =>
+      data(http.post('/auth/google/link', { idToken, password }, options)),
     /** 200 `{ signedOut: true }`; succeeds when already signed out. */
     signOut: () => data(http.post('/auth/logout')),
     /** 200 `{ customer }`; 401 when the session has ended. */

@@ -61,14 +61,28 @@ describe('client vercel.json', () => {
     expect(headersFor('/')['Content-Security-Policy']).toContain("connect-src 'self'");
   });
 
-  it('sends the security headers on every path', () => {
-    for (const path of ['/', '/shop', '/bag', '/assets/x.js']) {
+  it('sends the security headers on every path and isolates admin CSP/COOP from Google auth', () => {
+    for (const path of ['/', '/shop', '/bag', '/account/sign-in', '/assets/x.js']) {
       const headers = headersFor(path);
       expect(headers['Content-Security-Policy']).toContain("frame-ancestors 'none'");
+      expect(headers['Content-Security-Policy']).toContain('https://apis.google.com');
+      expect(headers['Content-Security-Policy']).toContain(
+        'https://identitytoolkit.googleapis.com',
+      );
+      expect(headers['Content-Security-Policy']).toContain('https://securetoken.googleapis.com');
+      expect(headers['Content-Security-Policy']).toContain('https://ayra-jwellery.firebaseapp.com');
       expect(headers['X-Content-Type-Options']).toBe('nosniff');
       expect(headers['X-Frame-Options']).toBe('DENY');
       expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
+      expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin-allow-popups');
+    }
+    for (const adminPath of ['/admin', '/admin/login', '/admin/products']) {
+      const headers = headersFor(adminPath);
       expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+      expect(headers['Content-Security-Policy']).toContain("script-src 'self';");
+      expect(headers['Content-Security-Policy']).toContain("connect-src 'self';");
+      expect(headers['Content-Security-Policy']).not.toContain('googleapis.com');
+      expect(headers['Content-Security-Policy']).not.toContain('firebaseapp.com');
     }
     expect(headersFor('/assets/index-abc.js')['Cache-Control']).toContain('immutable');
   });

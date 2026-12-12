@@ -4,7 +4,9 @@
  * auth screens that would loop) falls back to the account overview. Prevents open redirects.
  */
 export const DEFAULT_RETURN_PATH = '/account';
-const AUTH_PATHS = [
+const EXCLUDED_PATHS = [
+  '/admin',
+  '/api',
   '/account/sign-in',
   '/account/register',
   '/account/forgot-password',
@@ -24,7 +26,15 @@ export function safeReturnPath(value, fallback = DEFAULT_RETURN_PATH) {
     return fallback;
   }
   if (url.origin !== 'https://storefront.invalid') return fallback;
-  if (AUTH_PATHS.some((path) => url.pathname === path || url.pathname.startsWith(`${path}/`))) {
+  let pathname;
+  try {
+    const decoded = new URL(decodeURIComponent(url.pathname), url.origin);
+    if (decoded.origin !== url.origin) return fallback;
+    pathname = decoded.pathname.toLowerCase();
+  } catch {
+    return fallback;
+  }
+  if (EXCLUDED_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
     return fallback;
   }
   return `${url.pathname}${url.search}${url.hash}`;

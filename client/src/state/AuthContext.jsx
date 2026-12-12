@@ -39,6 +39,7 @@ export function AuthProvider({ children, api = defaultAuthApi }) {
     error: null,
   });
   const versionRef = useRef(0);
+  const changingSession = useRef(false);
   // Counts sign-ins completed in this tab. Commerce uses it to merge guest data only after an
   // explicit sign-in here — never on a session restore or another tab's sign-in.
   const [signInSerial, setSignInSerial] = useState(0);
@@ -113,33 +114,67 @@ export function AuthProvider({ children, api = defaultAuthApi }) {
     setState(next);
   }, []);
 
-  const signIn = useCallback(
-    async ({ email, password }) => {
-      const data = await api.signIn({ email, password });
-      const customer = customerFrom(data);
-      if (!customer) {
-        // Not a customer session (e.g. an administrator response): never grant account access.
-        throw new HttpError({ message: 'Not a customer account', status: 403, code: 'FORBIDDEN' });
-      }
-      settle({ status: AUTH_STATUS.SIGNED_IN, customer, expired: false, error: null });
-      setSignInSerial((value) => value + 1);
-      announce();
-      return customer;
-    },
-    [api, settle, announce],
+  const changeSession = useCallback(async (operation) => {
+    if (changingSession.current) {
+      throw new HttpError({ message: 'An authentication request is pending', code: 'AUTH_BUSY' });
+    }
+    changingSession.current = true;
+    try {
+      return await operation();
+    } finally {
+      changingSession.current = false;
+    }
+  }, []);
+
+  const completeSignIn = useCallback(
+    (send) =>
+      changeSession(async () => {
+        const version = versionRef.current;
+        const data = await send();
+        const customer = customerFrom(data);
+        if (!customer || (customer.role !== undefined && customer.role !== 'customer')) {
+          // Not a customer session (e.g. an administrator response): never grant account access.
+          throw new HttpError({
+            message: 'Not a customer account',
+            status: 403,
+            code: 'FORBIDDEN',
+          });
+        }
+        if (versionRef.current !== version) return null;
+        settle({ status: AUTH_STATUS.SIGNED_IN, customer, expired: false, error: null });
+        setSignInSerial((value) => value + 1);
+        announce();
+        return customer;
+      }),
+    [changeSession, settle, announce],
   );
 
-  const signOut = useCallback(async () => {
-    try {
-      await api.signOut();
-    } catch (error) {
-      // The server did not confirm revocation: re-check rather than pretend.
-      await refresh();
-      throw error;
-    }
-    settle({ status: AUTH_STATUS.SIGNED_OUT, customer: null, expired: false, error: null });
-    announce();
-  }, [api, settle, announce, refresh]);
+  const signIn = useCallback(
+    ({ email, password }) => completeSignIn(() => api.signIn({ email, password })),
+    [api, completeSignIn],
+  );
+
+  const signInGoogle = useCallback(
+    (authorize, signal) =>
+      completeSignIn(() => authorize((idToken) => api.signInGoogle({ idToken }, { signal }))),
+    [api, completeSignIn],
+  );
+
+  const signOut = useCallback(
+    () =>
+      changeSession(async () => {
+        try {
+          await api.signOut();
+        } catch (error) {
+          // The server did not confirm revocation: re-check rather than pretend.
+          await refresh();
+          throw error;
+        }
+        settle({ status: AUTH_STATUS.SIGNED_OUT, customer: null, expired: false, error: null });
+        announce();
+      }),
+    [changeSession, api, settle, announce, refresh],
+  );
 
   /** Called when an authenticated request answers 401: the session ended while in use. */
   const markExpired = useCallback(() => {
@@ -202,12 +237,23 @@ export function AuthProvider({ children, api = defaultAuthApi }) {
       signInSerial,
       refresh,
       signIn,
+      signInGoogle,
       signOut,
       markExpired,
       updateCustomer,
       withSession,
     }),
-    [state, signInSerial, refresh, signIn, signOut, markExpired, updateCustomer, withSession],
+    [
+      state,
+      signInSerial,
+      refresh,
+      signIn,
+      signInGoogle,
+      signOut,
+      markExpired,
+      updateCustomer,
+      withSession,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

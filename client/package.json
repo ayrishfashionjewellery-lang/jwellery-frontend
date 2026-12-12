@@ -14,6 +14,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.8",
+    "@firebase/auth": "^1.13.12",
     "@jewellery/admin": "^0.0.0",
     "@jewellery/shared": "^0.0.0",
     "gsap": "3.14.1",

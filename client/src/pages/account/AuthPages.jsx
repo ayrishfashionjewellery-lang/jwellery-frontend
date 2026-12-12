@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import FormMessage from '../../components/account/FormMessage.jsx';
+import { GoogleSignIn } from '../../components/account/GoogleAuthentication.jsx';
 import { ErrorSummary } from '../../components/checkout';
 import { FormField, PasswordInput, TextInput } from '../../components/forms';
 import { Container } from '../../components/layout';
@@ -206,11 +207,21 @@ export function SignInPage() {
         <>
           <Link to="/account/forgot-password">Forgot your password?</Link>
           <span>
-            New here? <Link to="/account/register">Create an account</Link>
+            New here?{' '}
+            <Link
+              to={
+                returnTo === '/account'
+                  ? '/account/register'
+                  : `/account/register?returnTo=${encodeURIComponent(returnTo)}`
+              }
+            >
+              Create an account
+            </Link>
           </span>
         </>
       }
     >
+      <GoogleSignIn />
       <AuthForm
         name="signIn"
         fields={[SIGN_IN_EMAIL, CURRENT_PASSWORD]}
@@ -324,10 +335,12 @@ function ResendVerification({ initialEmail = '', compact = false }) {
 
 export function RegisterPage() {
   const auth = useAuth();
+  const [params] = useSearchParams();
+  const returnTo = safeReturnPath(params.get('returnTo'));
   const [registeredEmail, setRegisteredEmail] = useState(null);
   const doneRef = useFocusOnChange(registeredEmail);
 
-  if (auth.status === AUTH_STATUS.SIGNED_IN) return <Navigate to="/account" replace />;
+  if (auth.status === AUTH_STATUS.SIGNED_IN) return <Navigate to={returnTo} replace />;
 
   if (registeredEmail) {
     return (
@@ -357,10 +370,20 @@ export function RegisterPage() {
       intro="Create an account to manage your details. You will verify your email address before you sign in."
       footer={
         <span>
-          Already have an account? <Link to="/account/sign-in">Sign in</Link>
+          Already have an account?{' '}
+          <Link
+            to={
+              returnTo === '/account'
+                ? '/account/sign-in'
+                : `/account/sign-in?returnTo=${encodeURIComponent(returnTo)}`
+            }
+          >
+            Sign in
+          </Link>
         </span>
       }
     >
+      <GoogleSignIn />
       <AuthForm
         name="register"
         fields={[CONTACT_FIELDS[0], EMAIL, NEW_PASSWORD, CONFIRM_PASSWORD]}
