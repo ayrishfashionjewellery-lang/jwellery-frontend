@@ -140,8 +140,9 @@ test.describe('header layout across widths', () => {
 });
 
 test.describe('desktop mega menu', () => {
-  test.beforeEach(async ({ page }, info) => {
-    test.skip(!isDesktop(info), 'Desktop navigation only.');
+  test.skip(() => !isDesktop(test.info()), 'Desktop navigation only.');
+
+  test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });
 

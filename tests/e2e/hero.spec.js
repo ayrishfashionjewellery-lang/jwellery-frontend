@@ -390,7 +390,11 @@ test.describe('hero video playback — SYNTHETIC test clip (real decoding, not c
     await page.goto('/?hero-media=test');
     await waitForEntrance(page);
     for (const at of [1.5, 6]) {
-      await expect.poll(async () => (await videoState(page)).time).toBeGreaterThan(at);
+      // The second sample needs up to 4.5 seconds of playback after the first,
+      // so allow for browser scheduling and decoding within the enclosing test deadline.
+      await expect
+        .poll(async () => (await videoState(page)).time, { timeout: 10_000 })
+        .toBeGreaterThan(at);
       const contrast = await contrastBehindCopy(page);
       expect(contrast.headline, `headline at ${at}s`).toBeGreaterThanOrEqual(3);
       expect(contrast.eyebrow, `eyebrow at ${at}s`).toBeGreaterThanOrEqual(4.5);
