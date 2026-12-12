@@ -46,15 +46,25 @@ async function settleReveals(page) {
   await page.waitForTimeout(1200);
 }
 
+async function openSettledHomepage(page) {
+  await page.goto('/');
+  // These scans measure the page after the copy's entrance, at its final opacity.
+  await expect(page.getByTestId('cinematic-hero')).toHaveAttribute(
+    'data-entrance-complete',
+    'true',
+    { timeout: 6000 },
+  );
+}
+
 test.describe('axe: pages', () => {
   test('storefront homepage with header', async ({ page }) => {
-    await page.goto('/');
+    await openSettledHomepage(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoViolations(page);
   });
 
   test('storefront homepage, compact sticky header', async ({ page }) => {
-    await page.goto('/');
+    await openSettledHomepage(page);
     await addScrollRoom(page);
     await page.mouse.wheel(0, 500);
     await expect(page.getByTestId('site-header')).toHaveAttribute('data-compact', 'true');
