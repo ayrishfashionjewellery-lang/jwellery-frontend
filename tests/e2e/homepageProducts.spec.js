@@ -184,6 +184,8 @@ test.describe('Phase 05 — New Arrivals & Bestsellers', () => {
     baseURL,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1440', 'Full responsive width sweep');
+    // Eight independent viewport contexts plus a final full-page axe scan share the test budget.
+    test.setTimeout(60_000);
     const widths = [320, 390, 480, 768, 1024, 1280, 1440, 1920];
     for (const width of widths) {
       const ctx = await browser.newContext({ baseURL, viewport: { width, height: 900 } });

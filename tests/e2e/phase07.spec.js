@@ -161,6 +161,8 @@ test.describe('Phase 07 — Brand Story, Customer Trust & Lifestyle Gallery', ()
     baseURL,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1440', 'Cross-viewport Lifestyle Gallery check');
+    // Seven independent viewport contexts share the test budget.
+    test.setTimeout(60_000);
 
     for (const width of [1440, 1280, 1024, 768]) {
       const ctx = await browser.newContext({ baseURL, viewport: { width, height: 900 } });
