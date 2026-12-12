@@ -30,6 +30,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { MEDIA_ORIGIN, seedCatalogue } from './catalogueSeed.mjs';
+import { PHOTOGRAPHY_ORIGIN, seedPhotography } from './phase22bSeed.mjs';
+
+const photography = process.env.AYRA_PHASE22B_PHOTOGRAPHY === '1';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const backend = resolve(here, '../../../backend/src');
@@ -138,13 +141,13 @@ const config = testConfig({
   RATE_LIMIT_MAX: '100000',
   AUTH_RATE_LIMIT_WINDOW_MS: '1000',
   AUTH_RATE_LIMIT_MAX: '100',
-  CATALOGUE_MEDIA_ORIGINS: MEDIA_ORIGIN,
+  CATALOGUE_MEDIA_ORIGINS: photography ? PHOTOGRAPHY_ORIGIN : MEDIA_ORIGIN,
 });
 
 const database = createDatabase({
   uri,
   directConnection: true,
-  serverSelectionTimeoutMS: 1000,
+  serverSelectionTimeoutMS: photography ? 5000 : 1000,
   maxPoolSize: 5,
   logger: silentLogger,
 });
@@ -182,7 +185,22 @@ try {
   await User.db.db
     .collection(catalogueControlCollection)
     .updateOne({ _id: 'catalogue' }, { $setOnInsert: { revision: 0 } }, { upsert: true });
-  await seedCatalogue({ Category, Collection, Product, ProductVariant, Inventory });
+  if (photography) {
+    await seedPhotography({
+      cwd: resolve(backend, '..'),
+      database: DATABASE,
+      uri,
+      directory: dbpath,
+    });
+  } else {
+    await seedCatalogue({
+      Category,
+      Collection,
+      Product,
+      ProductVariant,
+      Inventory,
+    });
+  }
   if (!(await checkCommerceStorage())) throw new Error('Commerce storage is not ready');
 } catch (error) {
   // Never leave the disposable database behind when setup fails.
@@ -303,7 +321,10 @@ const control = createServer((req, res) => {
     return run(
       ProductVariant.collection
         .updateOne(
-          { publicId: url.searchParams.get('variant'), sku: { $regex: /^SYN-/ } },
+          {
+            publicId: url.searchParams.get('variant'),
+            sku: { $regex: /^SYN-/ },
+          },
           { $set: { pricePaise: paise } },
         )
         .then((result) => [result.matchedCount ? 200 : 404, { ok: result.matchedCount > 0 }]),
@@ -318,7 +339,10 @@ const control = createServer((req, res) => {
     return run(
       ProductVariant.collection
         .updateOne(
-          { publicId: url.searchParams.get('variant'), sku: { $regex: /^SYN-/ } },
+          {
+            publicId: url.searchParams.get('variant'),
+            sku: { $regex: /^SYN-/ },
+          },
           { $set: set },
         )
         .then((result) => [result.matchedCount ? 200 : 404, { ok: result.matchedCount > 0 }]),
@@ -373,7 +397,9 @@ const control = createServer((req, res) => {
       Promise.all([User.findOne({ email }), syntheticVariant(variantId)]).then(
         async ([user, variant]) => {
           if (!user || !variant) return [404, { ok: false }];
-          const product = await Product.collection.findOne({ _id: variant.productId });
+          const product = await Product.collection.findOne({
+            _id: variant.productId,
+          });
           const unitPricePaise = Number(url.searchParams.get('paise')) || variant.pricePaise;
           const quantity = 2;
           const subtotal = unitPricePaise * quantity;
@@ -399,7 +425,11 @@ const control = createServer((req, res) => {
                 lineSubtotalPaise: subtotal,
               },
             ],
-            contact: { fullName: 'Synthetic Customer', email, mobile: '+919876543210' },
+            contact: {
+              fullName: 'Synthetic Customer',
+              email,
+              mobile: '+919876543210',
+            },
             deliveryAddress: {
               line1: '1 Synthetic Street',
               city: 'Testpur',

@@ -15,8 +15,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  */
 export function useAccountResource(owner, load, reconcile) {
   const [attempt, setAttempt] = useState(0);
-  const [settled, setSettled] = useState({ owner: null, attempt: -1, data: null, error: null });
+  const [settled, setSettled] = useState({
+    owner: null,
+    attempt: -1,
+    data: null,
+    error: null,
+  });
   const ownerRef = useRef(owner);
+  const updatesRef = useRef(0);
   const queueRef = useRef(Promise.resolve());
   const loadRef = useRef(load);
   const reconcileRef = useRef(reconcile);
@@ -30,13 +36,23 @@ export function useAccountResource(owner, load, reconcile) {
   useEffect(() => {
     if (!owner) return undefined;
     const controller = new AbortController();
+    const updatesAtStart = updatesRef.current;
     loadRef.current({ signal: controller.signal }).then(
       (data) => {
-        if (!controller.signal.aborted) setSettled({ owner, attempt, data, error: null });
+        if (controller.signal.aborted) return;
+        setSettled((previous) =>
+          previous.owner === owner && previous.data?.revision > data.revision
+            ? previous
+            : { owner, attempt, data, error: null },
+        );
       },
       (error) => {
         if (!controller.signal.aborted && error?.name !== 'AbortError') {
-          setSettled({ owner, attempt, data: null, error });
+          setSettled((previous) =>
+            previous.owner === owner && previous.data && updatesRef.current !== updatesAtStart
+              ? previous
+              : { owner, attempt, data: null, error },
+          );
         }
       },
     );
@@ -46,6 +62,7 @@ export function useAccountResource(owner, load, reconcile) {
   /** Applies an authoritative response for `forOwner` unless it is stale. */
   const apply = useCallback((forOwner, data) => {
     if (ownerRef.current !== forOwner) return false;
+    updatesRef.current += 1;
     setSettled((previous) => {
       if (previous.owner !== forOwner) return { owner: forOwner, attempt: -2, data, error: null };
       if (previous.data && data.revision < previous.data.revision) return previous;

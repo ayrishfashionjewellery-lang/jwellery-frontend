@@ -29,7 +29,11 @@ describe('HTTP client (MOCKED fetch)', () => {
     expect(result.data).toEqual({ a: 1 });
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('/api/v1/me');
-    expect(init).toMatchObject({ method: 'PATCH', credentials: 'same-origin', cache: 'no-store' });
+    expect(init).toMatchObject({
+      method: 'PATCH',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
     expect(init.headers['Content-Type']).toBe('application/json');
     expect(init.body).toBe('{"fullName":"A"}');
   });
@@ -38,14 +42,22 @@ describe('HTTP client (MOCKED fetch)', () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(
         429,
-        { success: false, error: { code: 'RATE_LIMITED', message: 'x' }, requestId: 'r2' },
+        {
+          success: false,
+          error: { code: 'RATE_LIMITED', message: 'x' },
+          requestId: 'r2',
+        },
         { 'Retry-After': '120' },
       ),
     );
     const http = createHttpClient({ fetchImpl });
     const error = await http.post('/auth/login', {}).catch((e) => e);
     expect(error).toBeInstanceOf(HttpError);
-    expect(error).toMatchObject({ status: 429, code: 'RATE_LIMITED', requestId: 'r2' });
+    expect(error).toMatchObject({
+      status: 429,
+      code: 'RATE_LIMITED',
+      requestId: 'r2',
+    });
     expect(error.retryAfter).toBe(120);
     expect(describeHttpError(error).message).toMatch(/wait about 2 minute/);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -78,7 +90,9 @@ describe('HTTP client (MOCKED fetch)', () => {
 
     failing.mockClear();
     for (const call of [() => http.post('/auth/login', {}), () => http.patch('/me', {})]) {
-      await expect(call()).rejects.toMatchObject({ code: HTTP_ERROR_CODES.NETWORK_ERROR });
+      await expect(call()).rejects.toMatchObject({
+        code: HTTP_ERROR_CODES.NETWORK_ERROR,
+      });
     }
     await expect(http.delete('/x')).rejects.toBeInstanceOf(HttpError);
     expect(failing).toHaveBeenCalledTimes(3);
@@ -94,12 +108,44 @@ describe('HTTP client (MOCKED fetch)', () => {
         }),
     );
     const http = createHttpClient({ fetchImpl: hanging, timeoutMs: 10 });
-    await expect(http.post('/auth/login', {})).rejects.toMatchObject({ code: 'TIMEOUT' });
+    await expect(http.post('/auth/login', {})).rejects.toMatchObject({
+      code: 'TIMEOUT',
+    });
 
     const controller = new AbortController();
-    const pending = http.get('/auth/session', { signal: controller.signal, timeout: 10_000 });
+    const pending = http.get('/auth/session', {
+      signal: controller.signal,
+      timeout: 10_000,
+    });
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('times out a stalled response body and keeps caller cancellation active after headers', async () => {
+    let startBody;
+    const fetchImpl = vi.fn(async (_url, { signal }) => ({
+      json: () => {
+        startBody?.();
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          }),
+        );
+      },
+    }));
+    const http = createHttpClient({ fetchImpl, timeoutMs: 20 });
+    await expect(http.post('/auth/login', {})).rejects.toMatchObject({
+      code: 'TIMEOUT',
+    });
+    const controller = new AbortController();
+    const bodyStarted = new Promise((resolve) => {
+      startBody = resolve;
+    });
+    const pending = http.get('/auth/session', { signal: controller.signal });
+    await bodyStarted;
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it('maps validation details to known fields only', () => {
@@ -119,7 +165,11 @@ describe('HTTP client (MOCKED fetch)', () => {
   });
 
   it('describes unexpected failures without raw server text', () => {
-    const error = new HttpError({ status: 500, code: 'INTERNAL_ERROR', message: 'E11000 dup' });
+    const error = new HttpError({
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      message: 'E11000 dup',
+    });
     const described = describeHttpError(error);
     expect(described.message).not.toMatch(/E11000/);
     expect(describeHttpError(new HttpError({ code: 'CSRF_REJECTED' })).message).toMatch(
@@ -198,8 +248,16 @@ describe('link tokens', () => {
 
   it('reads the fragment token and returns a path without it', () => {
     expect(
-      readLinkToken({ pathname: '/account/verify-email', search: '?a=1', hash: `#token=${TOKEN}` }),
-    ).toEqual({ token: TOKEN, present: true, cleanedPath: '/account/verify-email?a=1' });
+      readLinkToken({
+        pathname: '/account/verify-email',
+        search: '?a=1',
+        hash: `#token=${TOKEN}`,
+      }),
+    ).toEqual({
+      token: TOKEN,
+      present: true,
+      cleanedPath: '/account/verify-email?a=1',
+    });
   });
 
   it('accepts a query token for compatibility and rejects malformed ones', () => {

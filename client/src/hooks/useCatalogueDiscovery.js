@@ -31,7 +31,10 @@ import { useCatalogueRequest } from './useCatalogueRequest.js';
 const MAX_RESTORED_PAGES = 4;
 
 function lockedFor(context) {
-  return { category: context.lockedCategory, subcategory: context.lockedSubcategory };
+  return {
+    category: context.lockedCategory,
+    subcategory: context.lockedSubcategory,
+  };
 }
 
 function baseRequestFor(context, state) {
@@ -109,7 +112,11 @@ function appendUnique(existing, incoming) {
  */
 export function useLiveListing(context, state) {
   const baseRequest = baseRequestFor(context, state);
-  const baseKey = toListingParams({ ...baseRequest, page: 1, pageSize: PAGE_SIZE }).toString();
+  const baseKey = toListingParams({
+    ...baseRequest,
+    page: 1,
+    pageSize: PAGE_SIZE,
+  }).toString();
 
   const [anchor, setAnchor] = useState(() => ({
     baseKey,
@@ -122,10 +129,20 @@ export function useLiveListing(context, state) {
   }
 
   const head = useCatalogueRequest(
-    liveCatalogue.listing({ ...baseRequest, page: 1, pageSize: pages * PAGE_SIZE }),
+    liveCatalogue.listing({
+      ...baseRequest,
+      page: 1,
+      pageSize: pages * PAGE_SIZE,
+    }),
   );
 
-  const [more, setMore] = useState({ baseKey, items: [], meta: null, status: 'idle', error: null });
+  const [more, setMore] = useState({
+    baseKey,
+    items: [],
+    meta: null,
+    status: 'idle',
+    error: null,
+  });
   const moreState = more.baseKey === baseKey ? more : null;
   if (!moreState) setMore({ baseKey, items: [], meta: null, status: 'idle', error: null });
 
@@ -204,8 +221,10 @@ export function useLiveListing(context, state) {
   };
 
   const loadNextPage = (commitPage) => {
-    if (head.status !== 'success' || !hasMore || moreState?.status === 'loading') return;
-    const loadedPages = Math.ceil(items.length / PAGE_SIZE);
+    if (head.status !== 'success' || !hasMore || pendingRef.current) return;
+    // A backend page can overlap earlier rows after catalogue changes. Use its page, not the
+    // number of distinct cards, to advance the requested offset.
+    const loadedPages = moreState?.meta?.page ?? pages;
     const request = liveCatalogue.listing({
       ...baseRequest,
       page: loadedPages + 1,
@@ -217,17 +236,23 @@ export function useLiveListing(context, state) {
     pendingRef.current = handle;
     handle.promise.then(
       (data) => {
-        if (baseKeyRef.current !== requestKey) return;
+        if (baseKeyRef.current !== requestKey || pendingRef.current !== handle) return;
         pendingRef.current = null;
         setMore((prev) =>
           prev.baseKey !== requestKey
             ? prev
-            : { ...prev, items: appendUnique(prev.items, data.items), meta: data, status: 'idle' },
+            : {
+                ...prev,
+                items: appendUnique(prev.items, data.items),
+                meta: data,
+                status: 'idle',
+              },
         );
         commitPage(loadedPages + 1);
       },
       (error) => {
-        if (baseKeyRef.current !== requestKey || error?.name === 'AbortError') return;
+        if (baseKeyRef.current !== requestKey || pendingRef.current !== handle) return;
+        if (error?.name === 'AbortError') return;
         pendingRef.current = null;
         setMore((prev) =>
           prev.baseKey !== requestKey ? prev : { ...prev, status: 'error', error },
@@ -261,7 +286,11 @@ function useMockFilterPreview({ context, query, filters, open }) {
       open
         ? {
             status: 'success',
-            count: countMatchingProducts({ baseFilter: context.baseFilter, query, filters }),
+            count: countMatchingProducts({
+              baseFilter: context.baseFilter,
+              query,
+              filters,
+            }),
             facetGroups: buildFacetGroups(
               applyBaseContext(listAllCatalogueProducts(), context.baseFilter),
               filters,
@@ -336,7 +365,11 @@ export function useCatalogueDiscovery(context) {
   }, [searchParams]);
 
   const state = useMemo(
-    () => parseCatalogueSearchParams(searchParams, { defaultSort: context.defaultSort, isAllowed }),
+    () =>
+      parseCatalogueSearchParams(searchParams, {
+        defaultSort: context.defaultSort,
+        isAllowed,
+      }),
     [searchParams, context.defaultSort],
   );
 
@@ -446,7 +479,10 @@ export function useCatalogueDiscovery(context) {
   );
 
   const commitPage = useCallback(
-    (page) => commitState((current) => ({ ...current, page }), { replace: isLiveCatalogue }),
+    (page) =>
+      commitState((current) => ({ ...current, page }), {
+        replace: isLiveCatalogue,
+      }),
     [commitState],
   );
 

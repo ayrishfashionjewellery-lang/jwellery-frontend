@@ -62,10 +62,11 @@ function retryAfterSeconds(response) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-async function readJson(response) {
+async function readJson(response, signal) {
   try {
     return await response.json();
-  } catch {
+  } catch (error) {
+    if (signal.aborted || error?.name === 'AbortError') throw error;
     return undefined;
   }
 }
@@ -102,6 +103,7 @@ export function createHttpClient({
     }
 
     let response;
+    let payload;
     try {
       response = await doFetch(joinUrl(baseUrl, path), {
         method,
@@ -115,6 +117,8 @@ export function createHttpClient({
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
+      payload = await readJson(response, controller.signal);
+      controller.signal.throwIfAborted();
     } catch (error) {
       if (signal?.aborted) throw error;
       if (timedOut) {
@@ -132,7 +136,6 @@ export function createHttpClient({
       signal?.removeEventListener('abort', onAbort);
     }
 
-    const payload = await readJson(response);
     if (!payload || typeof payload.success !== 'boolean') {
       throw new HttpError({
         message: 'Unexpected response from the server',

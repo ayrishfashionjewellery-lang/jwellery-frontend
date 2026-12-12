@@ -37,6 +37,7 @@ const CLIENT = `http://localhost:${PORT.client}`;
 // Under `dist/` so git, ESLint and Prettier ignore it; one folder per run, removed by teardown.
 const DIST = `e2e-live/dist/run-${PORT.client}`;
 process.env.AYRA_LIVE_DIST = DIST;
+const PHOTOGRAPHY = process.env.AYRA_PHASE22B_PHOTOGRAPHY === '1';
 const CAPTURE = process.env.PHASE19A_CAPTURE === '1';
 // PHASE19C_CAPTURE=1: Phase 19C commerce screenshots, recordings and local timings.
 const CAPTURE_19C = process.env.PHASE19C_CAPTURE === '1';
@@ -52,7 +53,14 @@ export default defineConfig({
   testDir: '.',
   globalTeardown: './teardown.js',
   // PHASE19A_CAPTURE=1 records the review screenshots/videos instead of running the assertions.
-  testMatch: CAPTURE_19C ? 'capture19c.spec.js' : CAPTURE ? 'capture.spec.js' : '*.live.spec.js',
+  testIgnore: PHOTOGRAPHY ? [] : ['photography.live.spec.js'],
+  testMatch: PHOTOGRAPHY
+    ? 'photography.live.spec.js'
+    : CAPTURE_19C
+      ? 'capture19c.spec.js'
+      : CAPTURE
+        ? 'capture.spec.js'
+        : '*.live.spec.js',
   outputDir: OUTPUT,
   workers: 1,
   fullyParallel: false,
@@ -68,11 +76,18 @@ export default defineConfig({
   projects: [
     {
       name: 'live-desktop',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+      },
     },
     {
       name: 'live-mobile',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+      },
     },
   ],
   webServer: [

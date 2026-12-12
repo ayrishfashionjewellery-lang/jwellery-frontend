@@ -44,7 +44,11 @@ const card = (overrides = {}) => ({
   category: { slug: 'rings', name: 'Rings' },
   subcategory: { slug: 'bands', name: 'Bands' },
   collections: [{ slug: 'edit', name: 'The Edit' }],
-  image: { url: 'https://media.example.test/band.webp', alt: 'Band on stone', role: 'primary' },
+  image: {
+    url: 'https://media.example.test/band.webp',
+    alt: 'Band on stone',
+    role: 'primary',
+  },
   priceFromPaise: 250000,
   priceToPaise: 310000,
   currency: 'INR',
@@ -69,8 +73,16 @@ const detailDto = (overrides = {}) => ({
   description: 'A synthetic test band.',
   tags: ['test'],
   images: [
-    { url: 'https://media.example.test/band.webp', alt: 'Band on stone', role: 'primary' },
-    { url: 'https://media.example.test/band-worn.webp', alt: 'Band worn', role: 'worn' },
+    {
+      url: 'https://media.example.test/band.webp',
+      alt: 'Band on stone',
+      role: 'primary',
+    },
+    {
+      url: 'https://media.example.test/band-worn.webp',
+      alt: 'Band worn',
+      role: 'worn',
+    },
   ],
   finish: 'polished',
   baseMaterial: null,
@@ -81,14 +93,23 @@ const detailDto = (overrides = {}) => ({
     variant('band-gold-6', { finish: 'gold', size: '6', other: [] }, 250000),
     variant('band-gold-7', { finish: 'gold', size: '7', other: [] }, 250000, 'out-of-stock'),
     variant('band-silver-6', { finish: 'silver', size: '6', other: [] }, 310000, 'in-stock', [
-      { url: 'https://media.example.test/band-silver.webp', alt: 'Silver band', role: 'primary' },
+      {
+        url: 'https://media.example.test/band-silver.webp',
+        alt: 'Silver band',
+        role: 'primary',
+      },
     ]),
   ],
   ...overrides,
 });
 
 function envelope(data, meta) {
-  return { success: true, data, ...(meta ? { meta } : {}), requestId: 'req-test' };
+  return {
+    success: true,
+    data,
+    ...(meta ? { meta } : {}),
+    requestId: 'req-test',
+  };
 }
 
 function json(status, payload) {
@@ -137,7 +158,11 @@ function listingPayload(items, { page = 1, pageSize = 12, totalItems = items.len
 
 const cards = (from, count) =>
   Array.from({ length: count }, (_, index) =>
-    card({ id: `p-${from + index}`, slug: `p-${from + index}`, name: `Piece ${from + index}` }),
+    card({
+      id: `p-${from + index}`,
+      slug: `p-${from + index}`,
+      name: `Piece ${from + index}`,
+    }),
   );
 
 const wrapper = ({ children }) => <MemoryRouter>{children}</MemoryRouter>;
@@ -173,7 +198,11 @@ describe('Phase 16 DTO mapping', () => {
       variantNote: '3 options',
     });
     expect(product.images).toEqual([
-      { src: 'https://media.example.test/band.webp', alt: 'Band on stone', role: 'primary' },
+      {
+        src: 'https://media.example.test/band.webp',
+        alt: 'Band on stone',
+        role: 'primary',
+      },
     ]);
     expect(mapProductCard(card({ image: null })).images).toEqual([]);
     expect(mapProductCard(card({ availability: 'out-of-stock' })).available).toBe(false);
@@ -201,8 +230,15 @@ describe('Phase 16 DTO mapping', () => {
     expect(getPurchaseState(detail, { finish: 'gold', size: '6' }).status).toBe('available');
     // Sizes are never preselected; a single-valued axis would be.
     expect(initialSelection(detail, null)).toEqual({});
-    expect(initialSelection(detail, 'band-silver-6')).toEqual({ finish: 'silver', size: '6' });
-    expect(detail.product).toMatchObject({ price: 250000, priceTo: 310000, available: true });
+    expect(initialSelection(detail, 'band-silver-6')).toEqual({
+      finish: 'silver',
+      size: '6',
+    });
+    expect(detail.product).toMatchObject({
+      price: 250000,
+      priceTo: 310000,
+      available: true,
+    });
   });
 
   it('keeps variant photographs in one de-duplicated gallery', () => {
@@ -252,7 +288,10 @@ describe('Phase 16 DTO mapping', () => {
             { lengthMm: 450, other: [{ name: 'clasp', value: 'Lobster' }] },
             1200,
           ),
-          { ...variant('foreign', { lengthMm: 500, other: [] }, 1300), productId: 'other' },
+          {
+            ...variant('foreign', { lengthMm: 500, other: [] }, 1300),
+            productId: 'other',
+          },
           variant('unpriced', { lengthMm: 550, other: [] }, null),
         ],
       }),
@@ -290,7 +329,11 @@ describe('Phase 16 DTO mapping', () => {
       pageSize: '12',
     });
     const curated = Object.fromEntries(
-      toListingParams({ scope: { bestsellerOnly: true }, page: 1, pageSize: 2 }),
+      toListingParams({
+        scope: { bestsellerOnly: true },
+        page: 1,
+        pageSize: 2,
+      }),
     );
     expect(curated.view).toBe('bestsellers');
     const occasion = Object.fromEntries(toListingParams({ scope: { occasion: 'bridal' } }));
@@ -305,7 +348,11 @@ describe('Phase 16 DTO mapping', () => {
     });
     expect(relevance.get('q')).toBe('gold band');
     expect(relevance.has('sort')).toBe(false);
-    const sorted = toListingParams({ query: 'band', sort: 'newest', defaultSort: 'featured' });
+    const sorted = toListingParams({
+      query: 'band',
+      sort: 'newest',
+      defaultSort: 'featured',
+    });
     expect(sorted.get('sort')).toBe('newest');
     expect(normalizeQuery('a b c d e f g h i j')).toBe('a b c d e f g h');
     expect(normalizeQuery('x'.repeat(140))).toHaveLength(100);
@@ -412,7 +459,10 @@ describe('product references (MOCKED storage)', () => {
 });
 
 describe('live listing (MOCKED API)', () => {
-  const context = { baseFilter: { category: 'rings' }, defaultSort: 'featured' };
+  const context = {
+    baseFilter: { category: 'rings' },
+    defaultSort: 'featured',
+  };
   const stateFor = (filters = EMPTY_FILTERS, page = 1) => ({
     query: '',
     filters,
@@ -422,7 +472,9 @@ describe('live listing (MOCKED API)', () => {
 
   it('loads the first page server-side with exact totals and facets', async () => {
     const { calls } = stubCatalogue(() => [200, listingPayload(cards(1, 12), { totalItems: 30 })]);
-    const { result } = renderHook(() => useLiveListing(context, stateFor()), { wrapper });
+    const { result } = renderHook(() => useLiveListing(context, stateFor()), {
+      wrapper,
+    });
     expect(result.current.result.status).toBe('loading');
     await waitFor(() => expect(result.current.result.status).toBe('success'));
     expect(calls[0].pathname).toBe('/api/v1/products');
@@ -471,6 +523,26 @@ describe('live listing (MOCKED API)', () => {
     expect(result.current.result.visibleCount).toBe(47);
   });
 
+  it('advances past a page that overlaps previously displayed products', async () => {
+    const { calls } = stubCatalogue((url) => {
+      const page = Number(url.searchParams.get('page'));
+      const items = page < 3 ? cards(1, 12) : cards(13, 12);
+      return [200, listingPayload(items, { page, totalItems: 36 })];
+    });
+    const commitPage = vi.fn();
+    const { result } = renderHook(() => useLiveListing(context, stateFor()), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.result.status).toBe('success'));
+    act(() => result.current.loadNextPage(commitPage));
+    await waitFor(() => expect(commitPage).toHaveBeenCalledWith(2));
+    expect(result.current.result.visibleCount).toBe(12);
+    act(() => result.current.loadNextPage(commitPage));
+    await waitFor(() => expect(commitPage).toHaveBeenCalledWith(3));
+    expect(calls.map((url) => url.searchParams.get('page'))).toEqual(['1', '2', '3']);
+    expect(result.current.result.visibleCount).toBe(24);
+  });
+
   it('drops a slow Load More response that belongs to a previous filter', async () => {
     let release;
     stubCatalogue((url) => {
@@ -484,7 +556,9 @@ describe('live listing (MOCKED API)', () => {
       const filtered = url.searchParams.has('finish');
       return [
         200,
-        listingPayload(filtered ? cards(500, 2) : cards(1, 12), { totalItems: filtered ? 2 : 24 }),
+        listingPayload(filtered ? cards(500, 2) : cards(1, 12), {
+          totalItems: filtered ? 2 : 24,
+        }),
       ];
     });
     const commitPage = vi.fn();
@@ -507,10 +581,18 @@ describe('live listing (MOCKED API)', () => {
     let down = true;
     stubCatalogue(() =>
       down
-        ? [503, { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'down' } }]
+        ? [
+            503,
+            {
+              success: false,
+              error: { code: 'SERVICE_UNAVAILABLE', message: 'down' },
+            },
+          ]
         : [200, listingPayload(cards(1, 2))],
     );
-    const { result } = renderHook(() => useLiveListing(context, stateFor()), { wrapper });
+    const { result } = renderHook(() => useLiveListing(context, stateFor()), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.result.status).toBe('error'));
     expect(result.current.result.items).toEqual([]);
     down = false;
@@ -521,9 +603,15 @@ describe('live listing (MOCKED API)', () => {
 
   it('reports an honest empty catalogue (no fallback pieces)', async () => {
     stubCatalogue(() => [200, listingPayload([], { totalItems: 0 })]);
-    const { result } = renderHook(() => useLiveListing(context, stateFor()), { wrapper });
+    const { result } = renderHook(() => useLiveListing(context, stateFor()), {
+      wrapper,
+    });
     await waitFor(() => expect(result.current.result.status).toBe('success'));
-    expect(result.current.result).toMatchObject({ items: [], totalCount: 0, hasMore: false });
+    expect(result.current.result).toMatchObject({
+      items: [],
+      totalCount: 0,
+      hasMore: false,
+    });
   });
 
   it('distinguishes API unavailable, DB unavailable, missing collection, empty collection, filtered-empty, and populated responses', async () => {
@@ -551,7 +639,10 @@ describe('live listing (MOCKED API)', () => {
     liveCatalogue.cache.clear();
     stubCatalogue(() => [
       503,
-      { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'db down' } },
+      {
+        success: false,
+        error: { code: 'SERVICE_UNAVAILABLE', message: 'db down' },
+      },
     ]);
     const dbFail = renderHook(() => useLiveListing(collectionContext, stateFor()), { wrapper });
     await waitFor(() => expect(dbFail.result.current.result.status).toBe('error'));
@@ -568,7 +659,13 @@ describe('live listing (MOCKED API)', () => {
     liveCatalogue.cache.clear();
     stubCatalogue((url) =>
       url.pathname.endsWith('/collections/modern-heirlooms')
-        ? [404, { success: false, error: { code: 'NOT_FOUND', message: 'missing' } }]
+        ? [
+            404,
+            {
+              success: false,
+              error: { code: 'NOT_FOUND', message: 'missing' },
+            },
+          ]
         : [200, listingPayload([], { totalItems: 0 })],
     );
     const missing = renderHook(() => useLiveListing(collectionContext, stateFor()), { wrapper });
@@ -587,7 +684,15 @@ describe('live listing (MOCKED API)', () => {
     liveCatalogue.cache.clear();
     stubCatalogue((url) =>
       url.pathname.endsWith('/collections/modern-heirlooms')
-        ? [200, envelope({ collection: { slug: 'modern-heirlooms', name: 'Modern Heirlooms' } })]
+        ? [
+            200,
+            envelope({
+              collection: {
+                slug: 'modern-heirlooms',
+                name: 'Modern Heirlooms',
+              },
+            }),
+          ]
         : [200, listingPayload([], { totalItems: 0 })],
     );
     const emptyCollection = renderHook(() => useLiveListing(collectionContext, stateFor()), {
@@ -625,7 +730,9 @@ describe('live listing (MOCKED API)', () => {
     // 6. Successful catalogue response (skips extra /collections lookup)
     liveCatalogue.cache.clear();
     const okCalls = stubCatalogue(() => [200, listingPayload(cards(1, 2), { totalItems: 2 })]);
-    const ok = renderHook(() => useLiveListing(collectionContext, stateFor()), { wrapper });
+    const ok = renderHook(() => useLiveListing(collectionContext, stateFor()), {
+      wrapper,
+    });
     await waitFor(() => expect(ok.result.current.result.status).toBe('success'));
     expect(ok.result.current.result.totalCount).toBe(2);
     expect(okCalls.calls.some((url) => url.pathname.includes('/collections/'))).toBe(false);
@@ -650,7 +757,13 @@ describe('live product detail (MOCKED API)', () => {
       if (url.pathname.endsWith('/gone')) {
         return [404, { success: false, error: { code: 'NOT_FOUND', message: 'nope' } }];
       }
-      return [503, { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: 'down' } }];
+      return [
+        503,
+        {
+          success: false,
+          error: { code: 'SERVICE_UNAVAILABLE', message: 'down' },
+        },
+      ];
     });
     const found = renderHook(() => useLiveProductDetail('synthetic-band'));
     await waitFor(() => expect(found.result.current.status).toBe('success'));
@@ -664,7 +777,10 @@ describe('live product detail (MOCKED API)', () => {
     await waitFor(() => expect(failing.result.current.status).toBe('error'));
 
     const invalid = renderHook(() => useLiveProductDetail('Not A Slug'));
-    expect(invalid.result.current).toMatchObject({ status: 'success', data: null });
+    expect(invalid.result.current).toMatchObject({
+      status: 'success',
+      data: null,
+    });
     expect(calls.some((url) => url.pathname.includes('Not'))).toBe(false);
 
     // A second consumer of a loaded product (Quick View → product page) makes no request.
@@ -715,7 +831,10 @@ describe('bag and wishlist resolution against the live catalogue (MOCKED API)', 
       'unverified',
       'unverified',
     ]);
-    expect(bag.items[0]).toMatchObject({ unitPrice: 310000, lineTotal: 620000 });
+    expect(bag.items[0]).toMatchObject({
+      unitPrice: 310000,
+      lineTotal: 620000,
+    });
     expect(bag.subtotal).toBe(620000);
     expect(bag.checkoutReady).toBe(false);
     expect(bag.blockedCount).toBe(1);
