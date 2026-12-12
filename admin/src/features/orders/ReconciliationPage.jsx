@@ -133,7 +133,9 @@ export default function ReconciliationPage() {
           </span>
         </div>
 
-        {loading ? <LoadingState label="Checking reconciliation queue…" /> : null}
+        {loading ? (
+          <LoadingState variant="table" rows={2} label="Checking reconciliation queue…" />
+        ) : null}
 
         {!loading && error && isStorageUnavailable ? (
           <div className={ui.panelBody}>
@@ -256,12 +258,18 @@ export default function ReconciliationPage() {
           aria-label="Supported backend reconciliation reasons table"
         >
           <table className={ui.table}>
+            <thead>
+              <tr>
+                <th scope="col">Reason Code</th>
+                <th scope="col">Operational Description</th>
+              </tr>
+            </thead>
             <tbody>
               {Object.entries(RECONCILIATION_REASON_DESCRIPTIONS).map(([code, desc]) => (
                 <tr key={code}>
-                  <td>
+                  <th scope="row">
                     <code>{code}</code>
-                  </td>
+                  </th>
                   <td className={ui.subtext}>{desc}</td>
                 </tr>
               ))}

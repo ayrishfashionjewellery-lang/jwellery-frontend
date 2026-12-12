@@ -113,7 +113,7 @@
   font-weight: var(--font-weight-semibold);
   padding: 0.1rem 0.35rem;
   background-color: var(--color-sand);
-  color: var(--color-champagne-text);
+  color: var(--color-charcoal);
   border-radius: var(--radius-sm);
 }
 
@@ -150,31 +150,44 @@
   gap: 0.75rem;
 }
 
-.topbarLeft,
+.topbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
 .topbarRight {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
 
 .menuBtn {
   display: none;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2.15rem;
-  padding: 0 0.65rem;
+  min-height: 2.35rem;
+  padding: 0 0.7rem;
   border: var(--border-width-hairline) solid var(--color-border-control);
   border-radius: var(--radius-sm);
   background-color: var(--color-white);
+  color: var(--color-charcoal);
   font-size: 0.75rem;
   font-weight: var(--font-weight-medium);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .breadcrumb {
   font-size: 0.75rem;
   color: var(--color-text-secondary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .modePillPreview,
@@ -264,7 +277,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 90;
+    z-index: var(--z-overlay);
     background-color: var(--color-backdrop);
   }
 
@@ -273,7 +286,7 @@
     left: -270px;
     top: 0;
     width: 256px;
-    z-index: 100;
+    z-index: var(--z-modal);
     transition: left 180ms ease;
   }
 
@@ -285,6 +298,15 @@
   .menuBtn {
     display: inline-flex;
   }
+
+  .drawerCloseBtn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+
+  .navLink {
+    min-height: 2.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -295,14 +317,31 @@
 
 @media (max-width: 767px) {
   .topbar {
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 0.875rem;
+    gap: 0.5rem;
   }
 
   .content {
-    padding: 1rem 1rem 3rem;
+    padding: 1rem 0.875rem 3rem;
+  }
+
+  .menuBtn,
+  .quickCreateBtn,
+  .logoutBtn {
+    min-height: 2.375rem;
+  }
+
+  .accountCluster {
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .accountLabel {
+    display: none;
+  }
+
+  .modePillPreview,
+  .modePillApi {
     display: none;
   }
 }

@@ -14,6 +14,7 @@ import ui from '../../styles/adminUi.module.css';
 import {
   formatInrFromPaise,
   formatInrRangeFromPaise,
+  isSafeRenderableImageUrl,
   isValidHttpsImageUrl,
   isValidSlug,
   isValidStableId,
@@ -66,7 +67,9 @@ export default function ProductEditorPage() {
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [publicCheck, setPublicCheck] = useState(null);
   const [persistedProduct, setPersistedProduct] = useState(null);
+  const [failedPreviewUrls, setFailedPreviewUrls] = useState(() => new Set());
   const bypassBlockerRef = useRef(false);
+  const tabKeys = ['basic', 'materials', 'media', 'variants'];
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -374,7 +377,7 @@ export default function ProductEditorPage() {
     updateField('images', copy);
   };
 
-  if (loading) return <LoadingState label="Loading product editor…" />;
+  if (loading) return <LoadingState variant="detail" label="Loading product editor…" />;
   if (loadError) {
     return <ErrorState message={loadError} onRetry={() => setRetryNonce((n) => n + 1)} />;
   }
@@ -464,7 +467,26 @@ export default function ProductEditorPage() {
         </NoticeBanner>
       ) : null}
 
-      <div className={ui.tabs} role="tablist" aria-label="Product editor sections">
+      <div
+        className={ui.tabs}
+        role="tablist"
+        aria-label="Product editor sections"
+        onKeyDown={(e) => {
+          const idx = tabKeys.indexOf(tab);
+          if (idx < 0) return;
+          let nextIdx = null;
+          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabKeys.length;
+          else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabKeys.length) % tabKeys.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = tabKeys.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            const nextKey = tabKeys[nextIdx];
+            setTab(nextKey);
+            document.getElementById(`ed-tab-${nextKey}`)?.focus();
+          }
+        }}
+      >
         {[
           ['basic', 'A. Basic Info'],
           ['materials', 'B. Materials & Stones'],
@@ -473,9 +495,12 @@ export default function ProductEditorPage() {
         ].map(([key, label]) => (
           <button
             key={key}
+            id={`ed-tab-${key}`}
             type="button"
             role="tab"
             aria-selected={tab === key}
+            aria-controls={`ed-panel-${key}`}
+            tabIndex={tab === key ? 0 : -1}
             className={`${ui.tabBtn} ${tab === key ? ui.tabBtnActive : ''}`}
             onClick={() => setTab(key)}
           >
@@ -485,7 +510,7 @@ export default function ProductEditorPage() {
       </div>
 
       <div className={ui.split2}>
-        <div>
+        <div role="tabpanel" id={`ed-panel-${tab}`} aria-labelledby={`ed-tab-${tab}`} tabIndex={0}>
           {tab === 'basic' ? (
             <section className={ui.panel}>
               <div className={ui.panelHead}>
@@ -528,10 +553,9 @@ export default function ProductEditorPage() {
                   <label htmlFor="ed-slug">
                     URL Slug <span className={ui.req}>*</span>
                   </label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div className={ui.inlineInputRow}>
                     <input
                       id="ed-slug"
-                      style={{ flex: 1 }}
                       className={`${ui.input} ${errors.slug ? ui.inputError : ''}`}
                       value={form.slug}
                       readOnly={isPublished || isArchived}
@@ -652,6 +676,7 @@ export default function ProductEditorPage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.35rem',
+                          minHeight: '2rem',
                           fontWeight: 400,
                         }}
                       >
@@ -748,13 +773,12 @@ export default function ProductEditorPage() {
 
                 <div className={ui.field}>
                   <label htmlFor="ed-bestsellerRank">Bestseller Rank (Optional integer)</label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div className={ui.inlineInputRow}>
                     <input
                       id="ed-bestsellerRank"
                       type="number"
                       min={1}
                       step={1}
-                      style={{ flex: 1 }}
                       className={`${ui.input} ${errors.bestsellerRank ? ui.inputError : ''}`}
                       value={form.bestsellerRank ?? ''}
                       readOnly={isArchived}
@@ -972,6 +996,33 @@ export default function ProductEditorPage() {
                           >
                             <Trash2 size={13} strokeWidth={1.5} aria-hidden="true" />
                           </button>
+                        </div>
+                      </div>
+                      <div className={ui.itemCell}>
+                        <div className={ui.thumb} aria-hidden="true">
+                          {isSafeRenderableImageUrl(img.url) && !failedPreviewUrls.has(img.url) ? (
+                            <img
+                              src={img.url}
+                              alt=""
+                              className={ui.thumbImg}
+                              onError={() =>
+                                setFailedPreviewUrls((prev) => {
+                                  const next = new Set(prev);
+                                  next.add(img.url);
+                                  return next;
+                                })
+                              }
+                            />
+                          ) : (
+                            `#${idx + 1}`
+                          )}
+                        </div>
+                        <div className={ui.subtext}>
+                          {isSafeRenderableImageUrl(img.url)
+                            ? failedPreviewUrls.has(img.url)
+                              ? 'Preview failed to load from external origin'
+                              : `Preview active · role: ${img.role || 'other'}`
+                            : 'Enter a valid HTTPS image URL to preview'}
                         </div>
                       </div>
                       <div className={ui.grid2}>

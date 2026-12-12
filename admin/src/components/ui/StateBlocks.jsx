@@ -2,11 +2,48 @@ import { ChevronLeft, ChevronRight, AlertCircle, Inbox } from 'lucide-react';
 
 import styles from './StateBlocks.module.css';
 
-export function LoadingState({ label = 'Loading workspace data…' }) {
+export function LoadingState({ label = 'Loading workspace data…', variant = 'table', rows = 3 }) {
   return (
-    <div className={styles.stateBox} role="status" aria-live="polite">
-      <div className={styles.skeletonBar} aria-hidden="true" />
-      <p className={styles.stateCopy}>{label}</p>
+    <div className={styles.skeletonWrap} role="status" aria-live="polite" aria-label={label}>
+      {variant === 'overview' ? (
+        <>
+          <div className={styles.skeletonStrip} aria-hidden="true">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className={styles.skeletonCell}>
+                <div className={styles.skeletonSm} />
+                <div className={styles.skeletonLg} />
+                <div className={styles.skeletonMd} />
+              </div>
+            ))}
+          </div>
+          <div className={styles.skeletonPanel} aria-hidden="true">
+            {Array.from({ length: rows }).map((_, i) => (
+              <div key={i} className={styles.skeletonRow} />
+            ))}
+          </div>
+        </>
+      ) : variant === 'cards' ? (
+        <div className={styles.skeletonCards} aria-hidden="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className={styles.skeletonCard} />
+          ))}
+        </div>
+      ) : variant === 'detail' ? (
+        <div className={styles.skeletonPanel} aria-hidden="true">
+          <div className={styles.skeletonLg} />
+          <div className={styles.skeletonRow} />
+          <div className={styles.skeletonRow} />
+          <div className={styles.skeletonRow} />
+          <div className={styles.skeletonRow} />
+        </div>
+      ) : (
+        <div className={styles.skeletonPanel} aria-hidden="true">
+          {Array.from({ length: rows }).map((_, i) => (
+            <div key={i} className={styles.skeletonRow} />
+          ))}
+        </div>
+      )}
+      <p className={styles.loadingLabel}>{label}</p>
     </div>
   );
 }

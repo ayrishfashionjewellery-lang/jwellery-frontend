@@ -93,10 +93,14 @@ export default function AdminLayout() {
   const drawerOpen = drawerOpenPath === pathname;
   const menuBtnRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const railRef = useRef(null);
+  const restoreFocusToMenu = () => {
+    menuBtnRef.current?.focus();
+  };
   const setDrawerOpen = (open) => {
     setDrawerOpenPath(open ? pathname : null);
     if (!open) {
-      window.setTimeout(() => menuBtnRef.current?.focus(), 0);
+      restoreFocusToMenu();
     }
   };
   const { administrator, logout } = useAuth();
@@ -105,17 +109,39 @@ export default function AdminLayout() {
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const focusTimer = window.setTimeout(() => closeBtnRef.current?.focus(), 0);
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setDrawerOpenPath(null);
-        window.setTimeout(() => menuBtnRef.current?.focus(), 0);
+        menuBtnRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Tab' && railRef.current) {
+        const focusable = Array.from(
+          railRef.current.querySelectorAll(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(focusTimer);
       window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
     };
   }, [drawerOpen]);
 
@@ -139,6 +165,7 @@ export default function AdminLayout() {
       ) : null}
 
       <aside
+        ref={railRef}
         className={`${styles.rail} ${drawerOpen ? styles.railOpen : ''}`}
         aria-label="Admin primary navigation"
       >

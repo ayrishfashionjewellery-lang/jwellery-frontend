@@ -65,11 +65,29 @@ export default function OverviewPage() {
         </NoticeBanner>
       ) : null}
 
-      {loading ? <LoadingState label="Loading overview…" /> : null}
+      {loading ? <LoadingState variant="overview" label="Loading overview…" /> : null}
       {!loading && error ? <ErrorState message={error} onRetry={loadSummary} /> : null}
 
       {!loading && !error && summary ? (
         <>
+          <nav className={ui.quickActions} aria-label="Quick operational actions">
+            <Link to={adminPath('/products/new')} className={ui.btn}>
+              Create Product
+            </Link>
+            <Link to={adminPath('/inventory')} className={ui.btnSecondary}>
+              Manage Inventory
+            </Link>
+            <Link to={adminPath('/orders')} className={ui.btnSecondary}>
+              Monitor Orders
+            </Link>
+            <Link to={adminPath('/reconciliation')} className={ui.btnSecondary}>
+              Reconciliation
+            </Link>
+            <Link to={adminPath('/media')} className={ui.btnSecondary}>
+              Media Library
+            </Link>
+          </nav>
+
           <section className={ui.strip} aria-label="Catalogue and system metrics">
             <div className={ui.stripItem}>
               <div className={ui.stripLabel}>Catalogue Products</div>
@@ -125,7 +143,9 @@ export default function OverviewPage() {
                   <>
                     {orderSummary.awaitingPaymentCount} awaiting payment ·{' '}
                     {orderSummary.reconciliationCount} recon ·{' '}
-                    <Link to={adminPath('/orders')}>Inspect orders</Link>
+                    <Link to={adminPath('/orders')} className={ui.inlineActionLink}>
+                      Inspect orders
+                    </Link>
                   </>
                 ) : (
                   'Order & payment ledger deferred to Phase 17'
@@ -210,14 +230,8 @@ export default function OverviewPage() {
                     Runtime Probes &amp; Boundaries
                   </h2>
                 </div>
-                <div className={ui.panelBody} style={{ display: 'grid', gap: '0.6rem' }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
+                <div className={`${ui.panelBody} ${ui.probeList}`}>
+                  <div className={ui.probeRow}>
                     <code>GET /api/v1/health</code>
                     <Badge
                       tone={
@@ -231,13 +245,7 @@ export default function OverviewPage() {
                       {PROBE_LABELS[backendStatus.api]}
                     </Badge>
                   </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
+                  <div className={ui.probeRow}>
                     <code>GET /api/v1/ready</code>
                     <Badge
                       tone={
@@ -251,25 +259,13 @@ export default function OverviewPage() {
                       {PROBE_LABELS[backendStatus.database]}
                     </Badge>
                   </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
+                  <div className={ui.probeRow}>
                     <span>Order Monitoring (Read-Only)</span>
                     <Badge tone={orderSummary?.available ? 'success' : 'neutral'}>
                       {orderSummary?.available ? 'Available' : 'Unavailable'}
                     </Badge>
                   </div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                    }}
-                  >
+                  <div className={ui.probeRow}>
                     <span>Commercial Payments &amp; Shipping</span>
                     <Badge tone="warning">Blocked</Badge>
                   </div>
@@ -282,7 +278,7 @@ export default function OverviewPage() {
                     Recent Admin Activity
                   </h2>
                 </div>
-                <div className={ui.panelBody} style={{ display: 'grid', gap: '0.55rem' }}>
+                <div className={`${ui.panelBody} ${ui.probeList}`}>
                   {summary.recentActivity.length ? (
                     summary.recentActivity.map((entry) => (
                       <div key={entry.id} className={ui.subtext}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
@@ -12,7 +12,7 @@ import { useOrdersAdapter } from '../../hooks/useOrdersAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import { RECONCILIATION_REASON_DESCRIPTIONS } from '../../services/adapters/ordersAdapter.js';
 import ui from '../../styles/adminUi.module.css';
-import { formatInrFromPaise } from '../../utils/formatters.js';
+import { formatInrFromPaise, isSafeRenderableImageUrl } from '../../utils/formatters.js';
 
 import {
   FULFILMENT_STATE_TONE,
@@ -41,6 +41,7 @@ export default function OrderDetailPage() {
   const { id } = useParams();
   const ordersAdapter = useOrdersAdapter();
   const adminPath = useAdminPath();
+  const [failedThumbUrls, setFailedThumbUrls] = useState(() => new Set());
 
   useEffect(() => {
     document.title = adminPageTitle(`Order ${id || ''}`);
@@ -79,7 +80,7 @@ export default function OrderDetailPage() {
         excluded from order monitoring views.
       </NoticeBanner>
 
-      {loading ? <LoadingState label="Loading immutable order snapshot…" /> : null}
+      {loading ? <LoadingState variant="detail" label="Loading immutable order snapshot…" /> : null}
 
       {!loading && error && isStorageUnavailable ? (
         <div className={ui.panel}>
@@ -145,71 +146,70 @@ export default function OrderDetailPage() {
                 </Badge>
               </div>
             </div>
-            <div
-              className={ui.tableWrap}
-              tabIndex={0}
-              role="region"
-              aria-label="Order overview details"
-            >
-              <table className={ui.table}>
-                <tbody>
-                  <tr>
-                    <th scope="row">Public Order ID</th>
-                    <td>
-                      <code>{order.id}</code>
-                    </td>
-                    <th scope="row">Placed Timestamp</th>
-                    <td>{formatOrderTimestamp(order.placedAt)}</td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Order State</th>
-                    <td>
-                      <Badge tone={ORDER_STATE_TONE[order.orderState] || 'neutral'}>
-                        {order.orderState}
-                      </Badge>
-                    </td>
-                    <th scope="row">Refund State</th>
-                    <td>
-                      <Badge tone={order.refundState === 'requested' ? 'info' : 'neutral'}>
-                        {order.refundState === 'requested'
-                          ? 'requested (no funds returned)'
-                          : order.refundState || 'none'}
-                      </Badge>
-                    </td>
-                  </tr>
-                  <tr>
-                    <th scope="row">Payment State</th>
-                    <td>
-                      <Badge tone={PAYMENT_STATE_TONE[order.paymentState] || 'neutral'}>
-                        {order.paymentState}
-                      </Badge>
-                    </td>
-                    <th scope="row">Fulfilment State</th>
-                    <td>
-                      <Badge tone={FULFILMENT_STATE_TONE[order.fulfilmentState] || 'neutral'}>
-                        {order.fulfilmentState}
-                      </Badge>
-                    </td>
-                  </tr>
-                  {order.deliveryRegion ? (
-                    <tr>
-                      <th scope="row">Delivery Jurisdiction</th>
-                      <td colSpan={3}>
-                        {[
-                          order.deliveryRegion.city,
-                          order.deliveryRegion.state,
-                          order.deliveryRegion.country,
-                        ]
-                          .filter(Boolean)
-                          .join(', ') || 'IN'}{' '}
-                        <span className={ui.subtext}>
-                          (Street address &amp; contact PII intentionally omitted)
-                        </span>
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
+            <div className={ui.panelBody}>
+              <dl className={ui.kvGrid} aria-label="Order overview details">
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Public Order ID</dt>
+                  <dd className={ui.kvValue}>
+                    <code>{order.id}</code>
+                  </dd>
+                </div>
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Placed Timestamp</dt>
+                  <dd className={ui.kvValue}>{formatOrderTimestamp(order.placedAt)}</dd>
+                </div>
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Order State</dt>
+                  <dd className={ui.kvValue}>
+                    <Badge tone={ORDER_STATE_TONE[order.orderState] || 'neutral'}>
+                      {order.orderState}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Refund State</dt>
+                  <dd className={ui.kvValue}>
+                    <Badge tone={order.refundState === 'requested' ? 'info' : 'neutral'}>
+                      {order.refundState === 'requested'
+                        ? 'requested (no funds returned)'
+                        : order.refundState || 'none'}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Payment State</dt>
+                  <dd className={ui.kvValue}>
+                    <Badge tone={PAYMENT_STATE_TONE[order.paymentState] || 'neutral'}>
+                      {order.paymentState}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className={ui.kvItem}>
+                  <dt className={ui.kvLabel}>Fulfilment State</dt>
+                  <dd className={ui.kvValue}>
+                    <Badge tone={FULFILMENT_STATE_TONE[order.fulfilmentState] || 'neutral'}>
+                      {order.fulfilmentState}
+                    </Badge>
+                  </dd>
+                </div>
+                {order.deliveryRegion ? (
+                  <div className={`${ui.kvItem} ${ui.kvItemWide}`}>
+                    <dt className={ui.kvLabel}>Delivery Jurisdiction</dt>
+                    <dd className={ui.kvValue}>
+                      {[
+                        order.deliveryRegion.city,
+                        order.deliveryRegion.state,
+                        order.deliveryRegion.country,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || 'IN'}{' '}
+                      <span className={ui.subtext}>
+                        (Street address &amp; contact PII intentionally omitted)
+                      </span>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
             </div>
           </section>
 
@@ -248,11 +248,19 @@ export default function OrderDetailPage() {
                         <td>
                           <div className={ui.itemCell}>
                             <div className={ui.thumb} aria-hidden="true">
-                              {line.image?.url ? (
+                              {isSafeRenderableImageUrl(line.image?.url) &&
+                              !failedThumbUrls.has(line.image.url) ? (
                                 <img
                                   src={line.image.url}
                                   alt={line.image.alt || line.productName}
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  className={ui.thumbImg}
+                                  onError={() =>
+                                    setFailedThumbUrls((prev) => {
+                                      const next = new Set(prev);
+                                      next.add(line.image.url);
+                                      return next;
+                                    })
+                                  }
                                 />
                               ) : (
                                 line.productName?.slice(0, 1) || 'I'

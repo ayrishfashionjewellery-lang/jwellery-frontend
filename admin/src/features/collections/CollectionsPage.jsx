@@ -188,7 +188,7 @@ export default function CollectionsPage() {
           <span className={ui.subtext}>{items.length} collections</span>
         </div>
 
-        {loading ? <LoadingState label="Loading collections…" /> : null}
+        {loading ? <LoadingState variant="table" label="Loading collections…" /> : null}
         {!loading && error ? <ErrorState message={error} onRetry={loadCollections} /> : null}
         {!loading && !error && items.length === 0 ? (
           <EmptyState title="No collections found" />

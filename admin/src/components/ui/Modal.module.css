@@ -1,11 +1,11 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.875rem;
   background-color: var(--color-backdrop);
 }
 
@@ -43,11 +43,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2rem;
-  min-height: 2rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
   border: var(--border-width-hairline) solid var(--color-border-control);
   border-radius: var(--radius-sm);
   background-color: var(--color-white);
+  color: var(--color-charcoal);
   cursor: pointer;
 }
 
@@ -63,6 +64,7 @@
 
 .footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   padding-block-start: 0.875rem;

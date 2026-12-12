@@ -198,7 +198,9 @@ export default function OrdersPage() {
             {summary?.available ? summary.reconciliationCount : 'Unavailable'}
           </div>
           <div className={ui.stripNote}>
-            <Link to={adminPath('/reconciliation')}>Inspect flagged orders</Link>
+            <Link to={adminPath('/reconciliation')} className={ui.inlineActionLink}>
+              Inspect flagged orders
+            </Link>
           </div>
         </div>
       </section>
@@ -210,7 +212,7 @@ export default function OrdersPage() {
               type="search"
               className={ui.input}
               aria-label="Exact Order UUID lookup"
-              placeholder="Exact Order UUID (no free-text/PII search)"
+              placeholder="Exact Order UUID"
               value={idInput}
               onChange={(e) => setIdInput(e.target.value)}
             />
@@ -322,7 +324,7 @@ export default function OrdersPage() {
           </span>
         </div>
 
-        {loading ? <LoadingState label="Loading orders ledger…" /> : null}
+        {loading ? <LoadingState variant="table" label="Loading orders ledger…" /> : null}
 
         {!loading && error && isStorageUnavailable ? (
           <div className={ui.panelBody}>
