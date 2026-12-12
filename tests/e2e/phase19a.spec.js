@@ -44,9 +44,9 @@ const CUSTOMER = {
 const envelope = (data) => ({ success: true, data, requestId: 'e2e' });
 const failure = (code) => ({ success: false, error: { code, message: 'x' }, requestId: 'e2e' });
 
-async function mockSignedIn(page) {
+async function mockSignedIn(page, customer = CUSTOMER) {
   await page.route('**/api/v1/auth/session', (route) =>
-    route.fulfill({ json: envelope({ customer: CUSTOMER }) }),
+    route.fulfill({ json: envelope({ customer }) }),
   );
 }
 
@@ -78,6 +78,75 @@ test.describe('Phase 19A auth screens (MOCKED API)', () => {
       await expect(page.getByRole('textbox', { name: /Full name/ })).toBeVisible();
       expect(await noHorizontalOverflow(page), `profile at ${width}`).toBe(true);
     }
+  });
+
+  test('account overview shows the authenticated name and supports keyboard navigation', async ({
+    page,
+  }) => {
+    const fullName = 'Ananya Rajeshwari ' + 'Viswanathan'.repeat(5);
+    await mockSignedIn(page, { ...CUSTOMER, fullName });
+    await page.goto('/account');
+
+    const dashboard = page.getByTestId('account-page');
+    const heading = dashboard.getByRole('heading', { level: 1, name: fullName });
+    await expect(heading).toBeVisible();
+    await expect(dashboard.getByText('AV', { exact: true })).toBeVisible();
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    expect(await heading.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+
+    const navigation = dashboard.getByRole('navigation', { name: 'Account' });
+    const overview = navigation.getByRole('link', { name: 'Overview' });
+    await expect(overview).toHaveAttribute('aria-current', 'page');
+    const cards = [
+      ['Personal Details', '/account/profile'],
+      ['Saved Addresses', '/account/addresses'],
+      ['My Orders', '/account/orders'],
+      ['Your Wishlist', '/wishlist'],
+    ].map(([name, path]) => ({
+      link: dashboard.getByRole('link', { name: new RegExp(name) }),
+      path,
+    }));
+    for (const { link, path } of cards) await expect(link).toHaveAttribute('href', path);
+
+    const [first, second] = await Promise.all(
+      cards.slice(0, 2).map(({ link }) => link.boundingBox()),
+    );
+    if (page.viewportSize().width >= 600) {
+      expect(first.y).toBe(second.y);
+      expect(first.x).toBeLessThan(second.x);
+    } else {
+      expect(first.x).toBe(second.x);
+      expect(first.y).toBeLessThan(second.y);
+    }
+
+    const scan = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    expect(scan.violations).toEqual([]);
+
+    const edit = dashboard.getByRole('link', { name: 'Edit Profile' });
+    const assistance = dashboard.getByRole('link', { name: /Client Assistance/ });
+    await edit.focus();
+    for (const control of [
+      overview,
+      navigation.getByRole('link', { name: 'Profile' }),
+      navigation.getByRole('link', { name: 'Addresses' }),
+      navigation.getByRole('link', { name: 'Orders' }),
+      navigation.getByRole('link', { name: 'Wishlist' }),
+      navigation.getByRole('button', { name: 'Sign Out' }),
+      ...cards.map(({ link }) => link),
+      assistance,
+    ]) {
+      await page.keyboard.press('Tab');
+      await expect(control).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/assistance$/);
+
+    await page.goBack();
+    await cards[0].link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
   });
 
   test('sign-in failure is generic, announced and accessible', async ({ page }) => {

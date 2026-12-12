@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router';
 
 import FormMessage from '../../components/account/FormMessage.jsx';
 import { GoogleLink } from '../../components/account/GoogleAuthentication.jsx';
@@ -17,45 +16,16 @@ import {
   validators,
 } from '../../services/checkout';
 import { describeHttpError, fieldErrorsFrom, HTTP_ERROR_CODES } from '../../services/http';
-import { firstName, useAuth } from '../../state/authStore.js';
+import { useAuth } from '../../state/authStore.js';
 
 import styles from './account.module.css';
 
-function SectionHeader({ eyebrow, title, children }) {
+function SectionHeader({ title, children }) {
   return (
     <header className={styles.sectionHeader}>
-      {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
       <h1 className={styles.title}>{title}</h1>
       {children && <p className={styles.lede}>{children}</p>}
     </header>
-  );
-}
-
-export function AccountOverview() {
-  const { customer } = useAuth();
-  const name = firstName(customer);
-  return (
-    <>
-      <PageMeta title={'Your Account'} robots={ROBOTS_PRIVATE} />
-      <SectionHeader eyebrow="Your account" title="Your Account.">
-        {name ? `Welcome, ${name}. ` : ''}Signed in as {customer.email}.
-      </SectionHeader>
-      <ul className={styles.cards}>
-        {[
-          ['/account/profile', 'Profile', 'Your name and mobile number.'],
-          ['/account/addresses', 'Addresses', 'Saved delivery addresses for checkout.'],
-          ['/account/orders', 'Orders', 'Orders placed on your account.'],
-          ['/wishlist', 'Wishlist', 'Pieces you have saved on this device.'],
-        ].map(([to, label, text]) => (
-          <li key={to}>
-            <Link to={to} className={styles.card}>
-              <span className={styles.cardTitle}>{label}</span>
-              <span className={styles.cardText}>{text}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </>
   );
 }
 

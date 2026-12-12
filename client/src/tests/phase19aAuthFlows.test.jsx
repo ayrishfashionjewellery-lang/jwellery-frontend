@@ -246,7 +246,7 @@ describe('sign in, protected routes and sign out (MOCKED api)', () => {
     await user.type(await screen.findByRole('textbox', { name: /Email/ }), 'test@example.com');
     await user.type(screen.getByLabelText(/^Password/), 'pw');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
-    await screen.findByRole('heading', { level: 1, name: 'Your Account.' });
+    await screen.findByRole('heading', { level: 1, name: SAMPLE_CUSTOMER.fullName });
     expect(window.localStorage.getItem(BAG_STORAGE_KEY)).toContain('demo-ring-01--yellow-gold--12');
     expect(screen.queryByText(/merged/i)).not.toBeInTheDocument();
   });
@@ -260,7 +260,9 @@ describe('sign in, protected routes and sign out (MOCKED api)', () => {
     );
     api.set('GET /auth/session', ok({ customer: SAMPLE_CUSTOMER }));
     await user.click(screen.getByRole('button', { name: 'Try Again' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your Account.' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: SAMPLE_CUSTOMER.fullName }),
+    ).toBeVisible();
   });
 
   it('signs out through the server and confirms it', async () => {

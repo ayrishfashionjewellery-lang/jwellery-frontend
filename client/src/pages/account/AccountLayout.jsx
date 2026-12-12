@@ -1,32 +1,35 @@
+import { Heart, LayoutGrid, LogOut, MapPin, ShoppingBag, UserRound } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
 import FormMessage from '../../components/account/FormMessage.jsx';
 import CatalogueBreadcrumbs from '../../components/catalogue/CatalogueBreadcrumbs/CatalogueBreadcrumbs.jsx';
 import InlineLoader from '../../components/feedback/InlineLoader';
 import { Container } from '../../components/layout';
 import Button from '../../components/ui/Button.jsx';
+import Icon from '../../components/ui/Icon.jsx';
 import { ROBOTS_PRIVATE } from '../../config/site.js';
 import PageMeta from '../../components/seo/PageMeta.jsx';
 import { signInPath } from '../../services/account';
 import { describeHttpError } from '../../services/http';
 import { AUTH_STATUS, useAuth } from '../../state/authStore.js';
 
+import { AccountWelcome } from './AccountOverview.jsx';
 import styles from './account.module.css';
 
 const ACCOUNT_SECTIONS = [
-  { to: '/account', label: 'Overview', end: true },
-  { to: '/account/profile', label: 'Profile' },
-  { to: '/account/addresses', label: 'Addresses' },
-  { to: '/account/orders', label: 'Orders' },
-  { to: '/wishlist', label: 'Wishlist' },
+  { to: '/account', label: 'Overview', icon: LayoutGrid, end: true },
+  { to: '/account/profile', label: 'Profile', icon: UserRound },
+  { to: '/account/addresses', label: 'Addresses', icon: MapPin },
+  { to: '/account/orders', label: 'Orders', icon: ShoppingBag },
+  { to: '/wishlist', label: 'Wishlist', icon: Heart },
 ];
 
-function AccountFrame({ children, testId = 'account-page' }) {
+function AccountFrame({ children, testId = 'account-page', overview = false }) {
   return (
-    <div className={styles.page} data-testid={testId}>
+    <div className={overview ? styles.overviewPage : styles.page} data-testid={testId}>
       <meta name="robots" content="noindex" />
-      <Container size="wide">
+      <Container size={overview ? 'default' : 'wide'}>
         <CatalogueBreadcrumbs items={[{ label: 'Home', to: '/' }, { label: 'Account' }]} />
         {children}
       </Container>
@@ -46,6 +49,7 @@ function AccountFrame({ children, testId = 'account-page' }) {
 export default function AccountLayout() {
   const auth = useAuth();
   const location = useLocation();
+  const overview = Boolean(useMatch({ path: '/account', end: true }));
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState(null);
@@ -102,30 +106,34 @@ export default function AccountLayout() {
   };
 
   return (
-    <AccountFrame>
+    <AccountFrame overview={overview}>
+      {overview && <AccountWelcome fullName={auth.customer.fullName} />}
       <div className={`${styles.layout} ${styles.accountBody}`}>
         <nav aria-label="Account" className={styles.nav}>
           <ul>
-            {ACCOUNT_SECTIONS.map((section) => (
-              <li key={section.to}>
-                <NavLink to={section.to} end={section.end} className={styles.navLink}>
-                  {section.label}
+            {ACCOUNT_SECTIONS.map(({ to, end, icon, label }) => (
+              <li key={to}>
+                <NavLink to={to} end={end} className={styles.navLink}>
+                  <Icon icon={icon} size={16} />
+                  {label}
                 </NavLink>
               </li>
             ))}
+            <li className={styles.signOut}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={styles.signOutButton}
+                iconStart={LogOut}
+                onClick={onSignOut}
+                loading={signingOut}
+                loadingLabel="Signing out"
+                data-testid="sign-out"
+              >
+                Sign Out
+              </Button>
+            </li>
           </ul>
-          <div className={styles.signOut}>
-            <Button
-              variant="text"
-              size="sm"
-              onClick={onSignOut}
-              loading={signingOut}
-              loadingLabel="Signing out"
-              data-testid="sign-out"
-            >
-              Sign Out
-            </Button>
-          </div>
         </nav>
         <div className={styles.content}>
           {signOutError && (
