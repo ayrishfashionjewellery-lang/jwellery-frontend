@@ -2,11 +2,13 @@
 
 - **Branch**: `feat/phase-23ea-admin-ui-audit`
 - **Standards Audited**: `wcag2a`, `wcag2aa`, `wcag22aa` via `@axe-core/playwright` (`AxeBuilder`) + DOM target sizing checks + Vitest / Playwright keyboard interaction checks
-- **Final Automated Audit Result**:
-  - Desktop (`1440×900`) `axe-core` violations across all 16 routes: **`0`**
-  - Mobile (`390×844`) `axe-core` violations across all 16 routes: **`0`**
+- **Final Automated & Live Full-Stack Audit Result**:
+  - Desktop (`1440×900`) `axe-core` violations across all 16 routes: **`0`** (`auditPhase23EA.mjs --phase=after`)
+  - Mobile (`390×844`) `axe-core` violations across all 16 routes: **`0`** (`auditPhase23EA.mjs --phase=after`)
+  - Live backend-backed Playwright `admin.spec.js` (`wcag2a`, `wcag2aa`, `wcag22aa` across 3 viewports, `--retries=0`): **`12 passed`**
+  - Live MongoDB-backed `InventoryPage` (`axe-core` during `fullStackAcceptance.mjs`): **`0` violations**
   - Small interactive targets (`< 24×24px`) at `390×844` across all 16 routes: **`0`** (down from `8` baseline instances)
-  - Mobile navigation drawer focus return (`drawerFocusReturned`): **`true`** (failed `false` in baseline)
+  - Mobile navigation drawer focus return (`drawerFocusReturned`): **`true`** (failed `false` in baseline; re-verified at `390×844` on live `OrderDetailPage`)
   - Modal Escape & focus return (`modalEscapeAndReturn`): **`true`**
 
 ---

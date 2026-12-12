@@ -178,6 +178,20 @@ export default function InventoryPage() {
     (sum, row) => sum + (Number.isSafeInteger(row.reservedStock) ? row.reservedStock : 0),
     0,
   );
+  const isFiltered = Boolean(q.trim() || categoryId || availability);
+  const totalInApi = Number.isSafeInteger(data.meta?.totalItems)
+    ? data.meta.totalItems
+    : data.items.length;
+  const isPaginated = Boolean(data.meta?.hasNextPage) || (data.meta?.totalPages ?? 1) > 1;
+  const scopeSummaryText = loading
+    ? 'Summary metrics reflect only inventory rows loaded into the current view.'
+    : error
+      ? 'Summary metrics are unavailable while inventory rows fail to load.'
+      : isPaginated
+        ? `Page view scope: page ${data.meta?.page ?? 1} of ${data.meta?.totalPages ?? '?'} (${data.items.length} shown of ${totalInApi} catalogue variants), not catalogue-wide totals.`
+        : isFiltered
+          ? `Filtered view scope: ${data.items.length} matching variants currently shown, not all variants.`
+          : `Current view scope: all ${data.items.length} loaded variants.`;
   const metricVal = (val) => (loading || error ? '—' : val);
 
   return (
@@ -194,26 +208,30 @@ export default function InventoryPage() {
         </NoticeBanner>
       ) : null}
 
+      <p className={ui.subtext} style={{ margin: '0 0 0.5rem' }}>
+        {scopeSummaryText}
+      </p>
+
       <section className={ui.strip} aria-label="Loaded inventory status summary">
         <div className={ui.stripItem}>
           <div className={ui.stripLabel}>In Stock</div>
           <div className={ui.stripValue}>{metricVal(inStockCount)}</div>
-          <div className={ui.stripNote}>Variants with positive available stock</div>
+          <div className={ui.stripNote}>Positive available in shown rows</div>
         </div>
         <div className={ui.stripItem}>
           <div className={ui.stripLabel}>Out of Stock</div>
           <div className={ui.stripValue}>{metricVal(outOfStockCount)}</div>
-          <div className={ui.stripNote}>Initialized rows at 0 available</div>
+          <div className={ui.stripNote}>Initialized at 0 in shown rows</div>
         </div>
         <div className={ui.stripItem}>
           <div className={ui.stripLabel}>Missing Row</div>
           <div className={ui.stripValue}>{metricVal(missingRowCount)}</div>
-          <div className={ui.stripNote}>Blocked from sale until initialized</div>
+          <div className={ui.stripNote}>Uninitialized in shown rows</div>
         </div>
         <div className={ui.stripItem}>
           <div className={ui.stripLabel}>Reserved Units</div>
           <div className={ui.stripValue}>{metricVal(totalReservedUnits)}</div>
-          <div className={ui.stripNote}>Units held by active reservations</div>
+          <div className={ui.stripNote}>Active reservations in shown rows</div>
         </div>
       </section>
 
@@ -267,7 +285,11 @@ export default function InventoryPage() {
               <option value="missing">Missing Inventory Row</option>
             </select>
           </div>
-          <span className={ui.subtext}>{data.items.length} variants</span>
+          <span className={ui.subtext}>
+            {isPaginated
+              ? `${data.items.length} shown · ${totalInApi} total`
+              : `${data.items.length} variants`}
+          </span>
         </div>
 
         {lookupResult ? (

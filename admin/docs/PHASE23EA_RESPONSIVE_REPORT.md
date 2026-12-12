@@ -43,5 +43,6 @@ Every accessible route was evaluated after production admin build (`npm run buil
 4. **Media Card Grid & Editor Inline Rows**:
    - Standardized `.mediaGrid` card proportions and bottom-aligned `.mediaActions` so cards remain visually aligned across mobile, tablet, and widescreen breakpoints.
    - Added `.inlineInputRow` in `ProductEditorPage` so slug/rank paired controls wrap cleanly without squishing labels on `320px` screens.
-5. **Layout Stability (CLS Reduction)**:
-   - Matched skeleton loaders (`StateBlocks.jsx` variants `overview`, `table`, `cards`, `detail`) to page structure and kept the 4-metric Loaded Inventory Status Summary strip mounted during loading (`reconciliation` CLS `-83.4%`, `inventory` CLS `-36.5%`).
+5. **Full-Stack Viewport Verification**:
+   - `npx playwright test tests/e2e/admin.spec.js --retries=0`: **12 passed (18.6s)** across `mobile-390`, `tablet-768`, and `desktop-1440` viewports on isolated servers (`E2E_CLIENT_PORT=5198`, `E2E_API_PORT=5018`).
+   - `node admin/e2e/fullStackAcceptance.mjs`: Verified `0` horizontal overflow at `390×844` on live MongoDB-backed `OrderDetailPage`, working mobile drawer `Escape` focus return, and responsive `.kvGrid` layout.

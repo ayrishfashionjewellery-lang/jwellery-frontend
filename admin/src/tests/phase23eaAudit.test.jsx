@@ -93,6 +93,7 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
             saleEnabled: false,
           },
         ],
+        meta: { page: 1, pageSize: 48, totalItems: 120, totalPages: 3, hasNextPage: true },
         history: [],
       }),
     };
@@ -102,6 +103,11 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
     expect(screen.getByLabelText('Loaded inventory status summary')).toHaveTextContent(
       /In Stock1.*Out of Stock1.*Missing Row1.*Reserved Units1/s,
     );
+    expect(
+      screen.getByText(
+        /Page view scope: page 1 of 3 \(3 shown of 120 catalogue variants\), not catalogue-wide totals\./i,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('renders Quick Actions on OverviewPage and traps/restores focus on mobile drawer Escape', async () => {
