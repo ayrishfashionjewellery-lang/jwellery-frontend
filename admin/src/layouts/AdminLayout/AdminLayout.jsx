@@ -18,6 +18,7 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -30,6 +31,8 @@ import { isValidOrderUuid } from '../../services/adapters/ordersAdapter.js';
 
 import styles from './AdminLayout.module.css';
 
+const SIDEBAR_STORAGE_KEY = 'ayra:admin:sidebar-collapsed';
+
 /**
  * Progressive feature flags: unsupported modules stay hidden from primary navigation until their
  * backend endpoints and commercial policies are implemented (ADM-05 Customers, ADM-06 Discounts).
@@ -41,77 +44,139 @@ const ADMIN_NAV_FEATURES = Object.freeze({
 
 const NAV_GROUPS = [
   {
-    label: 'Overview',
-    items: [{ to: '', label: 'Dashboard', icon: LayoutDashboard, end: true }],
+    label: 'Workspace',
+    items: [
+      {
+        to: '',
+        label: 'Overview',
+        icon: LayoutDashboard,
+        match: (rel) => rel === '/' || rel === '',
+      },
+    ],
   },
   {
     label: 'Catalogue',
     items: [
-      { to: '/products', label: 'Products', icon: Gem },
-      { to: '/categories', label: 'Categories', icon: FolderTree },
-      { to: '/collections', label: 'Collections', icon: Layers },
-      { to: '/media', label: 'Media', icon: Image },
+      {
+        to: '/products',
+        label: 'Products',
+        icon: Gem,
+        match: (rel) => rel.startsWith('/products') || rel.startsWith('/catalog/products'),
+      },
+      {
+        to: '/categories',
+        label: 'Categories',
+        icon: FolderTree,
+        match: (rel) => rel.startsWith('/categories') || rel.startsWith('/catalog/categories'),
+      },
+      {
+        to: '/collections',
+        label: 'Collections',
+        icon: Layers,
+        match: (rel) => rel.startsWith('/collections') || rel.startsWith('/catalog/collections'),
+      },
+      {
+        to: '/media',
+        label: 'Media',
+        icon: Image,
+        match: (rel) => rel.startsWith('/media'),
+      },
     ],
   },
   {
     label: 'Operations',
     items: [
-      { to: '/inventory', label: 'Inventory', icon: Boxes },
-      { to: '/orders', label: 'Orders', icon: Package, end: true },
+      {
+        to: '/inventory',
+        label: 'Inventory',
+        icon: Boxes,
+        match: (rel) => rel.startsWith('/inventory') || rel.startsWith('/catalog/inventory'),
+      },
+      {
+        to: '/orders',
+        label: 'Orders',
+        icon: Package,
+        match: (rel) => rel.startsWith('/orders') && !rel.startsWith('/orders/reconciliation'),
+      },
     ],
   },
   {
     label: 'Store',
-    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
+    items: [
+      {
+        to: '/settings',
+        label: 'Settings',
+        icon: Settings,
+        match: (rel) => rel.startsWith('/settings'),
+      },
+    ],
   },
 ];
 
 const ADVANCED_ITEMS = [
-  { to: '/reconciliation', label: 'Order Reconciliation', icon: AlertTriangle },
-  { to: '/system', label: 'System Health', icon: Activity },
+  {
+    to: '/reconciliation',
+    label: 'Order Reconciliation',
+    icon: AlertTriangle,
+    match: (rel) => rel.startsWith('/reconciliation') || rel.startsWith('/orders/reconciliation'),
+  },
+  {
+    to: '/system',
+    label: 'System Health',
+    icon: Activity,
+    match: (rel) => rel.startsWith('/system'),
+  },
 ];
 
-function resolveBreadcrumb(pathname, basePath = '') {
+function resolveBreadcrumbSegments(pathname, basePath = '') {
   const rel = stripAdminBase(pathname, basePath);
-  if (rel === '/') return 'Dashboard';
+  if (rel === '/' || rel === '') return ['Workspace', 'Overview'];
   if (rel.startsWith('/products/new') || rel.startsWith('/catalog/products/new')) {
-    return 'Products / Add Product';
+    return ['Catalogue', 'Products', 'Create product'];
   }
-  if (rel.endsWith('/variants')) return 'Products / Variants';
+  if (rel.endsWith('/variants')) return ['Catalogue', 'Products', 'Variants'];
   if (rel.startsWith('/products/') || rel.startsWith('/catalog/products/')) {
-    return 'Products / Edit';
+    return ['Catalogue', 'Products', 'Edit product'];
   }
   if (rel.startsWith('/products') || rel.startsWith('/catalog/products')) {
-    return 'Products';
+    return ['Catalogue', 'Products'];
   }
   if (rel.startsWith('/categories') || rel.startsWith('/catalog/categories')) {
-    return 'Categories';
+    return ['Catalogue', 'Categories'];
   }
   if (rel.startsWith('/collections') || rel.startsWith('/catalog/collections')) {
-    return 'Collections';
+    return ['Catalogue', 'Collections'];
   }
+  if (rel.startsWith('/media')) return ['Catalogue', 'Media'];
   if (rel.startsWith('/inventory') || rel.startsWith('/catalog/inventory')) {
-    return 'Inventory';
+    return ['Operations', 'Inventory'];
   }
-  if (rel.startsWith('/media')) return 'Media';
   if (rel.startsWith('/reconciliation') || rel.startsWith('/orders/reconciliation')) {
-    return 'Advanced / Order Reconciliation';
+    return ['Advanced', 'Order Reconciliation'];
   }
-  if (rel.startsWith('/system')) return 'Advanced / System Health';
-  if (rel.startsWith('/orders/')) return 'Orders / Detail';
-  if (rel.startsWith('/orders')) return 'Orders';
-  if (rel.startsWith('/customers')) return 'Customers';
-  if (rel.startsWith('/settings')) return 'Settings';
-  return 'Store Management';
+  if (rel.startsWith('/system')) return ['Advanced', 'System Health'];
+  if (rel.startsWith('/orders/')) return ['Operations', 'Orders', 'Order detail'];
+  if (rel.startsWith('/orders')) return ['Operations', 'Orders'];
+  if (rel.startsWith('/customers')) return ['Store', 'Customers'];
+  if (rel.startsWith('/settings')) return ['Store', 'Settings'];
+  return ['Workspace', 'Store administration'];
 }
 
-function getInitials(name = 'SO') {
+function getInitials(name = 'AO') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'SO';
+  if (!parts.length) return 'AO';
   return parts
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() || '')
     .join('');
+}
+
+function readInitialSidebarCollapsed() {
+  try {
+    return window.localStorage?.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
 export default function AdminLayout() {
@@ -124,7 +189,7 @@ export default function AdminLayout() {
 
   const [drawerOpenPath, setDrawerOpenPath] = useState(null);
   const drawerOpen = drawerOpenPath === pathname;
-  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(readInitialSidebarCollapsed);
   const [advancedManualOpen, setAdvancedManualOpen] = useState(false);
   const relPath = stripAdminBase(pathname, basePath);
   const isAdvancedRoute =
@@ -133,6 +198,7 @@ export default function AdminLayout() {
     relPath.startsWith('/system');
   const advancedExpanded = advancedManualOpen || isAdvancedRoute;
 
+  const [tooltip, setTooltip] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -145,12 +211,41 @@ export default function AdminLayout() {
   const searchInputRef = useRef(null);
   const searchWrapRef = useRef(null);
   const profileWrapRef = useRef(null);
+  const profileBtnRef = useRef(null);
+  const profileMenuRef = useRef(null);
+
+  const toggleRailCollapsed = () => {
+    setRailCollapsed((prev) => {
+      const next = !prev;
+      setTooltip(null);
+      try {
+        window.localStorage?.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage restriction
+      }
+      return next;
+    });
+  };
 
   const setDrawerOpen = (open) => {
     setDrawerOpenPath(open ? pathname : null);
     if (!open) {
       menuBtnRef.current?.focus();
     }
+  };
+
+  const showCollapsedTooltip = (event, label) => {
+    if (!railCollapsed) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 10,
+    });
+  };
+
+  const hideCollapsedTooltip = () => {
+    setTooltip(null);
   };
 
   useEffect(() => {
@@ -198,8 +293,12 @@ export default function AdminLayout() {
         setMobileSearchOpen(true);
         window.setTimeout(() => searchInputRef.current?.focus(), 0);
       } else if (event.key === 'Escape') {
-        setProfileOpen(false);
+        if (profileOpen) {
+          setProfileOpen(false);
+          profileBtnRef.current?.focus();
+        }
         setSearchOpen(false);
+        setTooltip(null);
       }
     };
     const onPointerDown = (event) => {
@@ -216,7 +315,15 @@ export default function AdminLayout() {
       window.removeEventListener('keydown', onKeyDown);
       document.removeEventListener('mousedown', onPointerDown);
     };
-  }, []);
+  }, [profileOpen]);
+
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const timer = window.setTimeout(() => {
+      profileMenuRef.current?.querySelector('[role="menuitem"]')?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [profileOpen]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -244,6 +351,29 @@ export default function AdminLayout() {
       controller.abort();
     };
   }, [searchQuery, adapter]);
+
+  const handleProfileMenuKeyDown = (event) => {
+    if (!profileMenuRef.current) return;
+    const items = Array.from(profileMenuRef.current.querySelectorAll('[role="menuitem"]'));
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement);
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(idx + 1) % items.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(idx - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === 'Tab') {
+      setProfileOpen(false);
+    }
+  };
 
   const trimmedSearch = searchQuery.trim();
   const visibleSearchResults = trimmedSearch.length >= 2 ? searchResults : [];
@@ -274,6 +404,9 @@ export default function AdminLayout() {
   };
 
   const displayName = administrator?.fullName || 'Store Owner';
+  const roleLabel = administrator?.role || 'Administrator';
+  const breadcrumbSegments = resolveBreadcrumbSegments(pathname, basePath);
+  const monogram = adminBrand.wordmark?.slice(0, 1) || 'A';
 
   return (
     <div className={`${styles.shell} ${railCollapsed ? styles.shellCollapsed : ''}`}>
@@ -295,25 +428,31 @@ export default function AdminLayout() {
         aria-label="Admin primary navigation"
       >
         <div className={styles.brandHeader}>
-          <div className={styles.brandIdentity}>
-            <div className={styles.wordmark} data-brand-mark="">
-              {adminBrand.wordmark}
+          {railCollapsed ? (
+            <span className={styles.monogramBadge} aria-label={adminBrand.wordmark}>
+              {monogram}
+            </span>
+          ) : (
+            <div className={styles.brandIdentity}>
+              <div className={styles.wordmark} data-brand-mark="">
+                {adminBrand.wordmark}
+              </div>
+              <div className={styles.descriptor}>Store Atelier</div>
             </div>
-            {!railCollapsed ? <div className={styles.descriptor}>Store Management</div> : null}
-          </div>
+          )}
 
           <button
             type="button"
             className={styles.collapseBtn}
-            onClick={() => setRailCollapsed((prev) => !prev)}
+            onClick={toggleRailCollapsed}
             aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!railCollapsed}
             title={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {railCollapsed ? (
-              <PanelLeftOpen size={15} strokeWidth={1.5} aria-hidden="true" />
+              <PanelLeftOpen size={15} strokeWidth={1.6} aria-hidden="true" />
             ) : (
-              <PanelLeftClose size={15} strokeWidth={1.5} aria-hidden="true" />
+              <PanelLeftClose size={15} strokeWidth={1.6} aria-hidden="true" />
             )}
           </button>
 
@@ -324,7 +463,7 @@ export default function AdminLayout() {
             onClick={() => setDrawerOpen(false)}
             aria-label="Close navigation menu"
           >
-            <X size={16} strokeWidth={1.5} aria-hidden="true" />
+            <X size={16} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
 
@@ -334,20 +473,25 @@ export default function AdminLayout() {
               {!railCollapsed ? <div className={styles.navGroupLabel}>{group.label}</div> : null}
               {group.items.map((item) => {
                 const Icon = item.icon;
+                const active = item.match(relPath);
                 return (
                   <NavLink
-                    key={item.to || 'dashboard'}
+                    key={item.to || 'overview'}
                     to={adminPath(item.to)}
-                    end={item.end}
-                    title={item.label}
+                    end={item.to === ''}
+                    title={railCollapsed ? item.label : undefined}
                     aria-label={item.label}
-                    className={({ isActive }) =>
-                      `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
+                    onMouseEnter={(e) => showCollapsedTooltip(e, item.label)}
+                    onMouseLeave={hideCollapsedTooltip}
+                    onFocus={(e) => showCollapsedTooltip(e, item.label)}
+                    onBlur={hideCollapsedTooltip}
+                    className={() =>
+                      `${styles.navLink} ${active ? styles.navLinkActive : ''}`
                     }
                   >
                     <span className={styles.navLinkInner}>
-                      <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                      {!railCollapsed ? <span>{item.label}</span> : null}
+                      <Icon size={18} strokeWidth={1.6} className={styles.navIcon} aria-hidden="true" />
+                      {!railCollapsed ? <span className={styles.navLabel}>{item.label}</span> : null}
                     </span>
                   </NavLink>
                 );
@@ -363,33 +507,55 @@ export default function AdminLayout() {
               className={styles.advancedToggle}
               onClick={() => setAdvancedManualOpen((prev) => !prev)}
               aria-expanded={advancedExpanded}
-              title="Advanced"
+              aria-label="Advanced"
+              title={railCollapsed ? 'Advanced' : undefined}
+              onMouseEnter={(e) => showCollapsedTooltip(e, 'Advanced')}
+              onMouseLeave={hideCollapsedTooltip}
+              onFocus={(e) => showCollapsedTooltip(e, 'Advanced')}
+              onBlur={hideCollapsedTooltip}
             >
-              {!railCollapsed ? <span>Advanced</span> : null}
-              {advancedExpanded ? (
-                <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" />
-              ) : (
-                <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
-              )}
+              <span className={styles.advancedToggleLeft}>
+                <SlidersHorizontal size={16} strokeWidth={1.6} aria-hidden="true" />
+                {!railCollapsed ? <span>Advanced</span> : null}
+              </span>
+              {!railCollapsed ? (
+                advancedExpanded ? (
+                  <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" />
+                ) : (
+                  <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
+                )
+              ) : null}
             </button>
 
             {advancedExpanded ? (
               <div className={styles.navGroup}>
                 {ADVANCED_ITEMS.map((item) => {
                   const Icon = item.icon;
+                  const active = item.match(relPath);
                   return (
                     <NavLink
                       key={item.to}
                       to={adminPath(item.to)}
-                      title={item.label}
+                      title={railCollapsed ? item.label : undefined}
                       aria-label={item.label}
-                      className={({ isActive }) =>
-                        `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
+                      onMouseEnter={(e) => showCollapsedTooltip(e, item.label)}
+                      onMouseLeave={hideCollapsedTooltip}
+                      onFocus={(e) => showCollapsedTooltip(e, item.label)}
+                      onBlur={hideCollapsedTooltip}
+                      className={() =>
+                        `${styles.navLink} ${active ? styles.navLinkActive : ''}`
                       }
                     >
                       <span className={styles.navLinkInner}>
-                        <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
-                        {!railCollapsed ? <span>{item.label}</span> : null}
+                        <Icon
+                          size={17}
+                          strokeWidth={1.6}
+                          className={styles.navIcon}
+                          aria-hidden="true"
+                        />
+                        {!railCollapsed ? (
+                          <span className={styles.navLabel}>{item.label}</span>
+                        ) : null}
                       </span>
                     </NavLink>
                   );
@@ -398,6 +564,28 @@ export default function AdminLayout() {
             ) : null}
           </div>
         </nav>
+
+        <div className={styles.sidebarFooter}>
+          <span className={styles.footerMonogram} aria-hidden="true">
+            {monogram}
+          </span>
+          {!railCollapsed ? (
+            <div className={styles.footerMeta}>
+              <span className={styles.footerTitle}>AYRA workspace</span>
+              <span className={styles.footerSub}>Store administration</span>
+            </div>
+          ) : null}
+        </div>
+
+        {railCollapsed && tooltip ? (
+          <div
+            role="tooltip"
+            className={styles.collapsedTooltip}
+            style={{ top: `${tooltip.top}px`, left: `${tooltip.left}px` }}
+          >
+            {tooltip.label}
+          </div>
+        ) : null}
       </aside>
 
       <div className={styles.workspace}>
@@ -411,10 +599,32 @@ export default function AdminLayout() {
               aria-expanded={drawerOpen}
               aria-label="Open navigation menu"
             >
-              <Menu size={16} strokeWidth={1.5} aria-hidden="true" />
+              <Menu size={16} strokeWidth={1.6} aria-hidden="true" />
               <span>Menu</span>
             </button>
-            <span className={styles.breadcrumb}>{resolveBreadcrumb(pathname, basePath)}</span>
+
+            <nav aria-label="Breadcrumb" className={styles.breadcrumbNav}>
+              <ol className={styles.breadcrumbList}>
+                {breadcrumbSegments.map((segment, index) => {
+                  const isLast = index === breadcrumbSegments.length - 1;
+                  return (
+                    <li key={`${segment}-${index}`} className={styles.breadcrumbItem}>
+                      {index > 0 ? (
+                        <span className={styles.breadcrumbSep} aria-hidden="true">
+                          /
+                        </span>
+                      ) : null}
+                      <span
+                        className={isLast ? styles.breadcrumbCurrent : styles.breadcrumbParent}
+                        aria-current={isLast ? 'page' : undefined}
+                      >
+                        {segment}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
           </div>
 
           <div
@@ -423,7 +633,7 @@ export default function AdminLayout() {
           >
             <form onSubmit={handleSearchSubmit} className={styles.searchForm} role="search">
               <Search
-                size={14}
+                size={15}
                 strokeWidth={1.6}
                 className={styles.searchIcon}
                 aria-hidden="true"
@@ -506,6 +716,7 @@ export default function AdminLayout() {
             {administrator ? (
               <div ref={profileWrapRef} className={styles.profileWrap}>
                 <button
+                  ref={profileBtnRef}
                   type="button"
                   className={styles.profileBtn}
                   onClick={() => setProfileOpen((prev) => !prev)}
@@ -517,14 +728,37 @@ export default function AdminLayout() {
                   </span>
                   <span className={styles.profileMeta}>
                     <span className={styles.profileName}>{displayName}</span>{' '}
-                    <span className={styles.profileRole}>Administrator</span>
+                    <span className={styles.profileRole}>{roleLabel}</span>
                   </span>{' '}
                   <span className="visually-hidden">profile menu</span>
-                  <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.6}
+                    className={styles.profileChevron}
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {profileOpen ? (
-                  <div className={styles.profileMenu} role="menu" aria-label="Account actions">
+                  <div
+                    ref={profileMenuRef}
+                    className={styles.profileMenu}
+                    role="menu"
+                    aria-label="Account actions"
+                    onKeyDown={handleProfileMenuKeyDown}
+                  >
+                    <div className={styles.profileMenuHeader}>
+                      <span className={styles.avatar} aria-hidden="true">
+                        {getInitials(displayName)}
+                      </span>
+                      <div className={styles.profileMenuIdentity}>
+                        <span className={styles.profileMenuName}>{displayName}</span>
+                        <span className={styles.profileMenuSub}>
+                          {administrator.email || roleLabel}
+                        </span>
+                      </div>
+                    </div>
+
                     {basePath ? (
                       <Link
                         to="/"
@@ -532,7 +766,7 @@ export default function AdminLayout() {
                         className={styles.profileMenuItem}
                         onClick={() => setProfileOpen(false)}
                       >
-                        <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />
+                        <ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />
                         <span>View Storefront</span>
                       </Link>
                     ) : null}
@@ -542,7 +776,7 @@ export default function AdminLayout() {
                       className={styles.profileMenuItem}
                       onClick={() => setProfileOpen(false)}
                     >
-                      <Settings size={14} strokeWidth={1.5} aria-hidden="true" />
+                      <Settings size={14} strokeWidth={1.6} aria-hidden="true" />
                       <span>Settings</span>
                     </Link>
                     <Link
@@ -551,7 +785,7 @@ export default function AdminLayout() {
                       className={styles.profileMenuItem}
                       onClick={() => setProfileOpen(false)}
                     >
-                      <Activity size={14} strokeWidth={1.5} aria-hidden="true" />
+                      <Activity size={14} strokeWidth={1.6} aria-hidden="true" />
                       <span>System Health</span>
                     </Link>
                     <button
@@ -560,7 +794,7 @@ export default function AdminLayout() {
                       className={`${styles.profileMenuItem} ${styles.profileMenuSignOut}`}
                       onClick={handleLogout}
                     >
-                      <LogOut size={14} strokeWidth={1.5} aria-hidden="true" />
+                      <LogOut size={14} strokeWidth={1.6} aria-hidden="true" />
                       <span>Sign out</span>
                     </button>
                   </div>

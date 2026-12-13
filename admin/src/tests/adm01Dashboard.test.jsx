@@ -1,12 +1,15 @@
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCatalogueAdapter } from '../services/adapters/catalogueAdapter.js';
 
 import { renderRoute } from './renderWithRouter.jsx';
 
 describe('ADM-01 Admin Layout & Dashboard redesign', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
   it('supports collapsible sidebar, Advanced section toggle, global search, and profile menu without phase jargon', async () => {
     const user = userEvent.setup();
     renderRoute('/');
@@ -37,11 +40,43 @@ describe('ADM-01 Admin Layout & Dashboard redesign', () => {
     const resultBtn = await screen.findByRole('button', { name: /Aurelia Solitaire Ring/i });
     expect(resultBtn).toBeInTheDocument();
 
-    // Profile menu opens cleanly
+    // Profile menu opens cleanly with identity header and Escape restores focus
     const profileBtn = screen.getByRole('button', { name: /Administrator profile menu/i });
     await user.click(profileBtn);
+    expect(screen.getByText('operator@ayra.test')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'System Health' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(profileBtn);
+  });
+
+  it('persists collapsed sidebar preference, exposes tooltips, and highlights nested routes with structured breadcrumbs', async () => {
+    const user = userEvent.setup();
+    renderRoute('/products/new');
+
+    const breadcrumb = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(breadcrumb).toHaveTextContent('Catalogue/Products/Create product');
+    expect(screen.getByRole('link', { name: 'Products' })).toHaveAttribute('aria-current', 'page');
+
+    // Collapse sidebar -> persists in localStorage and shows tooltip on focus
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(window.localStorage.getItem('ayra:admin:sidebar-collapsed')).toBe('true');
+
+    const categoriesLink = screen.getByRole('link', { name: 'Categories' });
+    categoriesLink.focus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Categories');
+
+    // Remounting preserves collapsed state; nested order detail highlights Orders
+    cleanup();
+    renderRoute('/orders/ord-123');
+    expect(await screen.findByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(
+      'Operations/Orders/Order detail',
+    );
   });
 
   it('never replaces unavailable metrics with misleading zeros while showing actual 0 counts', async () => {

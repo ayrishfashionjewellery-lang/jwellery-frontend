@@ -1,0 +1,1404 @@
+.studioRoot {
+  display: grid;
+  gap: 1rem;
+  max-width: 85rem;
+  min-width: 0;
+}
+
+/* ================================================================== */
+/* Page Header                                                        */
+/* ================================================================== */
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.titleGroup {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-champagne-text);
+}
+
+.pageTitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: clamp(1.75rem, 1.55rem + 0.6vw, 2rem);
+  line-height: 1.12;
+  letter-spacing: var(--letter-spacing-display);
+  color: var(--color-charcoal);
+  font-synthesis: none;
+}
+
+.pageDesc {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.primaryCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 2.375rem;
+  padding: 0 1.05rem;
+  border-radius: var(--radius-lg);
+  border: var(--border-width-hairline) solid var(--color-charcoal);
+  background-color: var(--color-charcoal);
+  color: var(--color-text-inverse);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-micro) var(--ease-standard),
+    border-color var(--duration-micro) var(--ease-standard);
+}
+
+.primaryCta:hover {
+  background-color: rgb(48 42 36 / 88%);
+}
+
+/* ================================================================== */
+/* Compact Lifecycle KPI Strip                                        */
+/* ================================================================== */
+.kpiStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background-color: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.kpiCell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.375rem;
+  padding: 0.9375rem 1.125rem;
+  border-inline-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  min-width: 0;
+  background-color: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-micro) var(--ease-standard);
+}
+
+.kpiCell:last-child {
+  border-inline-end: 0;
+}
+
+.kpiCell:hover {
+  background-color: rgb(250 248 243 / 70%);
+}
+
+.kpiCellActive {
+  background-color: var(--color-ivory);
+}
+
+.kpiLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.kpiDot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.kpiDotTotal {
+  background-color: var(--color-champagne);
+}
+
+.kpiDotActive {
+  background-color: var(--color-success);
+}
+
+.kpiDotDraft {
+  background-color: var(--color-warning);
+}
+
+.kpiDotArchived {
+  background-color: var(--color-text-secondary);
+}
+
+.kpiValue {
+  font-family: var(--font-body);
+  font-size: clamp(1.625rem, 1.45rem + 0.45vw, 1.875rem);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-charcoal);
+}
+
+.kpiUnavailable {
+  font-size: 1rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+/* ================================================================== */
+/* Main Studio Surface (Tabs + Toolbar + Catalogue Content + Footer)  */
+/* ================================================================== */
+.studioSurface {
+  background-color: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: 0.75rem;
+  min-width: 0;
+}
+
+/* Status Navigation + View Switcher */
+.navRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 1.25rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.statusTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: none;
+}
+
+.statusTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.statusTab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 3rem;
+  padding: 0.625rem 0.75rem;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--duration-micro) var(--ease-standard),
+    border-color var(--duration-micro) var(--ease-standard);
+}
+
+.statusTab:hover {
+  color: var(--color-charcoal);
+}
+
+.statusTabActive {
+  color: var(--color-charcoal);
+  font-weight: var(--font-weight-semibold);
+  border-block-end-color: var(--color-charcoal);
+}
+
+.tabCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.375rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-ivory);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.statusTabActive .tabCount {
+  background-color: var(--color-sand);
+  color: var(--color-charcoal);
+}
+
+/* Segmented View Switcher */
+.viewSwitcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1875rem;
+  border-radius: var(--radius-lg);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+  flex-shrink: 0;
+  margin-block: 0.45rem;
+}
+
+.viewBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-inline-size: 2.125rem;
+  min-block-size: 1.875rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-micro) var(--ease-standard),
+    color var(--duration-micro) var(--ease-standard);
+}
+
+.viewBtn:hover {
+  color: var(--color-charcoal);
+}
+
+.viewBtnActive {
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  box-shadow: 0 1px 2px rgb(48 42 36 / 8%);
+}
+
+/* ================================================================== */
+/* Streamlined Filter Toolbar                                         */
+/* ================================================================== */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.875rem 1.25rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: rgb(250 248 243 / 42%);
+}
+
+.searchField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.searchIcon {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.searchInput {
+  inline-size: 100%;
+  min-block-size: 2.375rem;
+  padding: 0.375rem 2.25rem 0.375rem 2.25rem;
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  transition: border-color var(--duration-micro) var(--ease-standard);
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.searchInput::-webkit-search-cancel-button,
+.searchInput::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.searchClearBtn {
+  position: absolute;
+  inset-inline-end: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.searchClearBtn:hover {
+  background-color: var(--color-ivory);
+  color: var(--color-charcoal);
+}
+
+.controlSelect {
+  min-block-size: 2.375rem;
+  padding: 0.375rem 2rem 0.375rem 0.75rem;
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+
+.filterPopoverWrap {
+  position: relative;
+}
+
+.filterTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-block-size: 2.375rem;
+  padding: 0 0.875rem;
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-micro) var(--ease-standard),
+    border-color var(--duration-micro) var(--ease-standard);
+}
+
+.filterTriggerBtn:hover {
+  background-color: var(--color-ivory);
+  border-color: var(--color-charcoal);
+}
+
+.filterTriggerActive {
+  background-color: var(--color-ivory);
+  border-color: var(--color-charcoal);
+}
+
+.filterCountPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  block-size: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-charcoal);
+  color: var(--color-text-inverse);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.filterPopover {
+  position: absolute;
+  inset-block-start: calc(100% + 0.45rem);
+  inset-inline-end: 0;
+  inline-size: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border-radius: 0.75rem;
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-overlay);
+  z-index: var(--z-dropdown);
+  display: grid;
+  gap: 0.875rem;
+}
+
+.popoverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-end: 0.5rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.popoverTitle {
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-charcoal);
+}
+
+.popoverResetBtn {
+  border: 0;
+  background: transparent;
+  color: var(--color-champagne-text);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding: 0.15rem 0.25rem;
+}
+
+.popoverResetBtn:hover {
+  color: var(--color-charcoal);
+  text-decoration: underline;
+}
+
+.popoverField {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.popoverLabel {
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-charcoal);
+}
+
+.popoverHint {
+  font-size: 0.7rem;
+  color: var(--color-text-secondary);
+}
+
+.popoverFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-start: 0.25rem;
+}
+
+.popoverDoneBtn {
+  min-block-size: 2rem;
+  padding: 0 0.85rem;
+  border-radius: var(--radius-md);
+  border: var(--border-width-hairline) solid var(--color-charcoal);
+  background-color: var(--color-charcoal);
+  color: var(--color-text-inverse);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+/* ================================================================== */
+/* Sub-toolbar: Count + Active Filter Chips + Clear                   */
+/* ================================================================== */
+.metaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  padding: 0.75rem 1.25rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.metaLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.countSummary {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.countNumber {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-charcoal);
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-block-size: 1.625rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-full);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+  font-size: 0.75rem;
+  color: var(--color-charcoal);
+}
+
+.chipRemoveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.chipRemoveBtn:hover {
+  color: var(--color-charcoal);
+  background-color: var(--color-sand);
+}
+
+.clearAllBtn {
+  border: 0;
+  background: transparent;
+  color: var(--color-champagne-text);
+  font-family: var(--font-body);
+  font-size: 0.78125rem;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+}
+
+.clearAllBtn:hover {
+  color: var(--color-charcoal);
+  text-decoration: underline;
+}
+
+/* ================================================================== */
+/* Catalogue Body & Responsive Gallery                                */
+/* ================================================================== */
+.catalogueBody {
+  padding: 1.25rem;
+}
+
+.productGallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.productCard {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-surface);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  min-width: 0;
+  transition:
+    border-color var(--duration-micro) var(--ease-standard),
+    transform var(--duration-micro) var(--ease-standard);
+}
+
+.productCard:hover {
+  border-color: var(--color-border-control);
+}
+
+.cardStage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background-color: var(--color-ivory);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  overflow: hidden;
+}
+
+.cardStageOverlay {
+  position: absolute;
+  inset-block-start: 0.625rem;
+  inset-inline: 0.625rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cardStageOverlay > * {
+  pointer-events: auto;
+}
+
+.cardMediaLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  text-decoration: none;
+  background-color: var(--color-ivory);
+}
+
+.cardImg {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cardFallback {
+  display: grid;
+  place-items: center;
+  justify-items: center;
+  gap: 0.375rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.cardFallbackIcon {
+  color: var(--color-champagne-text);
+}
+
+.cardFallbackText {
+  font-size: 0.71875rem;
+  color: var(--color-text-secondary);
+}
+
+.cardBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem 0.9375rem;
+  min-width: 0;
+}
+
+.cardCategoryRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.cardCategory {
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-champagne-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTitleLink {
+  text-decoration: none;
+  color: var(--color-charcoal);
+}
+
+.cardTitleLink:hover .cardTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cardTitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: 0.96875rem;
+  line-height: 1.3;
+  color: var(--color-charcoal);
+  font-synthesis: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardPriceRow {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-charcoal);
+}
+
+.cardPriceMuted {
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-secondary);
+}
+
+.cardSignals {
+  display: grid;
+  gap: 0.25rem;
+  margin-block-start: auto;
+  padding-block-start: 0.25rem;
+}
+
+.stockLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.stockDot {
+  inline-size: 0.4375rem;
+  block-size: 0.4375rem;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.stockDotSuccess {
+  background-color: var(--color-success);
+}
+
+.stockDotWarning {
+  background-color: var(--color-warning);
+}
+
+.stockDotError {
+  background-color: var(--color-error);
+}
+
+.stockDotMuted {
+  background-color: var(--color-border-control);
+}
+
+.readinessHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.71875rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-warning);
+}
+
+.cardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block-start: 0.625rem;
+  margin-block-start: 0.125rem;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.cardEditLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  inline-size: 100%;
+  font-size: 0.78125rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-charcoal);
+  text-decoration: none;
+  min-block-size: 1.75rem;
+}
+
+.cardEditLink:hover {
+  color: var(--color-champagne-text);
+}
+
+/* ================================================================== */
+/* Status Pills                                                       */
+/* ================================================================== */
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1875rem 0.55rem;
+  border-radius: var(--radius-full);
+  border: var(--border-width-hairline) solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.71875rem;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.statusDot {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.statusActive {
+  color: var(--color-success);
+  background-color: rgb(250 248 243 / 92%);
+  border-color: rgb(47 107 63 / 28%);
+}
+
+.statusActive .statusDot {
+  background-color: var(--color-success);
+}
+
+.statusDraft {
+  color: var(--color-warning);
+  background-color: rgb(250 248 243 / 92%);
+  border-color: rgb(182 155 105 / 45%);
+}
+
+.statusDraft .statusDot {
+  background-color: var(--color-warning);
+}
+
+.statusArchived {
+  color: var(--color-text-secondary);
+  background-color: rgb(250 248 243 / 92%);
+  border-color: var(--color-border-subtle);
+}
+
+.statusArchived .statusDot {
+  background-color: var(--color-text-secondary);
+}
+
+/* ================================================================== */
+/* Product Overflow Action Menu                                       */
+/* ================================================================== */
+.menuTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--radius-lg);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: rgb(255 255 255 / 92%);
+  color: var(--color-charcoal);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-micro) var(--ease-standard),
+    border-color var(--duration-micro) var(--ease-standard);
+}
+
+.menuTrigger:hover {
+  background-color: var(--color-surface);
+  border-color: var(--color-border-control);
+}
+
+.menuPortal {
+  position: fixed;
+  min-inline-size: 11.75rem;
+  padding: 0.35rem;
+  border-radius: 0.625rem;
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-overlay);
+  z-index: var(--z-modal);
+  display: grid;
+  gap: 0.125rem;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  inline-size: 100%;
+  min-block-size: 2.25rem;
+  padding: 0.4rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background-color: var(--color-ivory);
+}
+
+.menuItemDanger {
+  color: var(--color-error);
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  margin-block-start: 0.125rem;
+  padding-block-start: 0.45rem;
+}
+
+/* ================================================================== */
+/* Operational Table View                                             */
+/* ================================================================== */
+.tableWrap {
+  inline-size: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.studioTable {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.studioTable th {
+  padding: 0.7rem 1rem;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background-color: rgb(250 248 243 / 70%);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  white-space: nowrap;
+}
+
+.studioTable td {
+  padding: 0.75rem 1rem;
+  min-block-size: 4.25rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  vertical-align: middle;
+  font-size: 0.8125rem;
+  color: var(--color-charcoal);
+}
+
+.studioTable tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.studioTable tbody tr {
+  transition: background-color var(--duration-instant) var(--ease-standard);
+}
+
+.studioTable tbody tr:hover {
+  background-color: rgb(250 248 243 / 65%);
+}
+
+.thNumeric,
+.tdNumeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tableProductCell {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 14rem;
+}
+
+.tableThumb {
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--radius-lg);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0.25rem;
+}
+
+.tableThumbImg {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.tableProductInfo {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.tableProductName {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: 0.9375rem;
+  color: var(--color-charcoal);
+  text-decoration: none;
+  font-synthesis: none;
+}
+
+.tableProductName:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tableSubmeta {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.tableActionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tableActionsInner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.tableEditLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding: 0 0.65rem;
+  border-radius: var(--radius-md);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.tableEditLink:hover {
+  border-color: var(--color-border-control);
+  background-color: var(--color-ivory);
+}
+
+/* ================================================================== */
+/* Empty, Filtered-Empty, Error & Loading Skeleton States             */
+/* ================================================================== */
+.emptyStudioBox {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.625rem;
+  padding: 2.75rem 1.5rem;
+  background-color: rgb(250 248 243 / 65%);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: 0.75rem;
+}
+
+.emptyIllustration {
+  color: var(--color-champagne-text);
+  margin-block-end: 0.25rem;
+}
+
+.emptyTitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: 1.375rem;
+  line-height: 1.2;
+  color: var(--color-charcoal);
+  font-synthesis: none;
+}
+
+.emptyDesc {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  max-inline-size: 40ch;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.625rem;
+  margin-block-start: 0.375rem;
+}
+
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-block-size: 2.375rem;
+  padding: 0 0.95rem;
+  border-radius: var(--radius-lg);
+  border: var(--border-width-hairline) solid var(--color-border-control);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.secondaryBtn:hover {
+  border-color: var(--color-charcoal);
+  background-color: var(--color-ivory);
+}
+
+/* Skeletons */
+.skeletonCard {
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background-color: var(--color-surface);
+}
+
+.skeletonMedia {
+  aspect-ratio: 1 / 1;
+  background-color: var(--color-skeleton);
+}
+
+.skeletonCardBody {
+  padding: 0.875rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.skeletonLine {
+  block-size: 0.75rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-skeleton);
+}
+
+.skeletonTableWrap {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+
+.skeletonTableRow {
+  display: grid;
+  grid-template-columns: 3rem 1.8fr 1fr 0.8fr 1fr 0.8fr;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.625rem;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.skeletonThumb {
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-skeleton);
+}
+
+/* ================================================================== */
+/* Studio Pagination Footer                                           */
+/* ================================================================== */
+.paginationBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1.25rem;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.paginationControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.pageNavBtn,
+.pageNumberBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-block-size: 2.125rem;
+  min-inline-size: 2.125rem;
+  padding: 0 0.65rem;
+  border-radius: var(--radius-md);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-surface);
+  color: var(--color-charcoal);
+  font-family: var(--font-body);
+  font-size: 0.78125rem;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pageNavBtn:hover:not(:disabled),
+.pageNumberBtn:hover:not(:disabled) {
+  border-color: var(--color-border-control);
+  background-color: var(--color-ivory);
+}
+
+.pageNavBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pageNumberActive {
+  background-color: var(--color-charcoal);
+  border-color: var(--color-charcoal);
+  color: var(--color-text-inverse);
+}
+
+.pageNumberActive:hover:not(:disabled) {
+  background-color: var(--color-charcoal);
+}
+
+.pageEllipsis {
+  padding: 0 0.35rem;
+  color: var(--color-text-secondary);
+}
+
+/* Focus indicators */
+.studioRoot a:focus-visible,
+.studioRoot button:focus-visible,
+.studioRoot input:focus-visible,
+.studioRoot select:focus-visible,
+.tableWrap:focus-visible,
+.menuPortal a:focus-visible,
+.menuPortal button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* ================================================================== */
+/* Reduced Motion                                                     */
+/* ================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .primaryCta,
+  .kpiCell,
+  .statusTab,
+  .viewBtn,
+  .searchInput,
+  .filterTriggerBtn,
+  .productCard,
+  .menuTrigger,
+  .studioTable tbody tr {
+    transition: none;
+  }
+}
+
+/* ================================================================== */
+/* Responsive Breakpoints                                             */
+/* ================================================================== */
+@media (max-width: 1023px) {
+  .toolbar {
+    grid-template-columns: 1fr auto auto;
+  }
+
+  .searchField {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .kpiStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kpiCell:nth-child(2n) {
+    border-inline-end: 0;
+  }
+
+  .kpiCell:nth-child(-n + 2) {
+    border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  }
+
+  .navRow {
+    padding: 0 0.875rem;
+    gap: 0.375rem;
+  }
+
+  .statusTabs {
+    flex: 1 1 auto;
+    gap: 0.125rem;
+  }
+
+  .statusTab {
+    padding: 0.55rem 0.5rem;
+    font-size: 0.78125rem;
+    gap: 0.3rem;
+  }
+
+  .tabCount {
+    min-inline-size: 1.15rem;
+    padding: 0.05rem 0.3rem;
+    font-size: 0.625rem;
+  }
+
+  .toolbar {
+    grid-template-columns: 1fr 1fr;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .searchField {
+    grid-column: 1 / -1;
+  }
+
+  .controlSelect,
+  .filterTriggerBtn,
+  .filterPopoverWrap {
+    inline-size: 100%;
+  }
+
+  .filterPopover {
+    inset-inline-start: 0;
+    inset-inline-end: auto;
+  }
+
+  .metaBar,
+  .catalogueBody,
+  .paginationBar {
+    padding-inline: 0.875rem;
+  }
+
+  .primaryCta,
+  .secondaryBtn,
+  .pageNavBtn,
+  .pageNumberBtn,
+  .menuTrigger,
+  .viewBtn {
+    min-block-size: var(--touch-target);
+  }
+
+  .skeletonTableRow {
+    grid-template-columns: 3rem 1fr 0.8fr;
+  }
+
+  .skeletonTableRow > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (max-width: 479px) {
+  .toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .headActions {
+    inline-size: 100%;
+  }
+
+  .primaryCta {
+    inline-size: 100%;
+  }
+}
