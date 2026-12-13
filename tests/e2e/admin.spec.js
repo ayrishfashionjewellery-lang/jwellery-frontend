@@ -204,7 +204,7 @@ test.describe('AYRA administrator operations console', () => {
     await page.getByRole('link', { name: 'Inventory', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/inventory$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: /Inventory & Stock Ledger/i }),
+      page.getByRole('heading', { level: 1, name: 'Inventory.' }),
     ).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
 

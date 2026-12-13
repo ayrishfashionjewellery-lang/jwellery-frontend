@@ -631,14 +631,22 @@ export function createApiCatalogueAdapter(apiClient) {
         pageSize: String(pageSize),
       });
       const res = await apiClient.get(`/admin/inventory?${sp.toString()}`, { signal });
-      const rows = (res?.data?.items || []).map(normalizeInventoryRow);
+      const rows = (res?.data?.items || []).map((row) => ({
+        ...normalizeInventoryRow(row),
+        sku: row.sku || '',
+        options: row.options || null,
+        productName: row.productName || '',
+        productStatus: row.productStatus || null,
+        image: typeof row.image === 'string' ? row.image : row.image?.url || null,
+        reservedStock: Number.isSafeInteger(row.reservedStock) ? row.reservedStock : null,
+      }));
 
       const query = String(q).trim().toLowerCase();
       const filtered = rows.filter((row) => {
         if (availability && row.stockStatus !== availability) return false;
         if (query) {
           const hay =
-            `${row.variantId} ${row.productId} ${row.lastAdjustment?.reason || ''}`.toLowerCase();
+            `${row.variantId} ${row.productId} ${row.sku} ${row.productName} ${row.lastAdjustment?.reason || ''}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
         return true;
@@ -653,7 +661,8 @@ export function createApiCatalogueAdapter(apiClient) {
         )
         .map((row) => ({
           id: `${row.variantId}-${row.lastAdjustment.at || 'last'}`,
-          sku: row.variantId,
+          variantId: row.variantId,
+          sku: row.sku || row.variantId,
           delta:
             row.lastAdjustment.delta > 0
               ? `+${row.lastAdjustment.delta}`
@@ -666,6 +675,7 @@ export function createApiCatalogueAdapter(apiClient) {
 
       return {
         items: filtered,
+        hasServerPagination: Boolean(res?.meta),
         meta: res?.meta || {
           page,
           pageSize,

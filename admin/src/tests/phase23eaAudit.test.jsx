@@ -99,15 +99,11 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
     };
 
     renderRoute('/inventory', { catalogueAdapter });
-    expect(await screen.findByText('SKU-1')).toBeInTheDocument();
+    expect(await screen.findByText('SKU SKU-1')).toBeInTheDocument();
     expect(screen.getByLabelText('Loaded inventory status summary')).toHaveTextContent(
-      /In Stock1.*Out of Stock1.*Missing Row1.*Reserved Units1/s,
+      /In stock1.*Out of stock1.*Uninitialized1.*Reserved units1/s,
     );
-    expect(
-      screen.getByText(
-        /Page view scope: page 1 of 3 \(3 shown of 120 catalogue variants\), not catalogue-wide totals\./i,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Summary covers 3 of 120 catalogue variants/i)).toBeInTheDocument();
   });
 
   it('renders Quick Actions on OverviewPage and traps/restores focus on mobile drawer Escape', async () => {

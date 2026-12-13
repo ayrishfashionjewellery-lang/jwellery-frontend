@@ -40,31 +40,32 @@ describe('Phase 18B UI integration behaviors', () => {
 
     renderRoute('/catalog/inventory', { catalogueAdapter: adapter });
 
-    await user.click(await screen.findByRole('button', { name: 'Adjust Stock' }));
-    const deltaInput = await screen.findByLabelText(/Adjustment Delta/i);
+    await user.click(await screen.findByRole('button', { name: 'Adjust stock for var-live-01' }));
+    const deltaInput = await screen.findByLabelText('Quantity');
     await user.clear(deltaInput);
     await user.type(deltaInput, '3');
+    await user.type(screen.getByLabelText('Adjustment reason'), 'Received stock');
 
-    await user.click(screen.getByRole('button', { name: 'Submit Adjustment' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('503 Transient timeout');
     expect(calls).toHaveLength(1);
     const firstKey = calls[0].idempotencyKey;
     expect(firstKey).toMatch(/^p18b-/);
 
     // Retry without changing inputs -> exact same Idempotency-Key reused
-    await user.click(screen.getByRole('button', { name: 'Retry Same Request' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
     expect(await screen.findByRole('status')).toHaveTextContent('8 available units');
     expect(calls).toHaveLength(2);
     expect(calls[1].idempotencyKey).toBe(firstKey);
     expect(calls[1].delta).toBe(3);
 
     // Re-open modal -> change delta -> key rotates and delta=0 is blocked before network call
-    await user.click(screen.getByRole('button', { name: 'Adjust Stock' }));
-    const deltaInput2 = await screen.findByLabelText(/Adjustment Delta/i);
+    await user.click(screen.getByRole('button', { name: 'Adjust stock for var-live-01' }));
+    const deltaInput2 = await screen.findByLabelText('Quantity');
     await user.clear(deltaInput2);
     await user.type(deltaInput2, '0');
-    await user.click(screen.getByRole('button', { name: 'Submit Adjustment' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/nonzero safe integer/i);
+    await user.click(screen.getByRole('button', { name: 'Confirm adjustment' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/whole number that changes/i);
     expect(calls).toHaveLength(2);
   });
 

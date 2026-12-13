@@ -79,12 +79,12 @@ describe('Phase 20C security, performance & accessibility hardening', () => {
       },
     });
 
-    expect(await screen.findByText('var-perf-01')).toBeInTheDocument();
+    expect(await screen.findByText('SKU SKU-PERF-01')).toBeInTheDocument();
     expect(listCategories).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText('Filter inventory by availability'), 'in_stock');
+    await user.click(screen.getByRole('button', { name: 'In stock', exact: true }));
     await waitFor(() => {
-      expect(listInventory).toHaveBeenCalledTimes(2);
+      expect(listInventory).toHaveBeenCalledTimes(1);
     });
     expect(listCategories).not.toHaveBeenCalled();
   });

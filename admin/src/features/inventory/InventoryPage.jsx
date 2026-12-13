@@ -1,551 +1,465 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import {
+  Boxes,
+  CircleOff,
+  Info,
+  LockKeyhole,
+  Package,
+  RefreshCw,
+  Search,
+  Warehouse,
+} from 'lucide-react';
 
-import Badge from '../../components/ui/Badge.jsx';
-import { Modal } from '../../components/ui/Modal.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
-import { useAdminPath } from '../../routes/adminPaths.js';
-import ui from '../../styles/adminUi.module.css';
 
-const STOCK_BADGE = {
-  in_stock: { tone: 'success', label: 'in_stock' },
-  out_of_stock: { tone: 'error', label: 'out_of_stock' },
-  missing: { tone: 'warning', label: 'Missing Inventory (Unavailable)' },
-};
+import InventoryAdjustmentDrawer from './InventoryAdjustmentDrawer.jsx';
+import {
+  AdjustmentHistory,
+  InventoryPagination,
+  LedgerTable,
+  StockStatus,
+} from './InventoryLedger.jsx';
+import {
+  isStockQuantity,
+  stockNumber,
+  stockScopes,
+  stockState,
+  variantDescription,
+} from './inventoryPresentation.js';
+import styles from './InventoryStudio.module.css';
 
-function generateIdempotencyKey() {
-  if (typeof globalThis.crypto?.randomUUID === 'function') {
-    return `p18b-${globalThis.crypto.randomUUID()}`;
-  }
-  return `p18b-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+const defaultPageSize = 48;
+const initialFilters = { q: '', category: '', stock: '' };
+const metricIcons = [Package, CircleOff, Boxes, Warehouse];
+const emptyItems = [];
+
+function balanceText(row, key) {
+  return stockState(row) !== 'missing' && isStockQuantity(row[key])
+    ? stockNumber.format(row[key])
+    : 'Unavailable';
+}
+
+function Summary({ rows, total, busy, error, preview }) {
+  const counts = rows.reduce(
+    (result, row) => {
+      result[stockState(row)]++;
+      if (stockState(row) !== 'missing') {
+        if (
+          result.reserved === null ||
+          !isStockQuantity(row.reservedStock) ||
+          !isStockQuantity(result.reserved + row.reservedStock)
+        ) {
+          result.reserved = null;
+        } else {
+          result.reserved += row.reservedStock;
+        }
+      }
+      return result;
+    },
+    { in_stock: 0, out_of_stock: 0, missing: 0, reserved: 0 },
+  );
+  const metrics = [...stockScopes.slice(1), { value: 'reserved', label: 'Reserved units' }];
+  const scope = preview
+    ? `Summary covers ${stockNumber.format(rows.length)} preview variants.`
+    : total === null
+      ? `Summary covers ${stockNumber.format(rows.length)} loaded variants on this page.`
+      : `Summary covers ${stockNumber.format(rows.length)} of ${stockNumber.format(total)} catalogue variants.`;
+  return (
+    <>
+      <section className={styles.overview} aria-labelledby="inventory-overview">
+        <header>
+          <h2 id="inventory-overview">Inventory overview</h2>
+          <span>{preview ? 'Local preview' : 'Current page'}</span>
+        </header>
+        <dl
+          className={styles.metrics}
+          aria-label="Loaded inventory status summary"
+          aria-busy={busy}
+        >
+          {metrics.map(({ value, label }, index) => {
+            const Icon = metricIcons[index];
+            return (
+              <div key={value}>
+                <dt>
+                  <Icon size={15} aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd>
+                  {busy ? (
+                    <span className={styles.metricSkeleton} aria-label="Loading" />
+                  ) : error || counts[value] === null ? (
+                    '—'
+                  ) : (
+                    stockNumber.format(counts[value])
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+        <p className={styles.scope}>
+          {busy
+            ? 'Loading this page’s stock balances…'
+            : error
+              ? 'Stock summary unavailable.'
+              : scope}
+        </p>
+      </section>
+      <section className={styles.distribution} aria-labelledby="stock-distribution">
+        <h2 id="stock-distribution">Stock availability</h2>
+        <div className={styles.track} aria-hidden="true" data-loading={busy}>
+          {!busy &&
+            !error &&
+            stockScopes
+              .slice(1)
+              .map(({ value, tone }) =>
+                counts[value] > 0 ? (
+                  <span key={value} data-tone={tone} style={{ flexGrow: counts[value] }} />
+                ) : null,
+              )}
+        </div>
+        <ul aria-label="Stock distribution for this page">
+          {stockScopes.slice(1).map(({ value, label, tone }) => (
+            <li key={value} data-tone={tone}>
+              <span className={styles.legendDot} />
+              {label}
+              <strong>{busy || error ? '—' : stockNumber.format(counts[value])}</strong>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
+function ExactLookup({ adapter, id, onClose }) {
+  const fetch = useCallback((signal) => adapter.getInventoryItem(id, { signal }), [adapter, id]);
+  const { data, loading, error, reload } = useAsyncResource(fetch);
+  return (
+    <section className={styles.lookup} aria-label="Exact variant lookup">
+      <div className={styles.lookupHead}>
+        <strong>Variant lookup</strong>
+        <button className={styles.button} type="button" onClick={onClose}>
+          Close lookup
+        </button>
+      </div>
+      {loading ? (
+        <LoadingState rows={1} label="Finding variant…" />
+      ) : error ? (
+        <ErrorState title="Unable to find variant" message={error} onRetry={reload} />
+      ) : (
+        data && (
+          <p className={styles.lookupResult}>
+            <strong>{data.variantId}</strong>
+            <StockStatus row={data} />
+            <span>{balanceText(data, 'availableStock')} available</span>
+            <span>{balanceText(data, 'reservedStock')} reserved</span>
+            {data.variantStatus && <span>Variant {data.variantStatus}</span>}
+            {data.saleEnabled === false && <span>Sale disabled for variant</span>}
+          </p>
+        )
+      )}
+    </section>
+  );
 }
 
 export default function InventoryPage() {
   const adapter = useCatalogueAdapter();
-  const adminPath = useAdminPath();
-  const [q, setQ] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [availability, setAvailability] = useState('');
+  const [filters, setFilters] = useState(initialFilters);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [lookup, setLookup] = useState(null);
+  const [target, setTarget] = useState(null);
   const [notice, setNotice] = useState(null);
-
-  const [lookupResult, setLookupResult] = useState(null);
-  const [adjustTarget, setAdjustTarget] = useState(null);
-  const [deltaInput, setDeltaInput] = useState('0');
-  const [nextStockInput, setNextStockInput] = useState('0');
-  const [reason, setReason] = useState('Restock batch');
-  const [idempotencyKey, setIdempotencyKey] = useState('');
-  const [adjustError, setAdjustError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const preview = adapter.isPreview;
 
   useEffect(() => {
     document.title = adminPageTitle('Inventory');
   }, []);
 
-  const fetchInventoryBundle = useCallback(
+  const fetchPage = useCallback(
     async (signal) => {
-      const [categories, inv] = await Promise.all([
-        // Only load categories in local preview mode where the category filter dropdown renders;
-        // avoids unnecessary 1+R taxonomy fan-out on API mount and every filter keystroke.
-        adapter.isPreview ? adapter.listCategories({}, { signal }) : Promise.resolve([]),
-        adapter.listInventory({ q, categoryId, availability }, { signal }),
-      ]);
-      return { categories, ...inv };
+      try {
+        return { page, result: await adapter.listInventory({ page, pageSize }, { signal }) };
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return { page, error: error?.message || 'Unable to load inventory.' };
+      }
     },
-    [adapter, q, categoryId, availability],
+    [adapter, page, pageSize],
   );
-
-  const {
-    data: bundle,
-    loading,
-    error,
-    reload: loadInventory,
-  } = useAsyncResource(fetchInventoryBundle, { categories: [], items: [], history: [] });
-
-  const categories = bundle.categories;
-  const data = bundle;
-
-  const openAdjust = (row) => {
-    const baseline = Number.isSafeInteger(row.availableStock) ? row.availableStock : 0;
-    setAdjustTarget(row);
-    setDeltaInput('0');
-    setNextStockInput(String(baseline));
-    setReason('Restock batch');
-    setIdempotencyKey(generateIdempotencyKey());
-    setAdjustError('');
-  };
-
-  const handleDeltaChange = (val) => {
-    setDeltaInput(val);
-    setIdempotencyKey(generateIdempotencyKey());
-    const parsedDelta = Number(val);
-    const baseline = Number.isSafeInteger(adjustTarget?.availableStock)
-      ? adjustTarget.availableStock
-      : 0;
-    if (val.trim() !== '' && Number.isSafeInteger(parsedDelta)) {
-      setNextStockInput(String(baseline + parsedDelta));
-    }
-  };
-
-  const handleNextStockChange = (val) => {
-    setNextStockInput(val);
-    setIdempotencyKey(generateIdempotencyKey());
-    const parsedNext = Number(val);
-    const baseline = Number.isSafeInteger(adjustTarget?.availableStock)
-      ? adjustTarget.availableStock
-      : 0;
-    if (val.trim() !== '' && Number.isSafeInteger(parsedNext)) {
-      setDeltaInput(String(parsedNext - baseline));
-    }
-  };
-
-  const handleReasonChange = (val) => {
-    setReason(val);
-    setIdempotencyKey(generateIdempotencyKey());
-  };
-
-  const handleAdjustSubmit = async (e) => {
-    e?.preventDefault?.();
-    if (submitting || !adjustTarget) return;
-    setAdjustError('');
-
-    const baseline = Number.isSafeInteger(adjustTarget.availableStock)
-      ? adjustTarget.availableStock
-      : 0;
-    const parsedNext = Number(nextStockInput);
-    const parsedDelta = Number(deltaInput);
-
-    if (!Number.isSafeInteger(parsedDelta) || parsedDelta === 0) {
-      setAdjustError('Adjustment delta must be a nonzero safe integer.');
-      return;
-    }
-    if (!Number.isSafeInteger(parsedNext) || parsedNext < 0) {
-      setAdjustError('Resulting availableStock cannot be negative.');
-      return;
-    }
-    if (!String(reason ?? '').trim() || String(reason).trim().length > 300) {
-      setAdjustError('An adjustment reason (1–300 chars) is required.');
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      const res = await adapter.adjustInventory({
-        variantId: adjustTarget.variantId,
-        delta: parsedDelta,
-        nextAvailableStock: parsedNext,
-        currentAvailableStock: baseline,
-        reason,
-        idempotencyKey,
-      });
-      const updatedAvailable = res.inventory?.availableStock ?? parsedNext;
-      setAdjustTarget(null);
-      setNotice({
-        tone: res.isPreviewMutation ? 'warning' : 'success',
-        text: res.isPreviewMutation
-          ? `Preview Action: Stock updated locally to ${updatedAvailable} units. Live reservations & stock mutations await Phase 16/17.`
-          : `Stock updated to ${updatedAvailable} available units for ${adjustTarget.variantId}.`,
-      });
-      loadInventory();
-    } catch (err) {
-      // Intentionally retain idempotencyKey so transient retries replay cleanly without double-counting
-      setAdjustError(err?.message || 'Unable to adjust stock.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDirectLookup = async () => {
-    const target = q.trim();
-    if (!target || typeof adapter.getInventoryItem !== 'function') return;
-    try {
-      const row = await adapter.getInventoryItem(target);
-      setLookupResult({ found: true, row });
-    } catch (err) {
-      setLookupResult({ found: false, error: err?.message || 'Variant not found.' });
-    }
-  };
-
-  const rootCategories = categories.filter((c) => !c.parentId);
-  const inStockCount = data.items.filter((row) => row.stockStatus === 'in_stock').length;
-  const outOfStockCount = data.items.filter((row) => row.stockStatus === 'out_of_stock').length;
-  const missingRowCount = data.items.filter((row) => row.stockStatus === 'missing').length;
-  const totalReservedUnits = data.items.reduce(
-    (sum, row) => sum + (Number.isSafeInteger(row.reservedStock) ? row.reservedStock : 0),
-    0,
+  const inventory = useAsyncResource(fetchPage);
+  const fetchDirectory = useCallback(
+    async (signal) => {
+      const [products, categories] = await Promise.all([
+        adapter
+          .listProducts?.({ page: 1, pageSize: defaultPageSize }, { signal })
+          .catch((error) => {
+            if (signal.aborted) throw error;
+            return null;
+          }),
+        preview ? adapter.listCategories({}, { signal }) : [],
+      ]);
+      return { products: products?.items ?? [], categories };
+    },
+    [adapter, preview],
   );
-  const isFiltered = Boolean(q.trim() || categoryId || availability);
-  const totalInApi = Number.isSafeInteger(data.meta?.totalItems)
-    ? data.meta.totalItems
-    : data.items.length;
-  const isPaginated = Boolean(data.meta?.hasNextPage) || (data.meta?.totalPages ?? 1) > 1;
-  const scopeSummaryText = loading
-    ? 'Summary metrics reflect only inventory rows loaded into the current view.'
-    : error
-      ? 'Summary metrics are unavailable while inventory rows fail to load.'
-      : isPaginated
-        ? `Page view scope: page ${data.meta?.page ?? 1} of ${data.meta?.totalPages ?? '?'} (${data.items.length} shown of ${totalInApi} catalogue variants), not catalogue-wide totals.`
-        : isFiltered
-          ? `Filtered view scope: ${data.items.length} matching variants currently shown, not all variants.`
-          : `Current view scope: all ${data.items.length} loaded variants.`;
-  const metricVal = (val) => (loading || error ? '—' : val);
+  const directory = useAsyncResource(fetchDirectory);
+  const current = inventory.data?.page === page ? inventory.data : null;
+  const loading = inventory.loading || !current;
+  const result = current?.result;
+  const error = current?.error;
+  const meta = result?.hasServerPagination === false ? null : result?.meta;
+  const total = isStockQuantity(meta?.totalItems) ? meta.totalItems : null;
+  const products = new Map(
+    (directory.data?.products ?? []).map((product) => [product.id || product.publicId, product]),
+  );
+  const loaded = (result?.items ?? emptyItems).map((row) => {
+    const product = products.get(row.productId);
+    return {
+      ...row,
+      productName: row.productName || product?.name,
+      productStatus: row.productStatus || product?.status,
+      image:
+        row.image ||
+        product?.images?.find(({ role }) => role === 'primary')?.url ||
+        product?.images?.[0]?.url,
+    };
+  });
+  const query = filters.q.trim().toLowerCase();
+  const filtered = Boolean(query || filters.stock || filters.category);
+  const matching = loaded.filter((row) => {
+    if (filters.stock && stockState(row) !== filters.stock) return false;
+    if (filters.category && row.categoryId !== filters.category) return false;
+    if (!query) return true;
+    return [
+      row.productName,
+      row.productId,
+      row.sku,
+      row.variantId,
+      variantDescription(row.options),
+      row.lastAdjustment?.reason,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase()
+      .includes(query);
+  });
+  const saleDifferences = loaded.some((row) => row.saleEnabled === true);
+  const categories = directory.data?.categories?.filter((category) => !category.parentId) ?? [];
+
+  function setFilter(field, value) {
+    setFilters((previous) => ({ ...previous, [field]: value }));
+    setPage(1);
+    if (field === 'q') setLookup(null);
+  }
+
+  function clearFilters() {
+    setFilters(initialFilters);
+    setPage(1);
+    setLookup(null);
+  }
+
+  function adjustSuccess(available, previewMutation) {
+    const message = `Stock updated to ${stockNumber.format(available)} available units.`;
+    setNotice(previewMutation ? `Preview only. ${message}` : message);
+    setTarget(null);
+    setLookup(null);
+    inventory.reload();
+  }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Phase 16 Inventory Ledger"
-        title="Inventory &amp; Stock Ledger"
-        description="Tracks available and reserved stock per variant. Missing inventory rows are treated as unavailable for sale, never unlimited stock."
-      />
-
-      {notice ? (
-        <NoticeBanner tone={notice.tone} onDismiss={() => setNotice(null)}>
-          {notice.text}
+    <div className={styles.studio}>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>AYRA / Operations</p>
+          <h1>Inventory.</h1>
+          <p>Manage product availability and variant stock.</p>
+        </div>
+        <button
+          className={styles.button}
+          type="button"
+          disabled={loading}
+          onClick={inventory.reload}
+        >
+          <RefreshCw
+            className={loading ? styles.spinning : undefined}
+            size={15}
+            aria-hidden="true"
+          />
+          {loading ? 'Refreshing…' : 'Refresh'}
+        </button>
+      </header>
+      {notice && (
+        <NoticeBanner tone="success" onDismiss={() => setNotice(null)}>
+          {notice}
         </NoticeBanner>
-      ) : null}
-
-      <p className={ui.subtext} style={{ margin: '0 0 0.5rem' }}>
-        {scopeSummaryText}
-      </p>
-
-      <section className={ui.strip} aria-label="Loaded inventory status summary">
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>In Stock</div>
-          <div className={ui.stripValue}>{metricVal(inStockCount)}</div>
-          <div className={ui.stripNote}>Positive available in shown rows</div>
+      )}
+      <Summary
+        rows={loading ? emptyItems : loaded}
+        total={total}
+        busy={loading}
+        error={error}
+        preview={preview}
+      />
+      <section className={styles.panel} aria-labelledby="stock-ledger">
+        <header className={styles.panelHead}>
+          <div>
+            <h2 id="stock-ledger">Stock ledger</h2>
+            <p>
+              {preview
+                ? 'Search and filter preview variants.'
+                : 'Search and stock filters apply to the loaded page.'}
+            </p>
+          </div>
+          {!loading && !error && total !== null && (
+            <span>{stockNumber.format(total)} catalogue variants</span>
+          )}
+        </header>
+        <div className={styles.scopes} role="group" aria-label="Stock status">
+          {stockScopes.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filters.stock === value}
+              onClick={() => setFilter('stock', value)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Out of Stock</div>
-          <div className={ui.stripValue}>{metricVal(outOfStockCount)}</div>
-          <div className={ui.stripNote}>Initialized at 0 in shown rows</div>
-        </div>
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Missing Row</div>
-          <div className={ui.stripValue}>{metricVal(missingRowCount)}</div>
-          <div className={ui.stripNote}>Uninitialized in shown rows</div>
-        </div>
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Reserved Units</div>
-          <div className={ui.stripValue}>{metricVal(totalReservedUnits)}</div>
-          <div className={ui.stripNote}>Active reservations in shown rows</div>
-        </div>
-      </section>
-
-      <section className={ui.panel}>
-        <div className={ui.panelHead}>
-          <div className={ui.filterBar}>
+        <div className={styles.toolbar}>
+          <label className={styles.search}>
+            <Search size={16} aria-hidden="true" />
             <input
               type="search"
-              className={ui.input}
-              aria-label="Lookup SKU, product, or variant ID"
-              placeholder="Search SKU, product name, variant ID…"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setLookupResult(null);
-              }}
+              aria-label="Search product, SKU or variant"
+              placeholder="Search product or SKU…"
+              value={filters.q}
+              onChange={(event) => setFilter('q', event.target.value)}
             />
-            {q.trim() && !adapter.isPreview ? (
-              <button
-                type="button"
-                className={`${ui.btnSecondary} ${ui.btnSm}`}
-                onClick={handleDirectLookup}
-              >
-                Lookup Variant
-              </button>
-            ) : null}
-            {adapter.isPreview ? (
+          </label>
+          {query && !preview && typeof adapter.getInventoryItem === 'function' && (
+            <button
+              className={styles.button}
+              type="button"
+              onClick={() =>
+                setLookup({ id: filters.q.trim(), attempt: (lookup?.attempt ?? 0) + 1 })
+              }
+            >
+              Find variant ID
+            </button>
+          )}
+          {preview && categories.length > 0 && (
+            <label className={styles.category}>
+              Category
               <select
-                className={ui.select}
-                aria-label="Filter inventory by category"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
+                value={filters.category}
+                onChange={(event) => setFilter('category', event.target.value)}
               >
-                <option value="">All Categories</option>
-                {rootCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
+                <option value="">All categories</option>
+                {categories.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
                   </option>
                 ))}
               </select>
-            ) : null}
-            <select
-              className={ui.select}
-              aria-label="Filter inventory by availability"
-              value={availability}
-              onChange={(e) => setAvailability(e.target.value)}
-            >
-              <option value="">All Stock States</option>
-              <option value="in_stock">in_stock</option>
-              <option value="out_of_stock">out_of_stock</option>
-              <option value="missing">Missing Inventory Row</option>
-            </select>
-          </div>
-          <span className={ui.subtext}>
-            {isPaginated
-              ? `${data.items.length} shown · ${totalInApi} total`
-              : `${data.items.length} variants`}
+            </label>
+          )}
+          {filtered && (
+            <button type="button" className={styles.textButton} onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+        {lookup && (
+          <ExactLookup
+            key={lookup.attempt}
+            id={lookup.id}
+            adapter={adapter}
+            onClose={() => setLookup(null)}
+          />
+        )}
+        {loading ? (
+          <LoadingState label="Loading inventory…" rows={5} />
+        ) : error ? (
+          <ErrorState title="Unable to load inventory" message={error} onRetry={inventory.reload} />
+        ) : matching.length ? (
+          <LedgerTable rows={matching} showSaleDifferences={saleDifferences} onAdjust={setTarget} />
+        ) : (
+          <EmptyState
+            title={
+              filtered
+                ? 'No variants match on this page'
+                : total === 0 || preview
+                  ? 'No inventory variants yet'
+                  : 'No variants on this page'
+            }
+            description={filtered ? 'Clear the filters or check another page.' : undefined}
+            action={
+              filtered && (
+                <button type="button" className={styles.button} onClick={clearFilters}>
+                  Clear filters
+                </button>
+              )
+            }
+          />
+        )}
+        {!error && (
+          <InventoryPagination
+            page={page}
+            meta={
+              meta ??
+              (loading && inventory.data?.result?.hasServerPagination !== false
+                ? inventory.data?.result?.meta
+                : null)
+            }
+            loaded={loaded.length}
+            matches={matching.length}
+            filtered={filtered}
+            busy={loading}
+            onPage={setPage}
+            pageSize={pageSize}
+            onPageSize={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        )}
+      </section>
+      <AdjustmentHistory
+        records={result?.history ?? emptyItems}
+        rows={loaded}
+        preview={preview}
+        loading={loading}
+        error={error}
+      />
+      <details className={styles.notice}>
+        <summary>
+          <LockKeyhole size={15} aria-hidden="true" />
+          <strong>Commercial purchasing is disabled.</strong>
+          <span>
+            <Info size={14} aria-hidden="true" /> Stock definitions
           </span>
-        </div>
-
-        {lookupResult ? (
-          <div className={ui.panelBody} style={{ paddingBottom: 0 }}>
-            {lookupResult.found ? (
-              <NoticeBanner tone="info" onDismiss={() => setLookupResult(null)}>
-                Variant <code>{lookupResult.row.variantId}</code>: {lookupResult.row.availableStock}{' '}
-                available, {lookupResult.row.reservedStock} reserved ({lookupResult.row.stockStatus}
-                {lookupResult.row.initialized ? '' : ', uninitialized'} ·{' '}
-                {lookupResult.row.saleEnabled ? 'sale enabled' : 'sale disabled'}
-                {lookupResult.row.variantStatus
-                  ? ` · status: ${lookupResult.row.variantStatus}`
-                  : ''}
-                ).
-              </NoticeBanner>
-            ) : (
-              <NoticeBanner tone="warning" onDismiss={() => setLookupResult(null)}>
-                Direct lookup: {lookupResult.error}
-              </NoticeBanner>
-            )}
-          </div>
-        ) : null}
-
-        {loading ? <LoadingState variant="table" label="Loading inventory balances…" /> : null}
-        {!loading && error ? <ErrorState message={error} onRetry={loadInventory} /> : null}
-        {!loading && !error && data.items.length === 0 ? (
-          <EmptyState title="No inventory records match filters" />
-        ) : null}
-
-        {!loading && !error && data.items.length > 0 ? (
-          <div
-            className={ui.tableWrap}
-            tabIndex={0}
-            role="region"
-            aria-label="Inventory balance ledger"
-          >
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">SKU &amp; Variant</th>
-                  <th scope="col">Product</th>
-                  <th scope="col">Available</th>
-                  <th scope="col">Reserved</th>
-                  <th scope="col">Availability</th>
-                  <th scope="col">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((row) => {
-                  const statusMeta = STOCK_BADGE[row.stockStatus] || STOCK_BADGE.missing;
-                  return (
-                    <tr key={row.variantId}>
-                      <td>
-                        <strong>{row.sku || row.variantId}</strong>
-                        {row.sku ? (
-                          <div className={ui.subtext}>
-                            <code>{row.variantId}</code>
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
-                        {row.productName ? (
-                          <>
-                            <strong>{row.productName}</strong>
-                            <div className={ui.subtext}>
-                              {row.categoryName}
-                              {row.productStatus === 'archived' ? ' · ' : ''}
-                              {row.productStatus === 'archived' ? (
-                                <Badge tone="error">Archived Product</Badge>
-                              ) : row.productStatus === 'draft' ? (
-                                <>
-                                  {' · '}
-                                  <Badge tone="info">Draft Product</Badge>
-                                </>
-                              ) : null}
-                            </div>
-                          </>
-                        ) : (
-                          <Link to={adminPath(`/products/${row.productId}/variants`)}>
-                            <code>{row.productId}</code>
-                          </Link>
-                        )}
-                      </td>
-                      <td className="tabular">{row.availableStock ?? '—'}</td>
-                      <td className="tabular">{row.reservedStock ?? '—'}</td>
-                      <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
-                          <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                          {row.variantStatus !== null && row.variantStatus !== undefined ? (
-                            <Badge tone={row.variantStatus === 'active' ? 'neutral' : 'warning'}>
-                              {`Variant: ${row.variantStatus}`}
-                            </Badge>
-                          ) : null}
-                          <Badge tone={row.saleEnabled ? 'success' : 'warning'}>
-                            {row.saleEnabled ? 'Sale enabled' : 'Sale disabled'}
-                          </Badge>
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className={`${ui.btnSecondary} ${ui.btnSm}`}
-                          onClick={() => openAdjust(row)}
-                        >
-                          Adjust Stock
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
-
-      <section className={ui.panel} aria-labelledby="inv-history-heading">
-        <div className={ui.panelHead}>
-          <h2 id="inv-history-heading" className={ui.panelTitle}>
-            {adapter.isPreview
-              ? 'Inventory Audit History (Preview)'
-              : 'Latest Recorded Variant Adjustments'}
-          </h2>
-          <Badge tone="neutral">
-            {adapter.isPreview ? 'Conceptual Log Only' : 'Inventory.lastAdjustment'}
-          </Badge>
-        </div>
-        <div
-          className={ui.tableWrap}
-          tabIndex={0}
-          role="region"
-          aria-label="Latest recorded variant adjustments table"
-        >
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th scope="col">Timestamp</th>
-                <th scope="col">Variant / SKU</th>
-                <th scope="col">Delta</th>
-                <th scope="col">Reason</th>
-                <th scope="col">Available</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.history.length ? (
-                data.history.map((h) => (
-                  <tr key={h.id}>
-                    <td className={ui.subtext}>{h.timestamp}</td>
-                    <td>
-                      <code>{h.sku}</code>
-                    </td>
-                    <td className="tabular">{h.delta}</td>
-                    <td>{h.reason}</td>
-                    <td className="tabular">
-                      {h.previousAvailable !== '—' ? `${h.previousAvailable} → ` : ''}
-                      {h.nextAvailable}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={5} className={ui.subtext}>
-                    No recent stock adjustments recorded on loaded variants.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <Modal
-        open={Boolean(adjustTarget)}
-        title={`Adjust Stock: ${adjustTarget?.sku || adjustTarget?.variantId || ''}`}
-        onClose={() => setAdjustTarget(null)}
-        footer={
-          <>
-            <button type="button" className={ui.btnSecondary} onClick={() => setAdjustTarget(null)}>
-              Cancel
-            </button>
-            <button type="submit" form="stock-adjust-form" className={ui.btn} disabled={submitting}>
-              {submitting
-                ? 'Submitting…'
-                : adapter.isPreview
-                  ? 'Apply Local Preview'
-                  : adjustError
-                    ? 'Retry Same Request'
-                    : 'Submit Adjustment'}
-            </button>
-          </>
-        }
-      >
-        {adjustTarget ? (
-          <form
-            id="stock-adjust-form"
-            onSubmit={handleAdjustSubmit}
-            style={{ display: 'grid', gap: '0.75rem' }}
-          >
-            <NoticeBanner tone={adapter.isPreview ? 'warning' : 'info'}>
-              {adapter.isPreview
-                ? 'Local demonstration interaction only. Reservations & order stock deductions arrive in Phase 16/17.'
-                : 'Atomic adjustment via POST /admin/inventory/:variantId/adjustments with Idempotency-Key replay protection.'}
-            </NoticeBanner>
-            <div className={ui.subtext}>
-              Available: <strong className="tabular">{adjustTarget.availableStock ?? 0}</strong> ·
-              Reserved: <strong className="tabular">{adjustTarget.reservedStock ?? 0}</strong> ·
-              Status: <code>{adjustTarget.stockStatus}</code>
-            </div>
-            {adjustError ? <NoticeBanner tone="error">{adjustError}</NoticeBanner> : null}
-
-            <div className={ui.grid2}>
-              <div className={ui.field}>
-                <label htmlFor="inv-delta">Adjustment Delta (+/- units)</label>
-                <input
-                  id="inv-delta"
-                  type="number"
-                  className={ui.input}
-                  value={deltaInput}
-                  onChange={(e) => handleDeltaChange(e.target.value)}
-                />
-                <span className={ui.hint}>
-                  Current available: {adjustTarget.availableStock ?? 0}
-                </span>
-              </div>
-
-              <div className={ui.field}>
-                <label htmlFor="inv-next">New availableStock (non-negative integer)</label>
-                <input
-                  id="inv-next"
-                  type="number"
-                  min={0}
-                  className={ui.input}
-                  value={nextStockInput}
-                  onChange={(e) => handleNextStockChange(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className={ui.field}>
-              <label htmlFor="inv-reason">Adjustment Reason *</label>
-              <input
-                id="inv-reason"
-                className={ui.input}
-                maxLength={300}
-                value={reason}
-                placeholder="Restock batch / Physical audit correction"
-                onChange={(e) => handleReasonChange(e.target.value)}
-              />
-            </div>
-
-            <div className={ui.subtext}>
-              Idempotency-Key: <code>{idempotencyKey}</code>
-            </div>
-          </form>
-        ) : null}
-      </Modal>
-    </>
+        </summary>
+        <p>
+          Available is the balance outside reservations. Reserved units are held separately and are
+          unaffected by stock adjustments. Uninitialized variants have no recorded balance.
+          Adjustments require administrator write permissions.
+        </p>
+      </details>
+      {target && (
+        <InventoryAdjustmentDrawer
+          row={target}
+          adapter={adapter}
+          onClose={() => setTarget(null)}
+          onSuccess={adjustSuccess}
+        />
+      )}
+    </div>
   );
 }

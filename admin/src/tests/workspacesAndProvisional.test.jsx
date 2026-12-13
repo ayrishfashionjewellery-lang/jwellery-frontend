@@ -9,19 +9,21 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
     const user = userEvent.setup();
     renderRoute('/catalog/inventory');
 
-    expect(await screen.findByText('Missing Inventory (Unavailable)')).toBeInTheDocument();
-    expect(screen.getByText('Archived Product')).toBeInTheDocument();
+    expect(await screen.findAllByText('Uninitialized')).not.toHaveLength(0);
+    expect(await screen.findByText('Archived product')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Lookup SKU, product, or variant ID'), 'AYR-R01-YG-12');
-    const adjustBtn = await screen.findByRole('button', { name: 'Adjust Stock' });
+    await user.type(screen.getByLabelText('Search product, SKU or variant'), 'AYR-R01-YG-12');
+    const adjustBtn = await screen.findByRole('button', { name: 'Adjust stock for AYR-R01-YG-12' });
     await user.click(adjustBtn);
 
-    const stockInput = await screen.findByLabelText(/New availableStock/i);
+    await user.click(screen.getByRole('button', { name: 'Set available' }));
+    const stockInput = await screen.findByLabelText('New available stock');
     await user.clear(stockInput);
     await user.type(stockInput, '19');
-    await user.click(screen.getByRole('button', { name: /Apply Local Preview/i }));
+    await user.type(screen.getByLabelText('Adjustment reason'), 'Inventory count');
+    await user.click(screen.getByRole('button', { name: /Apply preview adjustment/i }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(/updated locally to 19 units/i);
+    expect(await screen.findByRole('status')).toHaveTextContent(/updated to 19 available units/i);
   });
 
   it('manages categories (2-level hierarchy) and collections cleanly', async () => {
