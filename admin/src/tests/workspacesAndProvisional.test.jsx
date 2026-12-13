@@ -104,8 +104,10 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
       await screen.findByRole('heading', { name: 'Order monitoring unavailable' }),
     ).toBeInTheDocument();
 
-    renderRoute('/customers');
-    expect(await screen.findByText(/No Customer Records Exposed/i)).toBeInTheDocument();
+    renderRoute('/customers', { catalogueAdapter: { isPreview: false } });
+    expect(
+      await screen.findByRole('heading', { name: 'Customer records unavailable' }),
+    ).toBeInTheDocument();
 
     renderRoute('/settings');
     expect(await screen.findByRole('heading', { name: 'Settings directory' })).toBeInTheDocument();

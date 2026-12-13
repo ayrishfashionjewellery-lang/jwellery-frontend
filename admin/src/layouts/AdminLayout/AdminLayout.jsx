@@ -18,13 +18,17 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
+  Tag,
+  Users,
   X,
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { adminBrand } from '../../config/brand.js';
 import { useAuth } from '../../hooks/useAuth.js';
+import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
 import { joinAdminPath, stripAdminBase, useAdminBasePath } from '../../routes/adminPaths.js';
 import { isValidOrderUuid } from '../../services/adapters/ordersAdapter.js';
@@ -34,13 +38,21 @@ import styles from './AdminLayout.module.css';
 const SIDEBAR_STORAGE_KEY = 'ayra:admin:sidebar-collapsed';
 
 /**
- * Progressive feature flags: unsupported modules stay hidden from primary navigation until their
- * backend endpoints and commercial policies are implemented (ADM-05 Customers, ADM-06 Discounts).
+ * Progressive feature flags: ADM-03 modules remain hidden from production navigation until their
+ * backend endpoints, RBAC policies, and commercial rules are approved and implemented. They are
+ * enabled in local preview/test sessions or when explicitly opted in with VITE_ENABLE_ADM03_NAV.
  */
-const ADMIN_NAV_FEATURES = Object.freeze({
-  customers: false,
-  discounts: false,
-});
+function resolveNavFeatures(businessAdapter) {
+  const enabled = Boolean(
+    import.meta.env.VITE_ENABLE_ADM03_NAV === 'true' ||
+    (businessAdapter?.isPreview && import.meta.env.MODE !== 'test'),
+  );
+  return {
+    customers: enabled,
+    discounts: enabled,
+    access: enabled,
+  };
+}
 
 const NAV_GROUPS = [
   {
@@ -101,6 +113,25 @@ const NAV_GROUPS = [
     ],
   },
   {
+    label: 'Business',
+    items: [
+      {
+        to: '/customers',
+        label: 'Customers',
+        icon: Users,
+        feature: 'customers',
+        match: (rel) => rel.startsWith('/customers'),
+      },
+      {
+        to: '/discounts',
+        label: 'Discounts',
+        icon: Tag,
+        feature: 'discounts',
+        match: (rel) => rel.startsWith('/discounts'),
+      },
+    ],
+  },
+  {
     label: 'Store',
     items: [
       {
@@ -108,6 +139,13 @@ const NAV_GROUPS = [
         label: 'Settings',
         icon: Settings,
         match: (rel) => rel.startsWith('/settings'),
+      },
+      {
+        to: '/access',
+        label: 'Staff & Access',
+        icon: ShieldCheck,
+        feature: 'access',
+        match: (rel) => rel.startsWith('/access'),
       },
     ],
   },
@@ -157,7 +195,12 @@ function resolveBreadcrumbSegments(pathname, basePath = '') {
   if (rel.startsWith('/system')) return ['Advanced', 'System Health'];
   if (rel.startsWith('/orders/')) return ['Operations', 'Orders', 'Order detail'];
   if (rel.startsWith('/orders')) return ['Operations', 'Orders'];
-  if (rel.startsWith('/customers')) return ['Store', 'Customers'];
+  if (rel.startsWith('/customers/')) return ['Business', 'Customers', 'Customer profile'];
+  if (rel.startsWith('/customers')) return ['Business', 'Customers'];
+  if (rel.startsWith('/discounts/new')) return ['Business', 'Discounts', 'New promotion'];
+  if (rel.startsWith('/discounts/')) return ['Business', 'Discounts', 'Promotion details'];
+  if (rel.startsWith('/discounts')) return ['Business', 'Discounts'];
+  if (rel.startsWith('/access')) return ['Store', 'Staff & Access'];
   if (rel.startsWith('/settings')) return ['Store', 'Settings'];
   return ['Workspace', 'Store administration'];
 }
@@ -185,6 +228,12 @@ export default function AdminLayout() {
   const adminPath = (subpath = '') => joinAdminPath(basePath, subpath);
   const { administrator, logout } = useAuth();
   const adapter = useCatalogueAdapter();
+  const businessAdapter = useBusinessAdapter();
+  const navFeatures = resolveNavFeatures(businessAdapter);
+  const visibleNavGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => !item.feature || navFeatures[item.feature]),
+  })).filter((group) => group.items.length > 0);
   const navigate = useNavigate();
 
   const [drawerOpenPath, setDrawerOpenPath] = useState(null);
@@ -468,7 +517,7 @@ export default function AdminLayout() {
         </div>
 
         <nav className={styles.nav} aria-label="Workspace sections">
-          {NAV_GROUPS.map((group) => (
+          {visibleNavGroups.map((group) => (
             <div key={group.label} className={styles.navGroup}>
               {!railCollapsed ? <div className={styles.navGroupLabel}>{group.label}</div> : null}
               {group.items.map((item) => {
@@ -485,21 +534,24 @@ export default function AdminLayout() {
                     onMouseLeave={hideCollapsedTooltip}
                     onFocus={(e) => showCollapsedTooltip(e, item.label)}
                     onBlur={hideCollapsedTooltip}
-                    className={() =>
-                      `${styles.navLink} ${active ? styles.navLinkActive : ''}`
-                    }
+                    className={() => `${styles.navLink} ${active ? styles.navLinkActive : ''}`}
                   >
                     <span className={styles.navLinkInner}>
-                      <Icon size={18} strokeWidth={1.6} className={styles.navIcon} aria-hidden="true" />
-                      {!railCollapsed ? <span className={styles.navLabel}>{item.label}</span> : null}
+                      <Icon
+                        size={18}
+                        strokeWidth={1.6}
+                        className={styles.navIcon}
+                        aria-hidden="true"
+                      />
+                      {!railCollapsed ? (
+                        <span className={styles.navLabel}>{item.label}</span>
+                      ) : null}
                     </span>
                   </NavLink>
                 );
               })}
             </div>
           ))}
-
-          {ADMIN_NAV_FEATURES.customers || ADMIN_NAV_FEATURES.discounts ? null : null}
 
           <div className={styles.advancedSection}>
             <button
@@ -542,9 +594,7 @@ export default function AdminLayout() {
                       onMouseLeave={hideCollapsedTooltip}
                       onFocus={(e) => showCollapsedTooltip(e, item.label)}
                       onBlur={hideCollapsedTooltip}
-                      className={() =>
-                        `${styles.navLink} ${active ? styles.navLinkActive : ''}`
-                      }
+                      className={() => `${styles.navLink} ${active ? styles.navLinkActive : ''}`}
                     >
                       <span className={styles.navLinkInner}>
                         <Icon

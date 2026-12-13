@@ -17,14 +17,11 @@ const MediaLibraryPage = lazy(() => import('../features/media/MediaLibraryPage.j
 const OrdersPage = lazy(() => import('../features/orders/OrdersPage.jsx'));
 const ReconciliationPage = lazy(() => import('../features/orders/ReconciliationPage.jsx'));
 const OrderDetailPage = lazy(() => import('../features/orders/OrderDetailPage.jsx'));
-const CustomersPage = lazy(() =>
-  import('../features/provisional/CustomersPages.jsx').then((m) => ({ default: m.CustomersPage })),
-);
-const CustomerDetailPage = lazy(() =>
-  import('../features/provisional/CustomersPages.jsx').then((m) => ({
-    default: m.CustomerDetailPage,
-  })),
-);
+const CustomersPage = lazy(() => import('../features/customers/CustomersPage.jsx'));
+const CustomerDetailPage = lazy(() => import('../features/customers/CustomerDetailPage.jsx'));
+const DiscountsPage = lazy(() => import('../features/discounts/DiscountsPage.jsx'));
+const DiscountEditorPage = lazy(() => import('../features/discounts/DiscountEditorPage.jsx'));
+const AccessPage = lazy(() => import('../features/access/AccessPage.jsx'));
 const SettingsPage = lazy(() => import('../features/provisional/SettingsPage.jsx'));
 const SystemHealthPage = lazy(() => import('../features/system/SystemHealthPage.jsx'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
@@ -68,7 +65,12 @@ export function createAdminRoutes({ relative = false } = {}) {
             { path: 'orders/reconciliation', element: withSuspense(<ReconciliationPage />) },
             { path: 'orders/:id', element: withSuspense(<OrderDetailPage />) },
             { path: 'customers', element: withSuspense(<CustomersPage />) },
+            { path: 'customers/:customerId', element: withSuspense(<CustomerDetailPage />) },
             { path: 'customers/:id', element: withSuspense(<CustomerDetailPage />) },
+            { path: 'discounts', element: withSuspense(<DiscountsPage />) },
+            { path: 'discounts/new', element: withSuspense(<DiscountEditorPage />) },
+            { path: 'discounts/:discountId', element: withSuspense(<DiscountEditorPage />) },
+            { path: 'access', element: withSuspense(<AccessPage />) },
             { path: 'settings', element: withSuspense(<SettingsPage />) },
             { path: 'system', element: withSuspense(<SystemHealthPage />) },
             // Legacy Phase 18A/18B deep-link aliases preserved cleanly

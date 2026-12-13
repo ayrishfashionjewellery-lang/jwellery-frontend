@@ -1,0 +1,299 @@
+/* AYRA ADM-03 Business Management — Staff & Access Workspace */
+.studioRoot {
+  container-type: inline-size;
+  display: grid;
+  gap: 1rem;
+  max-width: 85rem;
+  min-width: 0;
+  color: var(--color-charcoal);
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+}
+
+.titleGroup {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-champagne-text);
+}
+
+.pageTitle {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: clamp(1.65rem, 1.4rem + 0.7vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: var(--letter-spacing-display);
+  color: var(--color-charcoal);
+  margin: 0;
+}
+
+.pageDesc {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  padding-bottom: 0.5rem;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-md);
+  border: var(--border-width-hairline) solid transparent;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+}
+
+.tabBtn:hover {
+  background-color: var(--color-ivory);
+  color: var(--color-charcoal);
+}
+
+.tabBtnActive {
+  background-color: var(--color-white);
+  border-color: var(--color-border-control);
+  color: var(--color-charcoal);
+  font-weight: var(--font-weight-semibold);
+}
+
+.panel {
+  background-color: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  background-color: var(--color-surface);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.panelHead h2 {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-regular);
+  margin: 0;
+}
+
+.panelBody {
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.table th {
+  padding: 0.65rem 0.9rem;
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  background-color: var(--color-ivory);
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.75rem 0.9rem;
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.staffCell {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 999px;
+  background-color: var(--color-sand);
+  color: var(--color-charcoal);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.subMeta {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.mobileCards {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem;
+  gap: 0.65rem;
+}
+
+.mobileCard {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  background-color: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.mobileCardTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.roleCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  padding: 1rem;
+  border-bottom: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+}
+
+.roleCard {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.75rem 0.85rem;
+  background-color: var(--color-white);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.roleCard strong {
+  font-size: 0.875rem;
+}
+
+.roleCard p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+.matrixPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.matrixManage {
+  background-color: #eef5ef;
+  color: #1e5631;
+}
+
+.matrixView {
+  background-color: var(--color-ivory);
+  color: var(--color-charcoal);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.matrixNone {
+  color: var(--color-text-secondary);
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field label {
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-semibold);
+}
+
+.modalStack {
+  display: grid;
+  gap: 0.85rem;
+}
+
+@media (max-width: 767px) {
+  .tableWrap.staffTableWrap {
+    display: none;
+  }
+  .mobileCards {
+    display: grid;
+  }
+}
