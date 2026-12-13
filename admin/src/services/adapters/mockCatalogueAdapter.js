@@ -74,6 +74,29 @@ export function createMockCatalogueAdapter() {
   const inventoryHistory = clone(MOCK_INVENTORY_HISTORY);
   const media = clone(MOCK_MEDIA_ASSETS);
   const idempotencyReceipts = new Map();
+  const previewSettings = {
+    general: {
+      revision: 0,
+      displayName: 'AYRA — Artificial Jewellery',
+      timezone: 'Asia/Kolkata',
+      market: 'IN',
+      currency: 'INR',
+      updatedAt: new Date().toISOString(),
+    },
+    readiness: {
+      payments: 'pending',
+      shipping: 'pending',
+      taxes: 'pending',
+      checkout: 'disabled',
+      notifications: 'pending',
+      security: 'available',
+      policies: 'pending',
+      cloudinaryUploads: 'unavailable',
+    },
+    commercialPurchasingEnabled: false,
+    codEnabled: false,
+    guestCheckoutPreference: true,
+  };
 
   return {
     mode: 'preview',
@@ -390,13 +413,30 @@ export function createMockCatalogueAdapter() {
       return { variant: clone(variants[idx]), isPreviewMutation: true };
     },
 
-    async listInventory({ q = '', categoryId = '', availability = '' } = {}) {
+    async listInventory({
+      q = '',
+      categoryId = '',
+      productId = '',
+      status = '',
+      stock = '',
+      availability = '',
+      page = 1,
+      pageSize = 24,
+    } = {}) {
       const query = String(q).trim().toLowerCase();
+      const threshold = 3;
+      const resolvedStock =
+        stock || (availability === 'missing' ? 'uninitialized' : availability || '');
+
       const rows = variants.map((v) => {
         const product = products.find((p) => p.publicId === v.productId);
         const category = categories.find((c) => c.id === product?.categoryId);
         const inv = inventory.find((i) => i.variantId === v.publicId) || null;
         const stockStatus = deriveStockStatus(inv);
+        const initialized = Boolean(inv);
+        const availableStock = inv ? inv.availableStock : 0;
+        const reservedStock = inv ? inv.reservedStock : 0;
+        const lowStock = initialized && availableStock > 0 && availableStock <= threshold;
         return {
           variantId: v.publicId,
           productId: v.productId,
@@ -406,25 +446,53 @@ export function createMockCatalogueAdapter() {
           categoryName: category?.name || 'Uncategorized',
           sku: v.sku || '',
           options: clone(v.options),
-          saleEnabled: v.saleEnabled,
-          variantStatus: v.status,
+          saleEnabled: Boolean(v.saleEnabled),
+          variantStatus: v.status || null,
+          initialized,
           availableStock: inv ? inv.availableStock : null,
           reservedStock: inv ? inv.reservedStock : null,
+          totalStock: initialized ? availableStock + reservedStock : 0,
           stockStatus,
+          lowStockThreshold: threshold,
+          lowStock,
           updatedAt: inv ? inv.updatedAt : null,
+          lastAdjustment: null,
         };
       });
 
+      const filtered = rows.filter((row) => {
+        if (categoryId && row.categoryId !== categoryId) return false;
+        if (productId && row.productId !== productId) return false;
+        if (status && row.variantStatus !== status) return false;
+        if (resolvedStock === 'low_stock' && !row.lowStock) return false;
+        if (resolvedStock === 'in_stock' && (!row.initialized || (row.availableStock ?? 0) <= 0))
+          return false;
+        if (resolvedStock === 'out_of_stock' && (!row.initialized || row.availableStock !== 0))
+          return false;
+        if (resolvedStock === 'uninitialized' && row.initialized) return false;
+        if (query) {
+          const hay = `${row.sku} ${row.productName} ${row.variantId}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      const boundedSize = Math.min(48, Math.max(1, Number(pageSize) || 24));
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / boundedSize));
+      const currentPage = Math.min(totalPages, Math.max(1, Number(page) || 1));
+      const start = (currentPage - 1) * boundedSize;
+
       return {
-        items: rows.filter((row) => {
-          if (categoryId && row.categoryId !== categoryId) return false;
-          if (availability && row.stockStatus !== availability) return false;
-          if (query) {
-            const hay = `${row.sku} ${row.productName} ${row.variantId}`.toLowerCase();
-            if (!hay.includes(query)) return false;
-          }
-          return true;
-        }),
+        items: filtered.slice(start, start + boundedSize),
+        meta: {
+          page: currentPage,
+          pageSize: boundedSize,
+          totalItems,
+          totalPages,
+          hasNextPage: currentPage < totalPages,
+        },
+        qFiltered: Boolean(query),
         history: clone(inventoryHistory),
       };
     },
@@ -607,7 +675,10 @@ export function createMockCatalogueAdapter() {
         ).length;
         bySlug.set(col.slug, count);
       }
-      return { bySlug, totalPublishedProducts: products.filter((p) => p.status === 'active').length };
+      return {
+        bySlug,
+        totalPublishedProducts: products.filter((p) => p.status === 'active').length,
+      };
     },
 
     async listCollections({ q = '', status = '' } = {}) {
@@ -639,6 +710,19 @@ export function createMockCatalogueAdapter() {
       };
     },
 
+    async verifyPublicCollection(slug) {
+      const col = collections.find((c) => c.slug === slug && c.status === 'active');
+      if (!col) return null;
+      const activeProducts = products
+        .filter((p) => p.status === 'active' && p.collectionIds.includes(col.id))
+        .map((p) => computeProductSummary(p, variants, inventory, categories));
+      return {
+        collection: clone(col),
+        products: activeProducts.slice(0, 12),
+        totalProducts: activeProducts.length,
+      };
+    },
+
     async listCollectionProducts(slugOrId) {
       const col = collections.find((c) => c.slug === slugOrId || c.id === slugOrId);
       if (!col) {
@@ -653,8 +737,57 @@ export function createMockCatalogueAdapter() {
         .map((p) => computeProductSummary(p, variants, inventory, categories));
       return {
         items,
-        meta: { page: 1, pageSize: 48, totalItems: items.length, totalPages: 1, hasNextPage: false },
+        meta: {
+          page: 1,
+          pageSize: 48,
+          totalItems: items.length,
+          totalPages: 1,
+          hasNextPage: false,
+        },
         scope: 'all',
+      };
+    },
+
+    async updateCollectionProducts(slugOrId, { add = [], remove = [] } = {}) {
+      const col = collections.find((c) => c.slug === slugOrId || c.id === slugOrId);
+      if (!col) {
+        throw new ApiClientError({
+          message: 'Collection not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      if (col.status === 'archived') {
+        throw new ApiClientError({
+          message: 'Archived collections are read-only.',
+          status: 409,
+          code: 'CATALOGUE_CONFLICT',
+        });
+      }
+      let modifiedProducts = 0;
+      for (const productId of add) {
+        const prod = products.find((p) => p.publicId === productId);
+        if (!prod) continue;
+        if (!prod.collectionIds.includes(col.id)) {
+          prod.collectionIds = [...prod.collectionIds, col.id];
+          modifiedProducts += 1;
+        }
+      }
+      for (const productId of remove) {
+        const prod = products.find((p) => p.publicId === productId);
+        if (!prod) continue;
+        if (prod.collectionIds.includes(col.id)) {
+          prod.collectionIds = prod.collectionIds.filter((id) => id !== col.id);
+          modifiedProducts += 1;
+        }
+      }
+      return {
+        membership: {
+          slug: col.slug,
+          linkedProductCount: products.filter((p) => p.collectionIds.includes(col.id)).length,
+          modifiedProducts,
+        },
+        isPreviewMutation: true,
       };
     },
 
@@ -690,7 +823,11 @@ export function createMockCatalogueAdapter() {
             code: ERROR_CODES.VALIDATION_ERROR,
           });
         }
-        const created = { ...clone(input), id: `col-${Date.now()}`, sortOrder: input.sortOrder ?? 0 };
+        const created = {
+          ...clone(input),
+          id: `col-${Date.now()}`,
+          sortOrder: input.sortOrder ?? 0,
+        };
         collections.push(created);
         return { collection: clone(created), isPreviewMutation: true };
       }
@@ -742,15 +879,65 @@ export function createMockCatalogueAdapter() {
       return { collection: clone(collections[idx]), isPreviewMutation: true };
     },
 
-    async listMedia({ q = '', role = '', provenance = '' } = {}) {
+    async listMedia({
+      q = '',
+      role = '',
+      provenance = '',
+      sourceType = '',
+      primaryOnly = false,
+    } = {}) {
       const query = String(q).trim().toLowerCase();
-      return clone(media).filter((m) => {
-        if (role && m.role !== role) return false;
-        if (provenance && m.provenance !== provenance) return false;
-        if (query && !`${m.productName} ${m.filename} ${m.alt}`.toLowerCase().includes(query))
-          return false;
-        return true;
-      });
+      return clone(media)
+        .map((m) => ({
+          ...m,
+          sourceType: m.sourceType || 'product',
+          sourceId: m.sourceId || m.productId,
+        }))
+        .filter((m) => {
+          if (role && m.role !== role) return false;
+          if (provenance && m.provenance !== provenance) return false;
+          if (sourceType && m.sourceType !== sourceType) return false;
+          if (primaryOnly && !m.isPrimaryForProduct) return false;
+          if (query && !`${m.productName} ${m.filename} ${m.alt}`.toLowerCase().includes(query))
+            return false;
+          return true;
+        });
+    },
+
+    async updateMediaMetadata(asset, { alt, role } = {}) {
+      const targetId = typeof asset === 'string' ? asset : asset?.id;
+      const target = media.find((m) => m.id === targetId);
+      if (!target) {
+        throw new ApiClientError({
+          message: 'Media entry not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const trimmedAlt = String(alt ?? target.alt ?? '').trim();
+      if (!trimmedAlt) {
+        throw new ApiClientError({
+          message: 'Alternative text is required.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const nextRole = role || target.role || 'other';
+      target.alt = trimmedAlt;
+      target.role = nextRole;
+      if (nextRole === 'primary') {
+        for (const m of media) {
+          if (m.productId === target.productId) {
+            m.isPrimaryForProduct = m.id === target.id;
+            if (m.id !== target.id && m.role === 'primary') {
+              m.role = 'alternate';
+            }
+          }
+        }
+      } else {
+        target.isPrimaryForProduct = false;
+      }
+      return { media: clone(target), isPreviewMutation: true };
     },
 
     async setPrimaryMedia(mediaOrId) {
@@ -765,9 +952,180 @@ export function createMockCatalogueAdapter() {
       for (const m of media) {
         if (m.productId === target.productId) {
           m.isPrimaryForProduct = m.id === targetId;
+          if (m.id === targetId) m.role = 'primary';
+          else if (m.role === 'primary') m.role = 'alternate';
         }
       }
       return { media: clone(target), isPreviewMutation: true };
+    },
+
+    async attachMediaReference({ targetType = 'product', targetId, url, alt, role = 'alternate' }) {
+      const target = products.find((p) => p.publicId === targetId);
+      const name = target?.name || targetId;
+      if (role === 'primary') {
+        for (const m of media) {
+          if (m.productId === targetId) {
+            m.isPrimaryForProduct = false;
+            if (m.role === 'primary') m.role = 'alternate';
+          }
+        }
+      }
+      media.unshift({
+        id: `media-${Date.now().toString(36)}`,
+        sourceType: targetType,
+        sourceId: targetId,
+        productId: targetId,
+        productName: name,
+        filename: String(url).split('/').pop() || 'asset.webp',
+        url,
+        alt,
+        role,
+        dimensions: 'External ref',
+        qualityStatus: 'external_origin',
+        provenance: 'external_ref',
+        isPrimaryForProduct: role === 'primary',
+      });
+      return { isPreviewMutation: true };
+    },
+
+    async listMediaGroups({
+      status = '',
+      productId = '',
+      role = '',
+      page = 1,
+      pageSize = 12,
+    } = {}) {
+      const groupedMap = new Map();
+      for (const m of media) {
+        if (m.sourceType && m.sourceType !== 'product') continue;
+        const p = products.find((prod) => prod.publicId === m.productId);
+        const pStatus = p?.status || 'draft';
+        if (status && pStatus !== status) continue;
+        if (productId && m.productId !== productId) continue;
+        if (!groupedMap.has(m.productId)) {
+          groupedMap.set(m.productId, {
+            productId: m.productId,
+            productName: p?.name || m.productName || m.productId,
+            productStatus: pStatus,
+            images: [],
+          });
+        }
+        const assetRole = m.role || 'other';
+        if (role && assetRole !== role) continue;
+        groupedMap.get(m.productId).images.push({
+          ...clone(m),
+          imageId: m.id,
+          sourceType: 'product',
+          sourceId: m.productId,
+          productStatus: pStatus,
+        });
+      }
+      const allGroups = Array.from(groupedMap.values()).filter((g) => !role || g.images.length > 0);
+      const bounded = Math.min(48, Math.max(1, Number(pageSize) || 12));
+      const totalItems = allGroups.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / bounded));
+      const safePage = Math.min(totalPages, Math.max(1, Number(page) || 1));
+      const start = (safePage - 1) * bounded;
+      const groups = allGroups.slice(start, start + bounded);
+      return {
+        groups,
+        assets: groups.flatMap((g) => g.images),
+        meta: {
+          page: safePage,
+          pageSize: bounded,
+          totalItems,
+          totalPages,
+          hasNextPage: safePage < totalPages,
+        },
+      };
+    },
+
+    async unlinkProductMediaImage(asset) {
+      const targetId = typeof asset === 'string' ? asset : asset?.id || asset?.imageId;
+      const idx = media.findIndex((m) => m.id === targetId);
+      if (idx === -1) {
+        throw new ApiClientError({
+          message: 'Media entry not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const item = media[idx];
+      const siblings = media.filter((m) => m.productId === item.productId);
+      const product = products.find((p) => p.publicId === item.productId);
+      if (product?.status === 'active' && item.isPrimaryForProduct && siblings.length <= 1) {
+        throw new ApiClientError({
+          message: 'Promote another image to primary before unlinking the sole primary image.',
+          status: 409,
+          code: 'CATALOGUE_CONFLICT',
+        });
+      }
+      media.splice(idx, 1);
+      return {
+        mediaGroup: {
+          productId: item.productId,
+          productName: item.productName,
+          productStatus: product?.status || 'draft',
+          images: media
+            .filter((m) => m.productId === item.productId)
+            .map((m) => ({ ...clone(m), imageId: m.id })),
+        },
+        isPreviewMutation: true,
+      };
+    },
+
+    async getSettings() {
+      return clone(previewSettings);
+    },
+
+    async updateGeneralSettings({ expectedRevision, displayName, timezone } = {}) {
+      if (expectedRevision !== previewSettings.general.revision) {
+        throw new ApiClientError({
+          message: 'Settings were modified elsewhere. Reload latest settings before saving.',
+          status: 409,
+          code: 'SETTINGS_CONFLICT',
+        });
+      }
+      const nextDisplay =
+        displayName === null
+          ? 'AYRA — Artificial Jewellery'
+          : displayName !== undefined
+            ? String(displayName).trim()
+            : previewSettings.general.displayName;
+      if (!nextDisplay || nextDisplay.length > 180) {
+        throw new ApiClientError({
+          message: 'Display name must be between 1 and 180 characters.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      previewSettings.general = {
+        ...previewSettings.general,
+        revision: previewSettings.general.revision + 1,
+        displayName: nextDisplay,
+        timezone:
+          timezone === null
+            ? null
+            : timezone !== undefined
+              ? String(timezone).trim() || null
+              : previewSettings.general.timezone,
+        updatedAt: new Date().toISOString(),
+      };
+      return { general: clone(previewSettings.general), isPreviewMutation: true };
+    },
+
+    async validateSettingsProposal({ section, proposal } = {}) {
+      if (!section || !proposal || typeof proposal !== 'object') {
+        throw new ApiClientError({
+          message: 'Provide a valid settings section and proposal payload.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      return {
+        validation: { section, valid: true, persisted: false },
+        isPreviewMutation: true,
+      };
     },
   };
 }

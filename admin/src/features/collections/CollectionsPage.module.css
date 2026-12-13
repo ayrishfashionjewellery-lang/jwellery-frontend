@@ -1297,6 +1297,107 @@
   cursor: default;
 }
 
+.previewSheet {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.previewHero {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+  display: grid;
+  place-items: center;
+}
+
+.previewHero img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.previewMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.previewEyebrow {
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-champagne-text);
+}
+
+.previewTitle {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-charcoal);
+}
+
+.previewDesc {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.previewPiecesHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.previewGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.previewPieceCard {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.5rem;
+  border-radius: var(--radius-md);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background-color: var(--color-ivory);
+}
+
+.previewPieceThumb {
+  inline-size: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background-color: var(--color-white);
+  display: grid;
+  place-items: center;
+  color: var(--color-champagne-text);
+}
+
+.previewPieceThumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.previewPieceName {
+  font-size: 0.8125rem;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-charcoal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ================================================================== */
 /* Mobile Adaptations                                                 */
 /* ================================================================== */

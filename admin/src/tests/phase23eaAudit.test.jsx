@@ -9,9 +9,9 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
     const user = userEvent.setup();
     renderRoute('/products/new');
 
-    const basicTab = await screen.findByRole('tab', { name: /A\. Basic Info/i });
-    const materialsTab = screen.getByRole('tab', { name: /B\. Materials & Stones/i });
-    const variantsTab = screen.getByRole('tab', { name: /D–F\. Variants & Stock/i });
+    const basicTab = await screen.findByRole('tab', { name: /Basic Info/i });
+    const materialsTab = screen.getByRole('tab', { name: /Materials & Stones/i });
+    const variantsTab = screen.getByRole('tab', { name: /Variants & Stock/i });
 
     expect(basicTab).toHaveAttribute('aria-controls', 'ed-panel-basic');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', basicTab.id);

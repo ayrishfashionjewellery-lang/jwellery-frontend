@@ -24,6 +24,8 @@ import {
   StockStatus,
 } from './InventoryLedger.jsx';
 import {
+  filterStockScopes,
+  isLowStock,
   isStockQuantity,
   stockNumber,
   stockScopes,
@@ -33,7 +35,7 @@ import {
 import styles from './InventoryStudio.module.css';
 
 const defaultPageSize = 48;
-const initialFilters = { q: '', category: '', stock: '' };
+const initialFilters = { q: '', category: '', stock: '', status: '' };
 const metricIcons = [Package, CircleOff, Boxes, Warehouse];
 const emptyItems = [];
 
@@ -43,7 +45,7 @@ function balanceText(row, key) {
     : 'Unavailable';
 }
 
-function Summary({ rows, total, busy, error, preview }) {
+function Summary({ rows, total, serverFiltered, catalogueInventory, busy, error, preview }) {
   const counts = rows.reduce(
     (result, row) => {
       result[stockState(row)]++;
@@ -67,13 +69,24 @@ function Summary({ rows, total, busy, error, preview }) {
     ? `Summary covers ${stockNumber.format(rows.length)} preview variants.`
     : total === null
       ? `Summary covers ${stockNumber.format(rows.length)} loaded variants on this page.`
-      : `Summary covers ${stockNumber.format(rows.length)} of ${stockNumber.format(total)} catalogue variants.`;
+      : serverFiltered
+        ? `Summary covers ${stockNumber.format(rows.length)} variants on this page (${stockNumber.format(total)} matching across catalogue).`
+        : `Summary covers ${stockNumber.format(rows.length)} of ${stockNumber.format(total)} catalogue variants.`;
+  const catalogueDigest =
+    !preview &&
+    catalogueInventory &&
+    (isStockQuantity(catalogueInventory.lowStockVariants) ||
+      isStockQuantity(catalogueInventory.outOfStockVariants))
+      ? ` · Catalogue totals: ${catalogueInventory.lowStockVariants ?? 0} low stock, ${catalogueInventory.outOfStockVariants ?? 0} out of stock, ${catalogueInventory.uninitializedVariants ?? 0} uninitialized.`
+      : '';
   return (
     <>
       <section className={styles.overview} aria-labelledby="inventory-overview">
         <header>
           <h2 id="inventory-overview">Inventory overview</h2>
-          <span>{preview ? 'Local preview' : 'Current page'}</span>
+          <span>
+            {preview ? 'Local preview' : serverFiltered ? 'Filtered page' : 'Current page'}
+          </span>
         </header>
         <dl
           className={styles.metrics}
@@ -106,7 +119,7 @@ function Summary({ rows, total, busy, error, preview }) {
             ? 'Loading this page’s stock balances…'
             : error
               ? 'Stock summary unavailable.'
-              : scope}
+              : `${scope}${catalogueDigest}`}
         </p>
       </section>
       <section className={styles.distribution} aria-labelledby="stock-distribution">
@@ -181,21 +194,37 @@ export default function InventoryPage() {
     document.title = adminPageTitle('Inventory');
   }, []);
 
+  const serverStockParam = filters.stock === 'missing' ? 'uninitialized' : filters.stock;
+  const serverFiltered = Boolean(filters.stock || filters.status);
+
   const fetchPage = useCallback(
     async (signal) => {
       try {
-        return { page, result: await adapter.listInventory({ page, pageSize }, { signal }) };
+        return {
+          page,
+          stock: serverStockParam,
+          status: filters.status,
+          result: await adapter.listInventory(
+            { page, pageSize, stock: serverStockParam, status: filters.status },
+            { signal },
+          ),
+        };
       } catch (error) {
         if (signal.aborted) throw error;
-        return { page, error: error?.message || 'Unable to load inventory.' };
+        return {
+          page,
+          stock: serverStockParam,
+          status: filters.status,
+          error: error?.message || 'Unable to load inventory.',
+        };
       }
     },
-    [adapter, page, pageSize],
+    [adapter, page, pageSize, serverStockParam, filters.status],
   );
   const inventory = useAsyncResource(fetchPage);
   const fetchDirectory = useCallback(
     async (signal) => {
-      const [products, categories] = await Promise.all([
+      const [products, categories, summary] = await Promise.all([
         adapter
           .listProducts?.({ page: 1, pageSize: defaultPageSize }, { signal })
           .catch((error) => {
@@ -203,13 +232,28 @@ export default function InventoryPage() {
             return null;
           }),
         preview ? adapter.listCategories({}, { signal }) : [],
+        typeof adapter.getDashboardSummary === 'function'
+          ? adapter.getDashboardSummary({ signal }).catch((error) => {
+              if (error?.name === 'AbortError') throw error;
+              return null;
+            })
+          : null,
       ]);
-      return { products: products?.items ?? [], categories };
+      return {
+        products: products?.items ?? [],
+        categories,
+        catalogueInventory: summary?.inventory ?? null,
+      };
     },
     [adapter, preview],
   );
   const directory = useAsyncResource(fetchDirectory);
-  const current = inventory.data?.page === page ? inventory.data : null;
+  const current =
+    inventory.data?.page === page &&
+    inventory.data?.stock === serverStockParam &&
+    inventory.data?.status === filters.status
+      ? inventory.data
+      : null;
   const loading = inventory.loading || !current;
   const result = current?.result;
   const error = current?.error;
@@ -231,9 +275,17 @@ export default function InventoryPage() {
     };
   });
   const query = filters.q.trim().toLowerCase();
-  const filtered = Boolean(query || filters.stock || filters.category);
+  const filtered = Boolean(query || filters.stock || filters.category || filters.status);
+  const pageFiltered = Boolean(query || filters.category);
   const matching = loaded.filter((row) => {
-    if (filters.stock && stockState(row) !== filters.stock) return false;
+    if (filters.stock) {
+      if (filters.stock === 'low_stock') {
+        if (!isLowStock(row)) return false;
+      } else if (stockState(row) !== filters.stock) {
+        return false;
+      }
+    }
+    if (filters.status && row.variantStatus && row.variantStatus !== filters.status) return false;
     if (filters.category && row.categoryId !== filters.category) return false;
     if (!query) return true;
     return [
@@ -270,6 +322,7 @@ export default function InventoryPage() {
     setTarget(null);
     setLookup(null);
     inventory.reload();
+    directory.reload();
   }
 
   return (
@@ -284,7 +337,10 @@ export default function InventoryPage() {
           className={styles.button}
           type="button"
           disabled={loading}
-          onClick={inventory.reload}
+          onClick={() => {
+            inventory.reload();
+            directory.reload();
+          }}
         >
           <RefreshCw
             className={loading ? styles.spinning : undefined}
@@ -302,6 +358,8 @@ export default function InventoryPage() {
       <Summary
         rows={loading ? emptyItems : loaded}
         total={total}
+        serverFiltered={serverFiltered}
+        catalogueInventory={directory.data?.catalogueInventory}
         busy={loading}
         error={error}
         preview={preview}
@@ -313,15 +371,18 @@ export default function InventoryPage() {
             <p>
               {preview
                 ? 'Search and filter preview variants.'
-                : 'Search and stock filters apply to the loaded page.'}
+                : 'Stock and status filters query the full catalogue; keyword search filters this loaded page.'}
             </p>
           </div>
           {!loading && !error && total !== null && (
-            <span>{stockNumber.format(total)} catalogue variants</span>
+            <span>
+              {stockNumber.format(total)}{' '}
+              {serverFiltered ? 'matching variants' : 'catalogue variants'}
+            </span>
           )}
         </header>
         <div className={styles.scopes} role="group" aria-label="Stock status">
-          {stockScopes.map(({ value, label }) => (
+          {filterStockScopes.map(({ value, label }) => (
             <button
               key={value}
               type="button"
@@ -354,6 +415,19 @@ export default function InventoryPage() {
               Find variant ID
             </button>
           )}
+          <label className={styles.category}>
+            Status
+            <select
+              aria-label="Variant status filter"
+              value={filters.status}
+              onChange={(event) => setFilter('status', event.target.value)}
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="draft">Draft</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
           {preview && categories.length > 0 && (
             <label className={styles.category}>
               Category
@@ -420,7 +494,7 @@ export default function InventoryPage() {
             }
             loaded={loaded.length}
             matches={matching.length}
-            filtered={filtered}
+            filtered={pageFiltered}
             busy={loading}
             onPage={setPage}
             pageSize={pageSize}

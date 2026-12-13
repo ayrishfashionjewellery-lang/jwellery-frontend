@@ -158,7 +158,13 @@ export default function CategoriesPage() {
         openEdit(err.savedDraft);
         reload();
       }
-      setDraftError(err?.message || 'Unable to save category.');
+      const rawMsg = err?.message || '';
+      const friendly = rawMsg.includes('Activate the parent category first')
+        ? 'Publish or activate the parent category before activating this subcategory.'
+        : rawMsg.includes('parent category is archived')
+          ? 'Cannot add or modify a subcategory under an archived parent category.'
+          : rawMsg || 'Unable to save category.';
+      setDraftError(friendly);
     } finally {
       setSaving(false);
     }
@@ -180,7 +186,16 @@ export default function CategoriesPage() {
       setArchiveTarget(null);
       reload();
     } catch (err) {
-      setNotice({ tone: 'error', text: err?.message || 'Unable to archive category.' });
+      const isConflict =
+        err?.code === 'CATALOGUE_CONFLICT' ||
+        err?.status === 409 ||
+        /dependent catalogue records/i.test(err?.message || '');
+      const text = isConflict
+        ? archiveTarget.parentId || archiveTarget.parentSlug
+          ? `"${archiveTarget.name}" cannot be archived while active or draft products are assigned to it. Move or archive those products first.`
+          : `"${archiveTarget.name}" cannot be archived while it still has active or draft subcategories or assigned products. Move or archive those first.`
+        : err?.message || 'Unable to archive category.';
+      setNotice({ tone: 'error', text });
       setArchiveTarget(null);
     } finally {
       setArchiving(false);

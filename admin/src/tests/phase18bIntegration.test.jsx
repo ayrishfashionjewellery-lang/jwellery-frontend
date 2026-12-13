@@ -182,8 +182,8 @@ describe('Phase 18B UI integration behaviors', () => {
     await waitFor(() => expect(saveCalls).toHaveLength(1));
     expect('bestsellerRank' in saveCalls[0]).toBe(false);
 
-    // 2. Change rank from 2 -> 6 via B. Materials tab
-    await user.click(screen.getByRole('tab', { name: /B. Materials/i }));
+    // 2. Change rank from 2 -> 6 via Materials tab
+    await user.click(screen.getByRole('tab', { name: /Materials & Stones/i }));
     const rankInput = screen.getByLabelText(/Bestseller Rank/i);
     expect(rankInput).toHaveValue(2);
     await user.clear(rankInput);

@@ -72,11 +72,7 @@ export default function ProductFiltersPopover({
           <div className={styles.popoverHead}>
             <span className={styles.popoverTitle}>Refine catalogue</span>
             {activeCount > 0 ? (
-              <button
-                type="button"
-                className={styles.popoverResetBtn}
-                onClick={onResetSecondary}
-              >
+              <button type="button" className={styles.popoverResetBtn} onClick={onResetSecondary}>
                 Reset
               </button>
             ) : null}
@@ -106,9 +102,7 @@ export default function ProductFiltersPopover({
                 Select a category first to filter by subcategory.
               </span>
             ) : !subcategories.length ? (
-              <span className={styles.popoverHint}>
-                No subcategories found for this category.
-              </span>
+              <span className={styles.popoverHint}>No subcategories found for this category.</span>
             ) : null}
           </div>
 

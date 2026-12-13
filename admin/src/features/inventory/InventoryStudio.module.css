@@ -218,6 +218,17 @@
 .stockStatus[data-tone='unknown'] {
   --stock-accent: var(--color-text-secondary);
 }
+.stockStatus[data-tone='low'] {
+  --stock-accent: var(--color-champagne-text);
+  color: var(--color-champagne-text);
+  font-weight: var(--font-weight-semibold);
+}
+.lowStockNote {
+  margin-top: 0.15rem;
+  font-size: var(--font-size-caption);
+  color: var(--color-champagne-text);
+  font-weight: var(--font-weight-semibold);
+}
 .track [data-tone='unknown'] {
   --stock-accent: var(--color-border-control);
 }

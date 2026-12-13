@@ -24,10 +24,7 @@ export function resolvePrimaryImage(item, failedThumbUrls) {
 
 /** Formats authorized product-level price range without inventing ₹0 for unpriced records. */
 export function resolveProductPriceDisplay(item) {
-  if (
-    Number.isSafeInteger(item?.priceFromPaise) &&
-    item.priceFromPaise >= 0
-  ) {
+  if (Number.isSafeInteger(item?.priceFromPaise) && item.priceFromPaise >= 0) {
     return {
       text: formatInrRangeFromPaise(item.priceFromPaise, item.priceMaxPaise),
       priced: true,

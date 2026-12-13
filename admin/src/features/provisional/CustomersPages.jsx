@@ -18,13 +18,13 @@ export function CustomersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Phase 15/17 Provisional Surface"
+        eyebrow="Store"
         title="Customers Directory"
-        description="Read-only placeholder reserved for authenticated administrator customer lookup."
+        description="Customer directory accounts will appear here once customer lookup endpoints are connected."
       />
       <NoticeBanner tone="warning" title="No Customer Records Exposed">
-        Customer account directory endpoints are deferred beyond Phase 15. No personal data, emails,
-        or fabricated lifetime order figures are displayed.
+        Customer account directory endpoints are not connected yet. No personal data, emails, or
+        order figures are displayed.
       </NoticeBanner>
       <section className={ui.panel}>
         <div className={ui.panelHead}>
@@ -33,7 +33,7 @@ export function CustomersPage() {
         </div>
         <EmptyState
           title="Customer directory not connected"
-          description="Admin customer search and address inspection await approved Phase 17 retention policies."
+          description="Customer search and account inspection await approved retention policies and backend endpoints."
           action={
             <Link
               to={adminPath('/customers/preview-boundary')}
@@ -58,9 +58,9 @@ export function CustomerDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Phase 15/17 Provisional Surface"
-        title={`Customer Shell: ${id}`}
-        description="Prepared layout for verified account metadata (`fullName`, normalized E.164 `mobile`, verification state)."
+        eyebrow="Store · Customers"
+        title={`Customer Profile: ${id}`}
+        description="Customer account details will appear here once the directory API is connected."
         actions={
           <Link to={adminPath('/customers')} className={ui.btnSecondary}>
             Back to Customers

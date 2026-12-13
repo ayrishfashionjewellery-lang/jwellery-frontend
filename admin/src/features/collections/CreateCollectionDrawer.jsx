@@ -37,12 +37,12 @@ export default function CreateCollectionDrawer({ adapter, onClose, onCreated }) 
 
   const isDirty = Boolean(
     draft.name.trim() ||
-      draft.slug.trim() ||
-      draft.description.trim() ||
-      draft.imageUrl.trim() ||
-      draft.imageAlt.trim() ||
-      draft.status !== 'draft' ||
-      draft.sortOrder !== '0',
+    draft.slug.trim() ||
+    draft.description.trim() ||
+    draft.imageUrl.trim() ||
+    draft.imageAlt.trim() ||
+    draft.status !== 'draft' ||
+    draft.sortOrder !== '0',
   );
 
   useEffect(() => {
@@ -263,7 +263,11 @@ export default function CreateCollectionDrawer({ adapter, onClose, onCreated }) 
 
             <div className={styles.field}>
               <span className={styles.fieldLabel}>Publication status</span>
-              <div className={styles.statusChoiceGrid} role="radiogroup" aria-label="Publication status">
+              <div
+                className={styles.statusChoiceGrid}
+                role="radiogroup"
+                aria-label="Publication status"
+              >
                 <button
                   type="button"
                   role="radio"

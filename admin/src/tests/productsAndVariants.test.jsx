@@ -183,7 +183,7 @@ describe('product listing, editor, and variant workspaces', () => {
     const { router } = renderRoute('/catalog/products/new');
 
     await user.click(await screen.findByRole('button', { name: /Save Draft/i }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Validation failed/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Please check highlighted fields/i);
 
     // Dirty check on Cancel
     await user.type(screen.getByLabelText(/Product Name/i), 'Zara Textured Cuff');
@@ -200,7 +200,7 @@ describe('product listing, editor, and variant workspaces', () => {
     const user = userEvent.setup();
     renderRoute('/catalog/products/demo-ring-01/variants');
 
-    await user.click(await screen.findByRole('button', { name: 'Add Configured Variant' }));
+    await user.click(await screen.findByRole('button', { name: 'Add Variant' }));
     await user.type(screen.getByLabelText('Finish Option'), 'yellow-gold-tone');
     await user.type(screen.getByLabelText('Size Option'), '12');
     await user.click(screen.getByRole('button', { name: /Save Variant/i }));

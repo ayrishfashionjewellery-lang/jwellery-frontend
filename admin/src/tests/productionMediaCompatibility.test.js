@@ -19,12 +19,25 @@ const page = (items) => ({
 });
 
 describe('production media catalogue compatibility', () => {
-  it('browses through bounded existing lists and never calls staged ADM-02 endpoints', async () => {
-    const get = vi.fn(async (path) => page(path.startsWith('/admin/products') ? [product] : []));
+  it('browses through bounded ADM-02 media and editorial lists', async () => {
+    const get = vi.fn(async (path) =>
+      page(
+        path.startsWith('/admin/media')
+          ? [
+              {
+                productId: 'ring',
+                productName: 'Ring',
+                productStatus: 'active',
+                images: [primary, photo],
+              },
+            ]
+          : [],
+      ),
+    );
     const adapter = createApiCatalogueAdapter({ get });
     const { items, partial } = await adapter.listMedia({ role: 'alternate' });
     expect(get.mock.calls.map(([path]) => path)).toEqual([
-      '/admin/products?page=1&pageSize=48',
+      '/admin/media?page=1&pageSize=48',
       '/admin/categories?page=1&pageSize=48',
       '/admin/collections?page=1&pageSize=48',
     ]);

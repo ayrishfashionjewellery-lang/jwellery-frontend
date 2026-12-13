@@ -293,7 +293,7 @@ export default function ProductsPage() {
       setNotice({
         tone: res.isPreviewMutation ? 'warning' : 'success',
         text: res.isPreviewMutation
-          ? `Preview Action: "${archiveTarget.name}" set to status "archived" in local preview memory only (not persisted to MongoDB).`
+          ? `Preview Action: "${archiveTarget.name}" set to status "archived" (preview mode only).`
           : `Archived "${archiveTarget.name}".`,
       });
       setArchiveTarget(null);

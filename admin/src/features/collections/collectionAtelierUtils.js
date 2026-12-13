@@ -71,6 +71,9 @@ export function resolveCollectionCover(collection, failedUrls = new Set()) {
  * when the backend does not expose draft/archived membership counts.
  */
 export function resolveCollectionPieceCount(collection, counts) {
+  if (Number.isSafeInteger(collection?.linkedProductCount) && collection.linkedProductCount >= 0) {
+    return collection.linkedProductCount;
+  }
   if (Number.isSafeInteger(collection?.memberCount) && collection.memberCount >= 0) {
     return collection.memberCount;
   }

@@ -169,7 +169,13 @@ export default function CollectionsPage() {
       setArchiveTarget(null);
       reloadAll();
     } catch (err) {
-      setNotice({ tone: 'error', text: err?.message || 'Unable to archive collection.' });
+      const isGenericConflict = /Archive or move dependent catalogue records first/i.test(
+        err?.message || '',
+      );
+      const text = isGenericConflict
+        ? `"${archiveTarget.name}" cannot be archived while active or draft products remain linked to it. Unlink or archive those pieces first.`
+        : err?.message || 'Unable to archive collection.';
+      setNotice({ tone: 'error', text });
       setArchiveTarget(null);
     } finally {
       setArchiving(false);
@@ -576,7 +582,12 @@ export default function CollectionsPage() {
           ) : null}
 
           {!loading && !error && filteredCollections.length > 0 && viewMode === 'list' ? (
-            <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Collections list">
+            <div
+              className={styles.tableScroll}
+              tabIndex={0}
+              role="region"
+              aria-label="Collections list"
+            >
               <table className={styles.listTable}>
                 <thead>
                   <tr>

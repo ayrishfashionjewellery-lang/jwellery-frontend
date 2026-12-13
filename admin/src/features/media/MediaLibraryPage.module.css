@@ -29,6 +29,7 @@
 }
 .toolbar select,
 .search,
+.form input,
 .form textarea,
 .form select {
   min-height: 2.5rem;
@@ -382,6 +383,104 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+.pageHeaderRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin-block-end: 1.25rem;
+}
+.pageHeaderRow .pageHeader {
+  margin-block-end: 0;
+}
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.actionButton,
+.secondaryButton,
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.actionButton {
+  background: var(--color-charcoal);
+  color: var(--color-text-inverse);
+  border: 1px solid var(--color-charcoal);
+}
+.secondaryButton {
+  background: var(--color-white);
+  color: var(--color-charcoal);
+  border: 1px solid var(--color-border-control);
+}
+.secondaryButton:hover:not(:disabled) {
+  background: var(--color-sand);
+}
+.dangerButton {
+  background: var(--color-white);
+  color: var(--color-error, #9b2c2c);
+  border: 1px solid var(--color-border-control);
+}
+.dangerButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-error, #9b2c2c) 8%, var(--color-white));
+}
+.actionButton:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.drawerDivider {
+  margin-block-start: 1rem;
+  padding-block-start: 1rem;
+  border-top: 1px solid var(--color-border-subtle);
+  display: grid;
+  gap: 0.65rem;
+}
+.hintText {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+.confirmDialog {
+  border: 0;
+  padding: 0;
+  border-radius: var(--radius-lg, 12px);
+  width: min(92vw, 28rem);
+  background: var(--color-white);
+  color: inherit;
+  box-shadow: 0 20px 50px #20180e40;
+}
+.confirmDialog::backdrop {
+  background: #20180e96;
+}
+.confirmBody {
+  padding: 1rem;
+  display: grid;
+  gap: 1rem;
+}
+.confirmBody p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
 }
 @media (max-width: 540px) {
   .grid {

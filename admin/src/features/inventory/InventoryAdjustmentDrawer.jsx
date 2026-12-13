@@ -43,21 +43,25 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
   const dialog = useRef(null);
   const pending = useRef(false);
   const key = useRef(null);
+  const [liveRow, setLiveRow] = useState(row);
+  const [refreshingRow, setRefreshingRow] = useState(false);
   const [mode, setMode] = useState('add');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [conflictRecoverable, setConflictRecoverable] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const initialized = stockState(row) !== 'missing';
-  const baseline = initialized ? row.availableStock : 0;
-  const reserved = initialized && isStockQuantity(row.reservedStock) ? row.reservedStock : null;
+  const initialized = stockState(liveRow) !== 'missing';
+  const baseline = initialized ? liveRow.availableStock : 0;
+  const reserved =
+    initialized && isStockQuantity(liveRow.reservedStock) ? liveRow.reservedStock : null;
   const units = /^\d+$/.test(quantity) ? Number(quantity) : null;
   const delta =
     units === null ? null : mode === 'set' ? units - baseline : mode === 'remove' ? -units : units;
   const next = delta === null ? null : baseline + delta;
   const preview =
     isStockQuantity(next) && (reserved === null || Number.isSafeInteger(next + reserved));
-  const label = variantDescription(row.options);
+  const label = variantDescription(liveRow.options);
 
   useEffect(() => {
     const layer = dialog.current;
@@ -77,11 +81,28 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
   function edit(setter, value) {
     key.current = null;
     setError('');
+    setConflictRecoverable(false);
     setter(value);
   }
 
   function close() {
-    if (!pending.current) onClose();
+    if (!pending.current && !refreshingRow) onClose();
+  }
+
+  async function refreshBalance() {
+    if (typeof adapter.getInventoryItem !== 'function' || refreshingRow) return;
+    setRefreshingRow(true);
+    try {
+      const latest = await adapter.getInventoryItem(liveRow.variantId);
+      setLiveRow((prev) => ({ ...prev, ...latest }));
+      key.current = null;
+      setError('');
+      setConflictRecoverable(false);
+    } catch (refreshError) {
+      setError(refreshError?.message || 'Unable to reload latest variant stock balance.');
+    } finally {
+      setRefreshingRow(false);
+    }
   }
 
   async function submit(event) {
@@ -94,12 +115,13 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
       return;
     }
     setError('');
+    setConflictRecoverable(false);
     pending.current = true;
     setSubmitting(true);
     key.current ??= requestKey();
     try {
       const result = await adapter.adjustInventory({
-        variantId: row.variantId,
+        variantId: liveRow.variantId,
         delta,
         nextAvailableStock: next,
         currentAvailableStock: baseline,
@@ -114,6 +136,11 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
       }
       onSuccess(confirmed.availableStock, result.isPreviewMutation);
     } catch (failure) {
+      const isConflict = failure?.code === 'STOCK_CONFLICT' || failure?.status === 409;
+      if (isConflict) {
+        key.current = null;
+        setConflictRecoverable(typeof adapter.getInventoryItem === 'function');
+      }
       setError(failure?.message || 'Unable to adjust stock. Please try again.');
     } finally {
       pending.current = false;
@@ -149,9 +176,15 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
         </header>
         <div className={styles.drawerBody}>
           <section className={styles.target} aria-label="Selected variant">
-            <strong>{row.productName || row.productId || 'Product details unavailable'}</strong>
-            <p>{label || row.variantId}</p>
-            {row.sku ? <p className={styles.fullSku}>SKU {row.sku}</p> : <p>SKU unavailable</p>}
+            <strong>
+              {liveRow.productName || liveRow.productId || 'Product details unavailable'}
+            </strong>
+            <p>{label || liveRow.variantId}</p>
+            {liveRow.sku ? (
+              <p className={styles.fullSku}>SKU {liveRow.sku}</p>
+            ) : (
+              <p>SKU unavailable</p>
+            )}
             <dl className={styles.balances}>
               <div>
                 <dt>Available</dt>
@@ -226,9 +259,19 @@ export default function InventoryAdjustmentDrawer({ row, adapter, onClose, onSuc
             unaffected.
           </p>
           {error && (
-            <p className={styles.formError} role="alert">
-              {error}
-            </p>
+            <div className={styles.formError} role="alert">
+              <p>{error}</p>
+              {conflictRecoverable && (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  disabled={refreshingRow}
+                  onClick={refreshBalance}
+                >
+                  {refreshingRow ? 'Refreshing balance…' : 'Refresh latest balance'}
+                </button>
+              )}
+            </div>
           )}
         </div>
         <footer className={styles.drawerFooter}>

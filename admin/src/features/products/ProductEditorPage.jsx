@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, Plus, Star, Trash2 } from 'lucide-react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 
 import Badge from '../../components/ui/Badge.jsx';
@@ -21,6 +21,8 @@ import {
   mapValidationDetails,
   toKebabSlug,
 } from '../../utils/formatters.js';
+
+import VariantEditorModal from './VariantEditorModal.jsx';
 
 const EMPTY_PRODUCT = {
   publicId: '',
@@ -57,6 +59,7 @@ export default function ProductEditorPage() {
   const [categories, setCategories] = useState([]);
   const [collections, setCollections] = useState([]);
   const [tagsInput, setTagsInput] = useState('');
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(!isNew);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [errors, setErrors] = useState({});
@@ -65,9 +68,13 @@ export default function ProductEditorPage() {
   const [saving, setSaving] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [publicCheck, setPublicCheck] = useState(null);
   const [persistedProduct, setPersistedProduct] = useState(null);
   const [failedPreviewUrls, setFailedPreviewUrls] = useState(() => new Set());
+  const [variantModalOpen, setVariantModalOpen] = useState(false);
+  const [isNewVariant, setIsNewVariant] = useState(false);
+  const [editingVariant, setEditingVariant] = useState(null);
   const bypassBlockerRef = useRef(false);
   const tabKeys = ['basic', 'materials', 'media', 'variants'];
 
@@ -106,11 +113,12 @@ export default function ProductEditorPage() {
         setCollections(cols);
 
         if (isNew) {
-          const defaultRoot = cats.find((c) => !c.parentId)?.id || '';
+          const defaultRoot = cats.find((c) => !c.parentId && c.status !== 'archived')?.id || '';
           setPersistedProduct(null);
           setForm({ ...EMPTY_PRODUCT, categoryId: defaultRoot });
           setTagsInput('');
           setVariants([]);
+          setSlugManuallyEdited(false);
         } else {
           const data = await adapter.getProduct(id, { signal });
           if (signal.aborted) return;
@@ -127,6 +135,7 @@ export default function ProductEditorPage() {
           setForm(loaded);
           setTagsInput((data.product.tags || []).join(', '));
           setVariants(data.variants || []);
+          setSlugManuallyEdited(true);
         }
         setPublicCheck(null);
         setDirty(false);
@@ -145,6 +154,16 @@ export default function ProductEditorPage() {
       controller.abort();
     };
   }, [adapter, id, isNew, retryNonce]);
+
+  const reloadVariantsOnly = async () => {
+    if (isNew) return;
+    try {
+      const data = await adapter.getProduct(id);
+      setVariants(data.variants || []);
+    } catch {
+      // Keep existing variants list if refresh fails
+    }
+  };
 
   const rootCategories = categories.filter((c) => !c.parentId);
   const scopedSubcategories = categories.filter((c) => c.parentId === form.categoryId);
@@ -165,14 +184,15 @@ export default function ProductEditorPage() {
     const next = {};
     if (!form.name.trim()) next.name = 'Product name is required (1–180 chars).';
     if (!form.slug.trim() || !isValidSlug(form.slug.trim())) {
-      next.slug = 'Slug must use lowercase letters, numbers, and hyphens only.';
+      next.slug = 'URL slug must use lowercase letters, numbers, and hyphens only.';
     }
     if (isNew && form.publicId.trim() && !isValidStableId(form.publicId.trim())) {
-      next.publicId = 'Optional publicId must use lowercase alphanumeric characters and hyphens.';
+      next.publicId = 'Product identifier must use lowercase letters, numbers, and hyphens.';
     }
     if (!form.categoryId) next.categoryId = 'Select a primary category.';
-    if (!form.description.trim())
+    if (!form.description.trim()) {
       next.description = 'Product description is required (max 8,000 chars).';
+    }
 
     if (form.bestsellerRank !== '' && form.bestsellerRank !== null) {
       const rank = Number(form.bestsellerRank);
@@ -203,7 +223,7 @@ export default function ProductEditorPage() {
       if (img.role === 'primary') primaryCount += 1;
     });
     if (primaryCount > 1) {
-      next.images = 'Select at most one image with role "primary".';
+      next.images = 'Select at most one image with the Primary role.';
     }
 
     form.decorativeStones.forEach((stone, idx) => {
@@ -216,7 +236,7 @@ export default function ProductEditorPage() {
     return Object.keys(next).length === 0;
   };
 
-  const handleSave = async (targetStatus) => {
+  const executeSave = async (targetStatus) => {
     if (saving) return;
     setNotice(null);
     if (!validateForm()) {
@@ -288,7 +308,7 @@ export default function ProductEditorPage() {
       setNotice({
         tone: res.isPreviewMutation ? 'warning' : 'success',
         text: res.isPreviewMutation
-          ? `Preview Action: Validated cleanly and updated in local preview memory (${savedProduct.status}). Not saved to MongoDB.`
+          ? `Preview Action: Validated cleanly and updated in local preview memory (${savedProduct.status}).`
           : `Saved "${savedProduct.name}" (${savedProduct.status}).`,
       });
       const savedId = savedProduct.publicId || savedProduct.id;
@@ -306,6 +326,49 @@ export default function ProductEditorPage() {
         tone: 'error',
         text: err?.message || 'Unable to save product.',
       });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSave = (targetStatus) => {
+    const nextStatus = targetStatus || form.status;
+    if (nextStatus === 'archived' && persistedProduct?.status !== 'archived' && !isNew) {
+      setArchiveConfirmOpen(true);
+      return;
+    }
+    executeSave(nextStatus);
+  };
+
+  const handleConfirmArchive = async () => {
+    setArchiveConfirmOpen(false);
+    if (isNew || !persistedProduct) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const targetId = persistedProduct.publicId || persistedProduct.id;
+      const res = await adapter.archiveProduct(targetId);
+      const archived = {
+        ...EMPTY_PRODUCT,
+        ...res.product,
+        bestsellerRank: res.product?.bestsellerRank ?? '',
+        specificationsVerified: Boolean(
+          res.product?.specificationsVerified ?? res.product?.verifiedSpec,
+        ),
+        verifiedSpec: Boolean(res.product?.specificationsVerified ?? res.product?.verifiedSpec),
+      };
+      bypassBlockerRef.current = true;
+      setDirty(false);
+      setPersistedProduct(archived);
+      setForm(archived);
+      setNotice({
+        tone: res.isPreviewMutation ? 'warning' : 'success',
+        text: res.isPreviewMutation
+          ? `Preview Action: Archived "${archived.name}" locally.`
+          : `Archived "${archived.name}". It is now hidden from the storefront.`,
+      });
+    } catch (err) {
+      setNotice({ tone: 'error', text: err?.message || 'Unable to archive product.' });
     } finally {
       setSaving(false);
     }
@@ -377,7 +440,18 @@ export default function ProductEditorPage() {
     updateField('images', copy);
   };
 
-  if (loading) return <LoadingState variant="detail" label="Loading product editor…" />;
+  const promoteImageToPrimary = (index) => {
+    const copy = form.images.map((img, idx) => {
+      if (idx === index) return { ...img, role: 'primary' };
+      if (img.role === 'primary') return { ...img, role: 'alternate' };
+      return img;
+    });
+    const [promoted] = copy.splice(index, 1);
+    copy.unshift(promoted);
+    updateField('images', copy);
+  };
+
+  if (loading) return <LoadingState variant="detail" label="Loading product details…" />;
   if (loadError) {
     return <ErrorState message={loadError} onRetry={() => setRetryNonce((n) => n + 1)} />;
   }
@@ -387,19 +461,21 @@ export default function ProductEditorPage() {
 
   const readinessItems = [
     {
-      label: 'Required identity & description',
-      ready: Boolean(form.name && form.slug && form.description && form.categoryId),
+      label: 'Name, URL slug, description & category',
+      ready: Boolean(
+        form.name.trim() && form.slug.trim() && form.description.trim() && form.categoryId,
+      ),
     },
     {
-      label: 'Approved primary image attached',
+      label: 'Primary product image',
       ready: form.images.some((img) => img.role === 'primary' && isValidHttpsImageUrl(img.url)),
     },
     {
-      label: 'At least 1 active variant',
+      label: 'At least one active priced variant',
       ready: variants.some((v) => v.status === 'active'),
     },
     {
-      label: 'Specifications verified (optional)',
+      label: 'Materials & stones attested (optional)',
       ready: Boolean(form.specificationsVerified),
     },
   ];
@@ -407,9 +483,9 @@ export default function ProductEditorPage() {
   return (
     <>
       <PageHeader
-        eyebrow={isNew ? 'Create Product Draft' : 'Edit Product'}
+        eyebrow={isNew ? 'Catalogue · New Product' : 'Catalogue · Edit Product'}
         title={isNew ? 'New Jewellery Piece' : form.name || form.publicId}
-        description="Enforces Phase 16 product validation, active-slug preservation, and explicit publication rules."
+        description="Manage product details, taxonomy, materials, photography, variants, and storefront publication."
         actions={
           <div className={ui.rowActions}>
             <button type="button" className={ui.btnSecondary} onClick={handleCancelClick}>
@@ -417,6 +493,17 @@ export default function ProductEditorPage() {
             </button>
             {!isArchived ? (
               <>
+                {!isNew ? (
+                  <button
+                    type="button"
+                    className={ui.btnSecondary}
+                    disabled={saving}
+                    onClick={() => setArchiveConfirmOpen(true)}
+                  >
+                    <Archive size={14} strokeWidth={1.7} aria-hidden="true" />
+                    <span>Archive</span>
+                  </button>
+                ) : null}
                 {form.status === 'draft' ? (
                   <button
                     type="button"
@@ -451,7 +538,7 @@ export default function ProductEditorPage() {
 
       {isArchived ? (
         <NoticeBanner tone="warning" title="Archived Record (Read-Only)">
-          Per Phase 16 lifecycle rules, archived products cannot be edited directly.
+          Archived products are hidden from the storefront and cannot be edited.
         </NoticeBanner>
       ) : null}
 
@@ -462,7 +549,7 @@ export default function ProductEditorPage() {
       ) : null}
 
       {Object.keys(errors).length > 0 ? (
-        <NoticeBanner tone="error" title="Validation failed — Error Summary">
+        <NoticeBanner tone="error" title="Please check highlighted fields">
           {Object.values(errors).join(' · ')}
         </NoticeBanner>
       ) : null}
@@ -488,10 +575,10 @@ export default function ProductEditorPage() {
         }}
       >
         {[
-          ['basic', 'A. Basic Info'],
-          ['materials', 'B. Materials & Stones'],
-          ['media', `C. Photography (${form.images.length})`],
-          ['variants', `D–F. Variants & Stock (${variants.length})`],
+          ['basic', 'Basic Info'],
+          ['materials', 'Materials & Stones'],
+          ['media', `Photography (${form.images.length})`],
+          ['variants', `Variants & Stock (${variants.length})`],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -525,28 +612,20 @@ export default function ProductEditorPage() {
                   <input
                     id="ed-name"
                     className={`${ui.input} ${errors.name ? ui.inputError : ''}`}
+                    readOnly={isArchived}
                     value={form.name}
-                    onChange={(e) => updateField('name', e.target.value)}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setDirty(true);
+                      setForm((prev) => ({
+                        ...prev,
+                        name: nextName,
+                        slug: isNew && !slugManuallyEdited ? toKebabSlug(nextName) : prev.slug,
+                      }));
+                    }}
                     maxLength={180}
                   />
                   {errors.name ? <span className={ui.fieldError}>{errors.name}</span> : null}
-                </div>
-
-                <div className={ui.field}>
-                  <label htmlFor="ed-publicId">Immutable publicId (Optional)</label>
-                  <input
-                    id="ed-publicId"
-                    className={`${ui.input} ${errors.publicId ? ui.inputError : ''}`}
-                    value={form.publicId}
-                    readOnly={!isNew}
-                    onChange={(e) => updateField('publicId', e.target.value)}
-                    placeholder="Auto-generated UUID if left blank"
-                  />
-                  {errors.publicId ? (
-                    <span className={ui.fieldError}>{errors.publicId}</span>
-                  ) : (
-                    <span className={ui.hint}>Stable public key; immutable once persisted.</span>
-                  )}
                 </div>
 
                 <div className={ui.field}>
@@ -559,7 +638,10 @@ export default function ProductEditorPage() {
                       className={`${ui.input} ${errors.slug ? ui.inputError : ''}`}
                       value={form.slug}
                       readOnly={isPublished || isArchived}
-                      onChange={(e) => updateField('slug', e.target.value)}
+                      onChange={(e) => {
+                        setSlugManuallyEdited(true);
+                        updateField('slug', e.target.value);
+                      }}
                     />
                     <button
                       type="button"
@@ -567,6 +649,7 @@ export default function ProductEditorPage() {
                       disabled={isPublished || isArchived}
                       onClick={() => {
                         const derived = toKebabSlug(form.name);
+                        setSlugManuallyEdited(true);
                         updateField('slug', derived);
                       }}
                     >
@@ -577,7 +660,7 @@ export default function ProductEditorPage() {
                     <span className={ui.fieldError}>{errors.slug}</span>
                   ) : isPublished ? (
                     <span className={ui.hint}>
-                      Published slugs are locked to preserve storefront URLs.
+                      Published slugs stay locked so existing storefront links keep working.
                     </span>
                   ) : null}
                 </div>
@@ -589,6 +672,7 @@ export default function ProductEditorPage() {
                   <select
                     id="ed-category"
                     className={ui.select}
+                    disabled={isArchived}
                     value={form.categoryId}
                     onChange={(e) => {
                       updateField('categoryId', e.target.value);
@@ -608,12 +692,12 @@ export default function ProductEditorPage() {
                 </div>
 
                 <div className={ui.field}>
-                  <label htmlFor="ed-subcategory">Subcategory (Scoped Child)</label>
+                  <label htmlFor="ed-subcategory">Subcategory</label>
                   <select
                     id="ed-subcategory"
                     className={ui.select}
-                    value={form.subcategoryId}
-                    disabled={!scopedSubcategories.length}
+                    value={form.subcategoryId || ''}
+                    disabled={isArchived || !scopedSubcategories.length}
                     onChange={(e) => updateField('subcategoryId', e.target.value)}
                   >
                     <option value="">Optional — None</option>
@@ -625,11 +709,33 @@ export default function ProductEditorPage() {
                   </select>
                 </div>
 
-                <div className={ui.field}>
-                  <label htmlFor="ed-tags">Tags (up to 40 lowercase)</label>
+                <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
+                  <label htmlFor="ed-description">
+                    Product Description <span className={ui.req}>*</span>
+                  </label>
+                  <textarea
+                    id="ed-description"
+                    className={`${ui.textarea} ${errors.description ? ui.inputError : ''}`}
+                    readOnly={isArchived}
+                    value={form.description}
+                    onChange={(e) => updateField('description', e.target.value)}
+                    maxLength={8000}
+                  />
+                  {errors.description ? (
+                    <span className={ui.fieldError}>{errors.description}</span>
+                  ) : (
+                    <span className={ui.hint}>
+                      Storefront editorial description (up to 8,000 characters).
+                    </span>
+                  )}
+                </div>
+
+                <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
+                  <label htmlFor="ed-tags">Tags (comma-separated, up to 40)</label>
                   <input
                     id="ed-tags"
                     className={ui.input}
+                    readOnly={isArchived}
                     value={tagsInput}
                     onChange={(e) => {
                       setDirty(true);
@@ -640,26 +746,8 @@ export default function ProductEditorPage() {
                 </div>
 
                 <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
-                  <label htmlFor="ed-description">
-                    Product Description <span className={ui.req}>*</span>
-                  </label>
-                  <textarea
-                    id="ed-description"
-                    className={`${ui.textarea} ${errors.description ? ui.inputError : ''}`}
-                    value={form.description}
-                    onChange={(e) => updateField('description', e.target.value)}
-                    maxLength={8000}
-                  />
-                  {errors.description ? (
-                    <span className={ui.fieldError}>{errors.description}</span>
-                  ) : (
-                    <span className={ui.hint}>Plain text up to 8,000 characters.</span>
-                  )}
-                </div>
-
-                <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
                   <span className={ui.hint} style={{ fontWeight: 600 }}>
-                    Collections (<code>collectionIds[]</code> max 24)
+                    Collections (select up to 24)
                   </span>
                   <div
                     style={{
@@ -669,27 +757,65 @@ export default function ProductEditorPage() {
                       marginTop: '0.2rem',
                     }}
                   >
-                    {collections.map((col) => (
-                      <label
-                        key={col.id}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.35rem',
-                          minHeight: '2rem',
-                          fontWeight: 400,
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.collectionIds.includes(col.id)}
-                          onChange={() => toggleCollection(col.id)}
-                        />
-                        <span>{col.name}</span>
-                      </label>
-                    ))}
+                    {collections
+                      .filter(
+                        (col) => col.status !== 'archived' || form.collectionIds.includes(col.id),
+                      )
+                      .map((col) => (
+                        <label
+                          key={col.id}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            minHeight: '2rem',
+                            fontWeight: 400,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={isArchived}
+                            checked={form.collectionIds.includes(col.id)}
+                            onChange={() => toggleCollection(col.id)}
+                          />
+                          <span>
+                            {col.name}
+                            {col.status === 'draft' ? ' (Draft)' : ''}
+                          </span>
+                        </label>
+                      ))}
                   </div>
                 </div>
+
+                <details
+                  style={{
+                    gridColumn: '1 / -1',
+                    borderTop: '1px solid var(--color-border-subtle)',
+                    paddingTop: '0.65rem',
+                  }}
+                >
+                  <summary style={{ cursor: 'pointer', fontSize: '0.8125rem', fontWeight: 500 }}>
+                    Advanced identifiers
+                  </summary>
+                  <div className={ui.field} style={{ marginTop: '0.6rem', maxWidth: '24rem' }}>
+                    <label htmlFor="ed-publicId">Custom Product Identifier (Optional)</label>
+                    <input
+                      id="ed-publicId"
+                      className={`${ui.input} ${errors.publicId ? ui.inputError : ''}`}
+                      value={form.publicId}
+                      readOnly={!isNew}
+                      onChange={(e) => updateField('publicId', e.target.value)}
+                      placeholder="Generated automatically if left blank"
+                    />
+                    {errors.publicId ? (
+                      <span className={ui.fieldError}>{errors.publicId}</span>
+                    ) : (
+                      <span className={ui.hint}>
+                        Stable URL-safe identifier; locked after creation.
+                      </span>
+                    )}
+                  </div>
+                </details>
               </div>
             </section>
           ) : null}
@@ -697,8 +823,8 @@ export default function ProductEditorPage() {
           {tab === 'materials' ? (
             <section className={ui.panel}>
               <div className={ui.panelHead}>
-                <h2 className={ui.panelTitle}>Artificial Jewellery Composition</h2>
-                <Badge tone="warning">Optional · Do Not Fabricate</Badge>
+                <h2 className={ui.panelTitle}>Materials, Finish &amp; Merchandising</h2>
+                <Badge tone="neutral">Optional</Badge>
               </div>
               <div className={`${ui.panelBody} ${ui.grid2}`}>
                 <div className={ui.field}>
@@ -706,9 +832,10 @@ export default function ProductEditorPage() {
                   <input
                     id="ed-baseMaterial"
                     className={ui.input}
+                    readOnly={isArchived}
                     value={form.baseMaterial || ''}
                     maxLength={120}
-                    placeholder="Leave blank if supplier material unconfirmed"
+                    placeholder="Leave blank if supplier material is unconfirmed"
                     onChange={(e) => updateField('baseMaterial', e.target.value)}
                   />
                 </div>
@@ -717,6 +844,7 @@ export default function ProductEditorPage() {
                   <input
                     id="ed-finish"
                     className={ui.input}
+                    readOnly={isArchived}
                     value={form.finish || ''}
                     maxLength={120}
                     placeholder="e.g. High polish gold-tone, Satin brushed"
@@ -728,9 +856,10 @@ export default function ProductEditorPage() {
                   <input
                     id="ed-plating"
                     className={ui.input}
+                    readOnly={isArchived}
                     value={form.plating || ''}
                     maxLength={120}
-                    placeholder="Optional supplier plating descriptor"
+                    placeholder="Optional plating descriptor"
                     onChange={(e) => updateField('plating', e.target.value)}
                   />
                 </div>
@@ -748,6 +877,7 @@ export default function ProductEditorPage() {
                     <input
                       id="ed-featured"
                       type="checkbox"
+                      disabled={isArchived}
                       checked={Boolean(form.featured)}
                       onChange={(e) => updateField('featured', e.target.checked)}
                     />
@@ -764,15 +894,16 @@ export default function ProductEditorPage() {
                     <input
                       id="ed-newArrival"
                       type="checkbox"
+                      disabled={isArchived}
                       checked={Boolean(form.newArrival)}
                       onChange={(e) => updateField('newArrival', e.target.checked)}
                     />
-                    <span>Include in New Arrivals feed</span>
+                    <span>Include in New Arrivals</span>
                   </label>
                 </div>
 
                 <div className={ui.field}>
-                  <label htmlFor="ed-bestsellerRank">Bestseller Rank (Optional integer)</label>
+                  <label htmlFor="ed-bestsellerRank">Bestseller Rank (Optional)</label>
                   <div className={ui.inlineInputRow}>
                     <input
                       id="ed-bestsellerRank"
@@ -782,7 +913,7 @@ export default function ProductEditorPage() {
                       className={`${ui.input} ${errors.bestsellerRank ? ui.inputError : ''}`}
                       value={form.bestsellerRank ?? ''}
                       readOnly={isArchived}
-                      placeholder="Unranked (leave blank)"
+                      placeholder="Unranked"
                       onChange={(e) => updateField('bestsellerRank', e.target.value)}
                     />
                     <button
@@ -798,13 +929,13 @@ export default function ProductEditorPage() {
                     <span className={ui.fieldError}>{errors.bestsellerRank}</span>
                   ) : (
                     <span className={ui.hint}>
-                      Positive safe integer (1+). Clear to store as unranked (null).
+                      Positive whole number (1 or higher). Leave blank if unranked.
                     </span>
                   )}
                 </div>
 
                 <div className={ui.field}>
-                  <label htmlFor="ed-specsVerified">Specifications Attestation</label>
+                  <label htmlFor="ed-specsVerified">Specification Verification</label>
                   <label
                     style={{
                       display: 'inline-flex',
@@ -817,13 +948,14 @@ export default function ProductEditorPage() {
                     <input
                       id="ed-specsVerified"
                       type="checkbox"
+                      disabled={isArchived}
                       checked={Boolean(form.specificationsVerified)}
                       onChange={(e) => {
                         updateField('specificationsVerified', e.target.checked);
                         updateField('verifiedSpec', e.target.checked);
                       }}
                     />
-                    <span>Supplier composition &amp; stone specs verified</span>
+                    <span>Supplier material &amp; stone specifications verified</span>
                   </label>
                   {errors.specificationsVerified ? (
                     <span className={ui.fieldError}>{errors.specificationsVerified}</span>
@@ -842,15 +974,15 @@ export default function ProductEditorPage() {
                     <button
                       type="button"
                       className={`${ui.btnSecondary} ${ui.btnSm}`}
-                      disabled={form.decorativeStones.length >= 16}
+                      disabled={isArchived || form.decorativeStones.length >= 16}
                       onClick={addStone}
                     >
                       <Plus size={13} strokeWidth={1.5} aria-hidden="true" />
-                      <span>Add Stone Descriptor</span>
+                      <span>Add Stone</span>
                     </button>
                   </div>
                   {form.decorativeStones.length === 0 ? (
-                    <p className={ui.hint}>No decorative stone entries attached.</p>
+                    <p className={ui.hint}>No decorative stones listed.</p>
                   ) : (
                     <div style={{ display: 'grid', gap: '0.5rem', marginTop: '0.3rem' }}>
                       {form.decorativeStones.map((stone, idx) => (
@@ -859,6 +991,7 @@ export default function ProductEditorPage() {
                             className={`${ui.input} ${errors[`stone_label_${idx}`] ? ui.inputError : ''}`}
                             aria-label={`Stone ${idx + 1} label`}
                             placeholder="Label *"
+                            readOnly={isArchived}
                             value={stone.label}
                             onChange={(e) => {
                               const next = [...form.decorativeStones];
@@ -870,6 +1003,7 @@ export default function ProductEditorPage() {
                             className={ui.input}
                             aria-label={`Stone ${idx + 1} color`}
                             placeholder="Color"
+                            readOnly={isArchived}
                             value={stone.color || ''}
                             onChange={(e) => {
                               const next = [...form.decorativeStones];
@@ -881,6 +1015,7 @@ export default function ProductEditorPage() {
                             className={ui.input}
                             aria-label={`Stone ${idx + 1} shape`}
                             placeholder="Shape"
+                            readOnly={isArchived}
                             value={stone.shape || ''}
                             onChange={(e) => {
                               const next = [...form.decorativeStones];
@@ -892,6 +1027,7 @@ export default function ProductEditorPage() {
                             className={ui.input}
                             aria-label={`Stone ${idx + 1} setting`}
                             placeholder="Setting"
+                            readOnly={isArchived}
                             value={stone.setting || ''}
                             onChange={(e) => {
                               const next = [...form.decorativeStones];
@@ -902,6 +1038,7 @@ export default function ProductEditorPage() {
                           <button
                             type="button"
                             className={`${ui.btnSecondary} ${ui.btnSm}`}
+                            disabled={isArchived}
                             aria-label={`Remove stone ${idx + 1}`}
                             onClick={() => {
                               updateField(
@@ -924,31 +1061,31 @@ export default function ProductEditorPage() {
           {tab === 'media' ? (
             <section className={ui.panel}>
               <div className={ui.panelHead}>
-                <h2 className={ui.panelTitle}>Ordered Product Photography (max 24)</h2>
+                <h2 className={ui.panelTitle}>Product Photography (max 24)</h2>
                 <button
                   type="button"
                   className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  disabled={form.images.length >= 24}
+                  disabled={isArchived || form.images.length >= 24}
                   onClick={addImageRow}
                 >
                   <Plus size={13} strokeWidth={1.5} aria-hidden="true" />
-                  <span>Add Image Reference</span>
+                  <span>Add Image</span>
                 </button>
               </div>
               <div className={ui.panelBody} style={{ display: 'grid', gap: '0.75rem' }}>
                 <NoticeBanner tone="info">
-                  Image URLs require HTTPS without embedded credentials, and descriptive{' '}
-                  <code>alt</code> text is mandatory. Desktop pan-zoom stays disabled below{' '}
-                  <code>2000px</code>.
+                  Use approved HTTPS image URLs with descriptive alternative text. Mark one image as
+                  Primary before publishing.
                 </NoticeBanner>
                 {form.images.length === 0 ? (
-                  <p className={ui.subtext}>No photography records attached yet.</p>
+                  <p className={ui.subtext}>No photography attached yet.</p>
                 ) : (
                   form.images.map((img, idx) => (
                     <div
                       key={idx}
                       style={{
                         border: '1px solid var(--color-border-subtle)',
+                        borderRadius: 'var(--radius-md)',
                         padding: '0.75rem',
                         display: 'grid',
                         gap: '0.5rem',
@@ -957,18 +1094,31 @@ export default function ProductEditorPage() {
                       <div
                         style={{
                           display: 'flex',
+                          flexWrap: 'wrap',
                           justifyContent: 'space-between',
                           alignItems: 'center',
+                          gap: '0.5rem',
                         }}
                       >
-                        <strong>
-                          Order #{idx + 1} {idx === 0 ? '(Primary Display)' : ''}
-                        </strong>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <strong>Image #{idx + 1}</strong>
+                          {img.role === 'primary' ? <Badge tone="success">Primary</Badge> : null}
+                        </div>
                         <div className={ui.rowActions}>
+                          {img.role !== 'primary' && !isArchived ? (
+                            <button
+                              type="button"
+                              className={`${ui.btnSecondary} ${ui.btnSm}`}
+                              onClick={() => promoteImageToPrimary(idx)}
+                            >
+                              <Star size={13} strokeWidth={1.5} aria-hidden="true" />
+                              <span>Set Primary</span>
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             className={`${ui.btnSecondary} ${ui.btnSm}`}
-                            disabled={idx === 0}
+                            disabled={isArchived || idx === 0}
                             aria-label={`Move image ${idx + 1} up`}
                             onClick={() => moveImage(idx, -1)}
                           >
@@ -977,7 +1127,7 @@ export default function ProductEditorPage() {
                           <button
                             type="button"
                             className={`${ui.btnSecondary} ${ui.btnSm}`}
-                            disabled={idx === form.images.length - 1}
+                            disabled={isArchived || idx === form.images.length - 1}
                             aria-label={`Move image ${idx + 1} down`}
                             onClick={() => moveImage(idx, 1)}
                           >
@@ -986,6 +1136,7 @@ export default function ProductEditorPage() {
                           <button
                             type="button"
                             className={`${ui.btnSecondary} ${ui.btnSm}`}
+                            disabled={isArchived}
                             aria-label={`Remove image ${idx + 1}`}
                             onClick={() =>
                               updateField(
@@ -1020,17 +1171,18 @@ export default function ProductEditorPage() {
                         <div className={ui.subtext}>
                           {isSafeRenderableImageUrl(img.url)
                             ? failedPreviewUrls.has(img.url)
-                              ? 'Preview failed to load from external origin'
-                              : `Preview active · role: ${img.role || 'other'}`
+                              ? 'Preview could not load from this URL'
+                              : `Preview active · Role: ${img.role || 'other'}`
                             : 'Enter a valid HTTPS image URL to preview'}
                         </div>
                       </div>
                       <div className={ui.grid2}>
                         <div className={ui.field}>
-                          <label htmlFor={`img-url-${idx}`}>HTTPS Image URL *</label>
+                          <label htmlFor={`img-url-${idx}`}>Image URL (HTTPS) *</label>
                           <input
                             id={`img-url-${idx}`}
                             className={`${ui.input} ${errors[`image_url_${idx}`] ? ui.inputError : ''}`}
+                            readOnly={isArchived}
                             value={img.url}
                             placeholder="https://..."
                             onChange={(e) => {
@@ -1045,18 +1197,25 @@ export default function ProductEditorPage() {
                           <select
                             id={`img-role-${idx}`}
                             className={ui.select}
+                            disabled={isArchived}
                             value={img.role || 'other'}
                             onChange={(e) => {
-                              const next = [...form.images];
-                              next[idx] = { ...next[idx], role: e.target.value };
+                              const nextRole = e.target.value;
+                              const next = form.images.map((entry, i) => {
+                                if (i === idx) return { ...entry, role: nextRole };
+                                if (nextRole === 'primary' && entry.role === 'primary') {
+                                  return { ...entry, role: 'alternate' };
+                                }
+                                return entry;
+                              });
                               updateField('images', next);
                             }}
                           >
-                            <option value="primary">primary</option>
-                            <option value="alternate">alternate</option>
-                            <option value="detail">detail</option>
-                            <option value="scale">scale</option>
-                            <option value="other">other</option>
+                            <option value="primary">Primary</option>
+                            <option value="alternate">Alternate</option>
+                            <option value="detail">Detail</option>
+                            <option value="scale">Scale</option>
+                            <option value="other">Other</option>
                           </select>
                         </div>
                         <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
@@ -1064,6 +1223,7 @@ export default function ProductEditorPage() {
                           <input
                             id={`img-alt-${idx}`}
                             className={`${ui.input} ${errors[`image_alt_${idx}`] ? ui.inputError : ''}`}
+                            readOnly={isArchived}
                             value={img.alt}
                             maxLength={250}
                             onChange={(e) => {
@@ -1084,22 +1244,38 @@ export default function ProductEditorPage() {
           {tab === 'variants' ? (
             <section className={ui.panel}>
               <div className={ui.panelHead}>
-                <h2 className={ui.panelTitle}>Variants, Pricing &amp; Inventory Relationship</h2>
+                <h2 className={ui.panelTitle}>Variants, Pricing &amp; Inventory</h2>
                 {!isNew ? (
-                  <Link
-                    to={adminPath(`/products/${form.publicId}/variants`)}
-                    className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  >
-                    Manage Variants Matrix
-                  </Link>
+                  <div className={ui.rowActions}>
+                    {!isArchived ? (
+                      <button
+                        type="button"
+                        className={`${ui.btn} ${ui.btnSm}`}
+                        onClick={() => {
+                          setIsNewVariant(true);
+                          setEditingVariant(null);
+                          setVariantModalOpen(true);
+                        }}
+                      >
+                        <Plus size={13} strokeWidth={1.6} aria-hidden="true" />
+                        <span>Add Variant</span>
+                      </button>
+                    ) : null}
+                    <Link
+                      to={adminPath(`/products/${form.publicId}/variants`)}
+                      className={`${ui.btnSecondary} ${ui.btnSm}`}
+                    >
+                      Open Variants Workspace
+                    </Link>
+                  </div>
                 ) : null}
               </div>
               {variants.length === 0 ? (
                 <div className={ui.panelBody}>
                   <p className={ui.subtext}>
                     {isNew
-                      ? 'Save a draft product first, then attach explicitly configured variants in the Variant Matrix.'
-                      : 'No configured variants yet. Open Variants Matrix to add explicit SKU / option combinations.'}
+                      ? 'Save this product as a draft first, then add priced variants.'
+                      : 'No variants created yet. Add a variant with pricing before publishing.'}
                   </p>
                 </div>
               ) : (
@@ -1107,54 +1283,92 @@ export default function ProductEditorPage() {
                   className={ui.tableWrap}
                   tabIndex={0}
                   role="region"
-                  aria-label="Configured product variants"
+                  aria-label="Product variants"
                 >
                   <table className={ui.table}>
                     <thead>
                       <tr>
-                        <th scope="col">publicId / SKU</th>
+                        <th scope="col">SKU</th>
                         <th scope="col">Options</th>
-                        <th scope="col">Price (INR · paise)</th>
+                        <th scope="col">Price (INR)</th>
                         <th scope="col">Inventory</th>
-                        <th scope="col">Sale Enabled</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">For Sale</th>
+                        {!isArchived ? <th scope="col">Action</th> : null}
                       </tr>
                     </thead>
                     <tbody>
                       {variants.map((v) => (
                         <tr key={v.publicId}>
                           <td>
-                            <code>{v.publicId}</code>
-                            <div className={ui.subtext}>{v.sku || 'No SKU assigned'}</div>
+                            <strong>{v.sku || 'No SKU'}</strong>
+                            <div className={ui.subtext}>{v.publicId}</div>
                           </td>
                           <td>
                             <div className={ui.subtext}>
                               {[
                                 v.options?.finish,
-                                v.options?.size,
+                                v.options?.size ? `Size ${v.options.size}` : null,
                                 v.options?.lengthMm ? `${v.options.lengthMm}mm` : null,
+                                ...(v.options?.other || []).map((o) => `${o.name}: ${o.value}`),
                               ]
                                 .filter(Boolean)
                                 .join(' · ') || 'Standard'}
                             </div>
                           </td>
                           <td className="tabular">
-                            {formatInrFromPaise(v.pricePaise)}
-                            <div className={ui.subtext}>{v.pricePaise} paise</div>
+                            <strong>{formatInrFromPaise(v.pricePaise)}</strong>
                           </td>
                           <td>
-                            {v.inventory ? (
+                            {v.inventory?.initialized ? (
                               <Badge tone={v.inventory.availableStock > 0 ? 'success' : 'error'}>
-                                {v.inventory.availableStock} avail ({v.inventory.reservedStock} res)
+                                {v.inventory.availableStock} avail
+                                {v.inventory.reservedStock > 0
+                                  ? ` (${v.inventory.reservedStock} res)`
+                                  : ''}
                               </Badge>
                             ) : (
-                              <Badge tone="warning">Missing Inventory Row</Badge>
+                              <Badge tone="warning">Stock not set</Badge>
                             )}
                           </td>
                           <td>
-                            <Badge tone={v.saleEnabled ? 'success' : 'neutral'}>
-                              {v.saleEnabled ? 'saleEnabled' : 'disabled'}
+                            <Badge
+                              tone={
+                                v.status === 'active'
+                                  ? 'success'
+                                  : v.status === 'draft'
+                                    ? 'info'
+                                    : 'error'
+                              }
+                            >
+                              {v.status === 'active'
+                                ? 'Active'
+                                : v.status === 'draft'
+                                  ? 'Draft'
+                                  : 'Archived'}
                             </Badge>
                           </td>
+                          <td>
+                            <Badge tone={v.saleEnabled ? 'success' : 'neutral'}>
+                              {v.saleEnabled ? 'Enabled' : 'Off'}
+                            </Badge>
+                          </td>
+                          {!isArchived ? (
+                            <td>
+                              <button
+                                type="button"
+                                className={`${ui.btnSecondary} ${ui.btnSm}`}
+                                disabled={v.status === 'archived'}
+                                onClick={() => {
+                                  setIsNewVariant(false);
+                                  setEditingVariant(v);
+                                  setVariantModalOpen(true);
+                                }}
+                              >
+                                Edit
+                              </button>
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>
@@ -1165,7 +1379,7 @@ export default function ProductEditorPage() {
           ) : null}
         </div>
 
-        <aside aria-label="Publication and schema readiness">
+        <aside aria-label="Publication and pricing summary">
           <section className={ui.panel}>
             <div className={ui.panelHead}>
               <h2 className={ui.panelTitle}>Publication &amp; Pricing Summary</h2>
@@ -1180,9 +1394,9 @@ export default function ProductEditorPage() {
                   value={form.status}
                   onChange={(e) => updateField('status', e.target.value)}
                 >
-                  {!isPublished ? <option value="draft">draft</option> : null}
-                  <option value="active">active</option>
-                  <option value="archived">archived</option>
+                  {!isPublished ? <option value="draft">Draft</option> : null}
+                  <option value="active">Active</option>
+                  <option value="archived">Archived</option>
                 </select>
               </div>
 
@@ -1193,13 +1407,13 @@ export default function ProductEditorPage() {
                     className={`${ui.btnSecondary} ${ui.btnSm}`}
                     onClick={handleCheckPublicStorefront}
                   >
-                    Verify Storefront Public API
+                    Check Storefront Availability
                   </button>
                   {publicCheck ? (
                     <span className={ui.hint}>
                       {publicCheck.visible
-                        ? `Live on /api/v1/products/${form.slug} (${formatInrFromPaise(publicCheck.pricePaise)})`
-                        : 'Hidden from public /api/v1/products (404)'}
+                        ? `Visible on storefront (${formatInrFromPaise(publicCheck.pricePaise)})`
+                        : publicCheck.error || 'Hidden from storefront until published'}
                     </span>
                   ) : null}
                 </div>
@@ -1207,14 +1421,14 @@ export default function ProductEditorPage() {
 
               <div className={ui.field}>
                 <span className={ui.hint} style={{ fontWeight: 600 }}>
-                  Authoritative Variant Price Range
+                  Price Range
                 </span>
                 <div>{formatInrRangeFromPaise(priceBounds.min, priceBounds.max)}</div>
               </div>
 
               <div className={ui.field}>
                 <span className={ui.hint} style={{ fontWeight: 600 }}>
-                  Local Readiness Checklist (Requires Backend Auth &amp; Phase 16 Rules to Publish)
+                  Publication Checklist
                 </span>
                 <ul
                   style={{
@@ -1242,10 +1456,45 @@ export default function ProductEditorPage() {
         </aside>
       </div>
 
+      {!isNew ? (
+        <VariantEditorModal
+          key={isNewVariant ? 'inline-new-var' : editingVariant?.publicId || 'inline-closed'}
+          open={variantModalOpen}
+          productId={form.publicId || id}
+          productName={form.name}
+          variant={editingVariant}
+          variants={variants}
+          isNew={isNewVariant}
+          adapter={adapter}
+          onClose={() => setVariantModalOpen(false)}
+          onSaved={(res, payload) => {
+            const label = res.variant?.sku || res.variant?.publicId || payload.sku || 'variant';
+            setVariantModalOpen(false);
+            setNotice({
+              tone: res.isPreviewMutation ? 'warning' : 'success',
+              text: res.isPreviewMutation
+                ? `Preview Action: Saved variant "${label}" locally.`
+                : `Saved variant "${label}".`,
+            });
+            reloadVariantsOnly();
+          }}
+        />
+      ) : null}
+
+      <ConfirmDialog
+        open={archiveConfirmOpen}
+        title={`Archive "${form.name || 'this product'}"?`}
+        message="Archiving hides this product from the storefront and makes it read-only while preserving order history."
+        confirmLabel={adapter.isPreview ? 'Archive Product (Preview)' : 'Archive Product'}
+        confirmTone="danger"
+        onCancel={() => setArchiveConfirmOpen(false)}
+        onConfirm={handleConfirmArchive}
+      />
+
       <ConfirmDialog
         open={cancelConfirmOpen || blocker.state === 'blocked'}
         title="Discard unsaved changes?"
-        message="You have unsaved edits on this product form. Leaving now will discard uncommitted preview changes."
+        message="You have unsaved edits on this product. Leaving now will discard your changes."
         confirmLabel="Discard Changes"
         confirmTone="danger"
         onCancel={() => {

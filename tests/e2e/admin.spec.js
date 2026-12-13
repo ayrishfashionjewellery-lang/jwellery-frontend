@@ -166,7 +166,9 @@ test.describe('AYRA administrator operations console', () => {
                 uninitializedVariants: 0,
                 lowStockThreshold: 3,
               },
-              attention: [{ publicId: 'p-1', name: 'Aurelia Ring', status: 'draft', reason: 'DRAFT' }],
+              attention: [
+                { publicId: 'p-1', name: 'Aurelia Ring', status: 'draft', reason: 'DRAFT' },
+              ],
               sales: { available: false, reason: 'COMMERCIAL_PURCHASING_DISABLED' },
             },
           });
@@ -197,15 +199,13 @@ test.describe('AYRA administrator operations console', () => {
     await openNavigationIfMobile(page);
     await page.getByRole('link', { name: 'Products', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/products$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Product Management' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Product studio' })).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
 
     await openNavigationIfMobile(page);
     await page.getByRole('link', { name: 'Inventory', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/inventory$/);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Inventory.' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inventory.' })).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
 
     await openNavigationIfMobile(page);
@@ -222,7 +222,8 @@ test.describe('AYRA administrator operations console', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 
     // Cleanly signs out back to /admin/login.
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: /profile menu/i }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/admin\/login$/);
     await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     await page.reload();

@@ -47,5 +47,12 @@ export function useAsyncResource(fetcher, initialData = null) {
     setReloadCount((n) => n + 1);
   }, []);
 
-  return { ...state, reload };
+  const setData = useCallback((updater) => {
+    setState((prev) => ({
+      ...prev,
+      data: typeof updater === 'function' ? updater(prev.data) : updater,
+    }));
+  }, []);
+
+  return { ...state, reload, setData };
 }

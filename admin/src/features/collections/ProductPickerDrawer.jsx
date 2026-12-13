@@ -27,9 +27,9 @@ export default function ProductPickerDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // In live API mode, backend only exposes single-product PATCH /admin/products/:id.
-  // Restricting to single-piece selection avoids unsafe partial bulk mutations.
-  const allowMultiSelect = Boolean(adapter?.isPreview);
+  const allowMultiSelect = Boolean(
+    adapter?.isPreview || typeof adapter?.updateCollectionProducts === 'function',
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedQ(q.trim()), 200);
@@ -101,10 +101,14 @@ export default function ProductPickerDrawer({
     setSubmitting(true);
     setSubmitError('');
     try {
-      for (const productId of selectedIds) {
-        await adapter.updateProductCollectionMembership(productId, collection.slug, {
-          action: 'add',
-        });
+      if (typeof adapter.updateCollectionProducts === 'function') {
+        await adapter.updateCollectionProducts(collection.slug, { add: selectedIds, remove: [] });
+      } else {
+        for (const productId of selectedIds) {
+          await adapter.updateProductCollectionMembership(productId, collection.slug, {
+            action: 'add',
+          });
+        }
       }
       onAdded?.(selectedIds.length);
     } catch (err) {

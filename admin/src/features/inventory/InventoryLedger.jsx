@@ -7,6 +7,7 @@ import { useAdminPath } from '../../routes/adminPaths.js';
 import { isSafeRenderableImageUrl } from '../../utils/formatters.js';
 import {
   adjustmentTime,
+  isLowStock,
   isStockQuantity,
   signedUnits,
   stockNumber,
@@ -108,6 +109,11 @@ export function LedgerTable({ rows, showSaleDifferences, onAdjust }) {
                 </td>
                 <td className={styles.stockColumn}>
                   <StockStatus row={row} />
+                  {isLowStock(row) && (
+                    <div className={styles.lowStockNote}>
+                      Low stock ({row.availableStock} ≤ {row.lowStockThreshold ?? 3})
+                    </div>
+                  )}
                   {row.variantStatus && row.variantStatus !== 'active' && (
                     <div className={styles.secondary}>
                       {row.variantStatus === 'archived' ? 'Archived variant' : 'Draft variant'}

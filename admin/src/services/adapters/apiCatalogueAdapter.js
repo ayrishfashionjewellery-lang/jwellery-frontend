@@ -82,19 +82,30 @@ function normalizeVariantRow(row) {
 
 function normalizeInventoryRow(row) {
   const initialized = row?.initialized !== false && Number.isSafeInteger(row?.availableStock);
+  const availableStock = initialized ? row.availableStock : 0;
+  const threshold = Number.isSafeInteger(row?.lowStockThreshold) ? row.lowStockThreshold : 3;
+  const lowStock =
+    typeof row?.lowStock === 'boolean'
+      ? row.lowStock
+      : initialized && availableStock > 0 && availableStock <= threshold;
   return {
     variantId: row.variantId,
     productId: row.productId,
+    productName: row.productName || '',
+    sku: row.sku || '',
+    options: row.options && typeof row.options === 'object' ? row.options : {},
     initialized,
-    availableStock: initialized ? row.availableStock : 0,
+    availableStock,
     reservedStock: initialized && Number.isSafeInteger(row.reservedStock) ? row.reservedStock : 0,
     totalStock:
       initialized && Number.isSafeInteger(row.totalStock)
         ? row.totalStock
         : initialized
-          ? row.availableStock + (row.reservedStock || 0)
+          ? availableStock + (row.reservedStock || 0)
           : 0,
     stockStatus: initialized ? row.stockStatus || deriveStockStatus(row) : 'missing',
+    lowStockThreshold: threshold,
+    lowStock,
     saleEnabled: row?.saleEnabled === true,
     variantStatus: row?.variantStatus ?? row?.status ?? null,
     updatedAt: row.updatedAt || null,
@@ -270,58 +281,89 @@ async function fetchAllAdminPages(
   return { items, meta: lastMeta };
 }
 
-/**
- * Live Phase 16 Administration Repository Adapter.
- *
- * Connects exclusively to verified `/api/v1/admin/*` and public `/api/v1/*` Phase 16
- * endpoints, contains zero mock fixture imports, and preserves fail-closed behaviour.
- */
-const mediaPaths = { product: 'products', category: 'categories', collection: 'collections' };
-const mediaRoles = new Set(['primary', 'alternate', 'detail', 'scale', 'other']);
-
-async function updateMediaReference(apiClient, asset, { alt, role } = {}) {
-  const sourceType = asset?.sourceType;
-  const recordId = asset?.sourceId || asset?.productId;
-  if (!Object.hasOwn(mediaPaths, sourceType) || !recordId || !asset?.url) {
-    throw new Error('Select an image on a catalogue record.');
-  }
-  const endpoint = `/admin/${mediaPaths[sourceType]}/${encodeURIComponent(recordId)}`;
-  const response = await apiClient.get(endpoint);
-  const record = response.data?.[sourceType];
-  if (record?.status === 'archived') throw new Error('Archived galleries are read-only.');
-  const images = record?.images;
-  if (!Array.isArray(images)) throw new Error('The current gallery is unavailable.');
-  const matches = images.filter((image) => image.url === asset.url);
-  if (matches.length !== 1) {
-    throw new Error(
-      matches.length
-        ? 'This image appears more than once. Open the catalogue record to review its gallery.'
-        : 'This image is no longer linked to the record.',
-    );
-  }
-  const image = matches[0];
-  const nextAlt = (alt ?? image.alt ?? '').trim();
-  const nextRole = role ?? image.role ?? 'other';
-  if (!nextAlt || nextAlt.length > 250 || !mediaRoles.has(nextRole)) {
-    throw new Error('Enter alternative text of 1–250 characters and a valid image role.');
-  }
-  const updated = {
-    ...asset,
-    alt: nextAlt,
-    role: nextRole,
-    isPrimaryForProduct: nextRole === 'primary',
-  };
-  if (nextAlt !== image.alt || nextRole !== (image.role || 'other')) {
-    const nextImages = images.map(({ url, alt, role }) => {
-      if (url === asset.url) return { url, alt: nextAlt, role: nextRole };
-      const next = nextRole === 'primary' && role === 'primary' ? 'alternate' : role;
-      return { url, alt, ...(next ? { role: next } : {}) };
-    });
-    await apiClient.patch(endpoint, { images: nextImages });
-  }
-  return { media: updated, isPreviewMutation: false };
+function isBackendImageId(asset) {
+  return Boolean(asset?.imageId) || /^[a-f0-9]{64}$/.test(String(asset?.id || ''));
 }
 
+function normalizeMediaGroup(group) {
+  const productId = group?.productId || '';
+  const productName = group?.productName || productId || 'Untitled product';
+  const productStatus = group?.productStatus || 'draft';
+  const rawImages = Array.isArray(group?.images) ? group.images : [];
+  const images = rawImages.map((img, idx) => {
+    const role = img?.role || 'other';
+    const imageId = img?.id || '';
+    const url = img?.url || '';
+    return {
+      id: imageId || `prod-${productId}-${idx}`,
+      imageId,
+      sourceType: 'product',
+      sourceId: productId,
+      sourceSlug: productId,
+      recordStatus: productStatus,
+      imageIndex: idx,
+      productId,
+      productName,
+      productStatus,
+      filename: url.split('/').pop() || url,
+      url,
+      alt: img?.alt || '',
+      role,
+      provenance: 'product_gallery',
+      qualityStatus: 'approved_origin',
+      isPrimaryForProduct: role === 'primary',
+    };
+  });
+  return {
+    productId,
+    productName,
+    productStatus,
+    images,
+  };
+}
+
+const ALLOWED_UPLOAD_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+function validateRawImageUpload(file, alt, { requireAlt = true } = {}) {
+  if (!file || typeof file !== 'object') {
+    throw new ApiClientError({
+      message: 'Select a JPEG, PNG, or WebP image file to upload.',
+      status: 400,
+      code: ERROR_CODES.VALIDATION_ERROR,
+    });
+  }
+  if (!ALLOWED_UPLOAD_MIME_TYPES.has(file.type)) {
+    throw new ApiClientError({
+      message: 'Only JPEG, PNG, or WebP images are accepted (up to 3 MiB).',
+      status: 415,
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+    });
+  }
+  if (Number(file.size) > MAX_UPLOAD_BYTES) {
+    throw new ApiClientError({
+      message: 'Image file size must not exceed 3 MiB.',
+      status: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+    });
+  }
+  const trimmedAlt = String(alt ?? '').trim();
+  if (requireAlt && (!trimmedAlt || trimmedAlt.length > 250)) {
+    throw new ApiClientError({
+      message: 'Alternative text (1–250 characters) is required.',
+      status: 400,
+      code: ERROR_CODES.VALIDATION_ERROR,
+    });
+  }
+  return trimmedAlt;
+}
+
+/**
+ * Live ADM-02 Administration Repository Adapter.
+ *
+ * Connects exclusively to verified `/api/v1/admin/*` and public `/api/v1/*` endpoints,
+ * contains zero mock fixture imports, and preserves fail-closed behaviour.
+ */
 export function createApiCatalogueAdapter(apiClient) {
   if (!apiClient) {
     throw new Error('createApiCatalogueAdapter requires an initialized apiClient');
@@ -453,8 +495,30 @@ export function createApiCatalogueAdapter(apiClient) {
         };
       }
 
-      // If filtering within explicitly non-active records (draft/archived), apply client match over admin page
+      // If filtering within explicitly non-active records (draft/archived), use collection admin endpoint when scoped by collectionId
       if (status === 'draft' || status === 'archived') {
+        if (collectionId && !trimmedQ && !categoryId && !subcategoryId) {
+          const sp = new URLSearchParams({
+            page: String(page),
+            pageSize: String(pageSize),
+            status,
+          });
+          const res = await apiClient.get(
+            `/admin/collections/${encodeURIComponent(collectionId)}/products?${sp.toString()}`,
+            { signal },
+          );
+          return {
+            items: (res?.data?.items || []).map(normalizeProductRow),
+            meta: res?.meta || {
+              page: 1,
+              pageSize,
+              totalItems: 0,
+              totalPages: 1,
+              hasNextPage: false,
+            },
+            queryScope: 'admin',
+          };
+        }
         const sp = new URLSearchParams({
           page: '1',
           pageSize: '48',
@@ -512,10 +576,12 @@ export function createApiCatalogueAdapter(apiClient) {
       const [prodRes, varsRes, invRes] = await Promise.all([
         apiClient.get(`/admin/products/${encoded}`, { signal }),
         apiClient.get(`/admin/products/${encoded}/variants?page=1&pageSize=48`, { signal }),
-        apiClient.get('/admin/inventory?page=1&pageSize=48', { signal }).catch((err) => {
-          if (err?.name === 'AbortError') throw err;
-          return { data: { items: [] }, meta: { hasNextPage: false } };
-        }),
+        apiClient
+          .get(`/admin/inventory?productId=${encoded}&page=1&pageSize=48`, { signal })
+          .catch((err) => {
+            if (err?.name === 'AbortError') throw err;
+            return { data: { items: [] }, meta: { hasNextPage: false } };
+          }),
       ]);
 
       const invMap = new Map(
@@ -669,19 +735,30 @@ export function createApiCatalogueAdapter(apiClient) {
     },
 
     async listInventory(
-      { q = '', availability = '', page = 1, pageSize = 48 } = {},
+      {
+        q = '',
+        productId = '',
+        status = '',
+        stock = '',
+        availability = '',
+        page = 1,
+        pageSize = 24,
+      } = {},
       { signal } = {},
     ) {
       const sp = new URLSearchParams({
         page: String(page),
-        pageSize: String(pageSize),
+        pageSize: String(Math.min(48, Math.max(1, Number(pageSize) || 24))),
       });
+      if (status) sp.set('status', status);
+      if (productId) sp.set('productId', productId);
+      const resolvedStock =
+        stock || (availability === 'missing' ? 'uninitialized' : availability || '');
+      if (resolvedStock) sp.set('stock', resolvedStock);
+
       const res = await apiClient.get(`/admin/inventory?${sp.toString()}`, { signal });
       const rows = (res?.data?.items || []).map((row) => ({
         ...normalizeInventoryRow(row),
-        sku: row.sku || '',
-        options: row.options || null,
-        productName: row.productName || '',
         productStatus: row.productStatus || null,
         image: typeof row.image === 'string' ? row.image : row.image?.url || null,
         reservedStock: Number.isSafeInteger(row.reservedStock) ? row.reservedStock : null,
@@ -689,10 +766,9 @@ export function createApiCatalogueAdapter(apiClient) {
 
       const query = String(q).trim().toLowerCase();
       const filtered = rows.filter((row) => {
-        if (availability && row.stockStatus !== availability) return false;
         if (query) {
           const hay =
-            `${row.variantId} ${row.productId} ${row.sku} ${row.productName} ${row.lastAdjustment?.reason || ''}`.toLowerCase();
+            `${row.sku} ${row.productName} ${row.variantId} ${row.productId} ${row.lastAdjustment?.reason || ''}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
         return true;
@@ -707,8 +783,9 @@ export function createApiCatalogueAdapter(apiClient) {
         )
         .map((row) => ({
           id: `${row.variantId}-${row.lastAdjustment.at || 'last'}`,
-          variantId: row.variantId,
           sku: row.sku || row.variantId,
+          variantId: row.variantId,
+          productName: row.productName || row.productId,
           delta:
             row.lastAdjustment.delta > 0
               ? `+${row.lastAdjustment.delta}`
@@ -729,6 +806,7 @@ export function createApiCatalogueAdapter(apiClient) {
           totalPages: 1,
           hasNextPage: false,
         },
+        qFiltered: Boolean(query),
         history,
         isPreview: false,
       };
@@ -964,26 +1042,73 @@ export function createApiCatalogueAdapter(apiClient) {
       return normalizeTaxonomyRow(res?.data?.collection || {}, null);
     },
 
-    async listCollectionProducts(collectionSlug, { signal } = {}) {
-      const items = [];
-      let page = 1;
-      let lastMeta = { page: 1, pageSize: 48, totalItems: 0, totalPages: 1, hasNextPage: false };
-      while (page <= 6) {
-        const sp = new URLSearchParams({
-          page: String(page),
-          pageSize: '48',
-          collection: collectionSlug,
-        });
-        const res = await apiClient.get(`/products?${sp.toString()}`, { signal });
-        const pageItems = (res?.data?.items || []).map((row) =>
-          normalizeProductRow({ ...row, status: row.status || 'active' }),
-        );
-        items.push(...pageItems);
-        lastMeta = res?.meta || lastMeta;
-        if (!lastMeta.hasNextPage) break;
-        page += 1;
+    async verifyPublicCollection(slug, { signal } = {}) {
+      try {
+        const [colRes, prodsRes] = await Promise.all([
+          apiClient.get(`/collections/${encodeURIComponent(slug)}`, { signal }),
+          apiClient.get(`/products?collection=${encodeURIComponent(slug)}&page=1&pageSize=12`, {
+            signal,
+          }),
+        ]);
+        return {
+          collection: colRes?.data?.collection || null,
+          products: (prodsRes?.data?.items || []).map((row) =>
+            normalizeProductRow({ ...row, status: row.status || 'active' }),
+          ),
+          totalProducts: prodsRes?.meta?.totalItems ?? 0,
+        };
+      } catch (err) {
+        if (err?.status === 404) return null;
+        throw err;
       }
-      return { items, meta: lastMeta, scope: 'published' };
+    },
+
+    async listCollectionProducts(collectionSlug, { signal } = {}) {
+      const [{ items, meta }, publishedRes] = await Promise.all([
+        fetchAllAdminPages(
+          apiClient,
+          `/admin/collections/${encodeURIComponent(collectionSlug)}/products`,
+          { signal, maxPages: 6 },
+        ),
+        apiClient
+          .get(`/products?collection=${encodeURIComponent(collectionSlug)}&page=1&pageSize=48`, {
+            signal,
+          })
+          .catch(() => null),
+      ]);
+      const publishedMap = new Map(
+        (publishedRes?.data?.items || [])
+          .filter((row) => row?.id)
+          .map((row) => [row.id, normalizeProductRow({ ...row, status: 'active' })]),
+      );
+      return {
+        items: items.map((raw) => {
+          const base = normalizeProductRow(raw);
+          const pub = publishedMap.get(base.publicId);
+          return pub
+            ? {
+                ...base,
+                categoryName: base.categoryName || pub.categoryName,
+                subcategoryName: base.subcategoryName || pub.subcategoryName,
+                priceFromPaise: base.priceFromPaise ?? pub.priceFromPaise,
+                priceMaxPaise: base.priceMaxPaise ?? pub.priceMaxPaise,
+              }
+            : base;
+        }),
+        meta,
+        scope: 'all',
+      };
+    },
+
+    async updateCollectionProducts(collectionSlug, { add = [], remove = [] } = {}) {
+      const res = await apiClient.patch(
+        `/admin/collections/${encodeURIComponent(collectionSlug)}/products`,
+        { add, remove },
+      );
+      return {
+        membership: res?.data?.membership || null,
+        isPreviewMutation: false,
+      };
     },
 
     async updateProductCollectionMembership(productId, collectionSlug, { action }) {
@@ -1069,60 +1194,470 @@ export function createApiCatalogueAdapter(apiClient) {
       };
     },
 
-    async listMedia({ q = '', role = '' } = {}, { signal } = {}) {
-      const sources = [
-        { sourceType: 'product', path: '/admin/products', maxPages: 10 },
-        { sourceType: 'category', path: '/admin/categories', maxPages: 4 },
-        { sourceType: 'collection', path: '/admin/collections', maxPages: 4 },
-      ];
-      const results = await Promise.all(
-        sources.map(async ({ sourceType, path, maxPages }) => ({
-          sourceType,
-          ...(await fetchAllAdminPages(apiClient, path, { signal, maxPages, validate: true })),
-        })),
-      );
-      const search = q.trim().toLowerCase();
-      const items = results
-        .flatMap(({ sourceType, items: rows }) =>
-          rows.flatMap((row) => {
-            const id = sourceType === 'product' ? row.id : row.slug;
-            return (row.images || []).map((image, index) => ({
-              id: `${sourceType}-${id}-${index}`,
-              sourceType,
-              sourceId: id,
-              productId: id,
-              productName: row.name,
-              recordStatus: row.status,
-              filename: image.url.split('/').pop() || image.url,
-              url: image.url,
-              alt: image.alt,
-              role: image.role || 'other',
-              isPrimaryForProduct: image.role === 'primary',
-            }));
-          }),
-        )
-        .filter(
-          (asset) =>
-            (!role || asset.role === role) &&
-            (!search ||
-              [asset.filename, asset.productName, asset.alt].some((value) =>
-                value?.toLowerCase().includes(search),
-              )),
-        );
+    async listMediaGroups(
+      { status = '', productId = '', role = '', page = 1, pageSize = 12 } = {},
+      { signal } = {},
+    ) {
+      const sp = new URLSearchParams({
+        page: String(page),
+        pageSize: String(Math.min(48, Math.max(1, Number(pageSize) || 12))),
+      });
+      if (status) sp.set('status', status);
+      if (productId) sp.set('productId', productId);
+      if (role) sp.set('role', role);
+      const res = await apiClient.get(`/admin/media?${sp.toString()}`, { signal });
+      const groups = (res?.data?.items || []).map(normalizeMediaGroup);
       return {
-        items,
-        partial: results.some(
-          (result) => result.meta.hasNextPage || result.items.length !== result.meta.totalItems,
-        ),
+        groups,
+        assets: groups.flatMap((g) => g.images),
+        meta: res?.meta || {
+          page: 1,
+          pageSize: Number(pageSize) || 12,
+          totalItems: groups.length,
+          totalPages: 1,
+          hasNextPage: false,
+        },
       };
     },
 
-    updateMediaMetadata(asset, value) {
-      return updateMediaReference(apiClient, asset, value);
+    async getProductMedia(productId, { signal } = {}) {
+      const res = await apiClient.get(`/admin/media/products/${encodeURIComponent(productId)}`, {
+        signal,
+      });
+      return normalizeMediaGroup(res?.data?.media || {});
     },
 
-    setPrimaryMedia(asset) {
-      return updateMediaReference(apiClient, asset, { role: 'primary' });
+    async uploadProductMediaImage({ productId, file, alt, role = '' } = {}) {
+      if (!productId) {
+        throw new ApiClientError({
+          message: 'Select a target product before uploading an image.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const trimmedAlt = validateRawImageUpload(file, alt, { requireAlt: true });
+      const sp = new URLSearchParams({ alt: trimmedAlt });
+      if (role) sp.set('role', role);
+      const res = await apiClient.requestRaw(
+        `/admin/media/products/${encodeURIComponent(productId)}/images?${sp.toString()}`,
+        { method: 'POST', body: file, contentType: file.type },
+      );
+      return {
+        mediaGroup: normalizeMediaGroup(res?.data?.media || {}),
+        isPreviewMutation: false,
+      };
+    },
+
+    async replaceProductMediaImage({ productId, imageId, file, alt, role = '' } = {}) {
+      if (!productId || !imageId) {
+        throw new ApiClientError({
+          message: 'Select an image entry to replace.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const trimmedAlt = validateRawImageUpload(file, alt, { requireAlt: true });
+      const sp = new URLSearchParams({ alt: trimmedAlt });
+      if (role) sp.set('role', role);
+      const res = await apiClient.requestRaw(
+        `/admin/media/products/${encodeURIComponent(productId)}/images/${encodeURIComponent(imageId)}?${sp.toString()}`,
+        { method: 'PUT', body: file, contentType: file.type },
+      );
+      return {
+        mediaGroup: normalizeMediaGroup(res?.data?.media || {}),
+        isPreviewMutation: false,
+      };
+    },
+
+    async unlinkProductMediaImage(asset) {
+      const targetProductId = asset?.productId || asset?.sourceId;
+      const targetImageId = asset?.imageId || asset?.id;
+      if (!targetProductId || !isBackendImageId({ ...asset, id: targetImageId })) {
+        throw new ApiClientError({
+          message: 'Select a valid product image to unlink.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const res = await apiClient.delete(
+        `/admin/media/products/${encodeURIComponent(targetProductId)}/images/${encodeURIComponent(targetImageId)}`,
+      );
+      return {
+        mediaGroup: normalizeMediaGroup(res?.data?.media || {}),
+        isPreviewMutation: false,
+      };
+    },
+
+    async listMedia(
+      { q = '', role = '', sourceType = '', primaryOnly = false, status = '', productId = '' } = {},
+      { signal } = {},
+    ) {
+      const needsProductMedia = !sourceType || sourceType === 'product';
+      const needsEditorial =
+        !sourceType || sourceType === 'category' || sourceType === 'collection';
+
+      const [mediaPages, catsRes, colsRes] = await Promise.all([
+        needsProductMedia
+          ? fetchAllAdminPages(apiClient, '/admin/media', {
+              signal,
+              status: status || undefined,
+              maxPages: 10,
+              validate: true,
+            })
+          : Promise.resolve({ items: [], meta: { totalItems: 0, hasNextPage: false } }),
+        needsEditorial && (!sourceType || sourceType === 'category')
+          ? fetchAllAdminPages(apiClient, '/admin/categories', {
+              signal,
+              maxPages: 4,
+              validate: true,
+            })
+          : Promise.resolve({ items: [], meta: { totalItems: 0, hasNextPage: false } }),
+        needsEditorial && (!sourceType || sourceType === 'collection')
+          ? fetchAllAdminPages(apiClient, '/admin/collections', {
+              signal,
+              maxPages: 4,
+              validate: true,
+            })
+          : Promise.resolve({ items: [], meta: { totalItems: 0, hasNextPage: false } }),
+      ]);
+
+      const entries = [];
+      for (const rawGroup of mediaPages.items) {
+        const group = normalizeMediaGroup(rawGroup);
+        if (productId && group.productId !== productId) continue;
+        entries.push(...group.images);
+      }
+      for (const c of catsRes.items) {
+        const imgs = Array.isArray(c.images) ? c.images : [];
+        imgs.forEach((img, idx) => {
+          const imgRole = img.role || 'primary';
+          entries.push({
+            id: `cat-${c.slug}-${idx}`,
+            sourceType: 'category',
+            sourceId: c.slug,
+            sourceSlug: c.slug,
+            recordStatus: c.status,
+            imageIndex: idx,
+            productId: c.slug,
+            productName: c.name,
+            filename: img.url.split('/').pop() || img.url,
+            url: img.url,
+            alt: img.alt,
+            role: imgRole,
+            provenance: 'external_ref',
+            qualityStatus: 'external_origin',
+            isPrimaryForProduct: imgRole === 'primary',
+          });
+        });
+      }
+      for (const col of colsRes.items) {
+        const imgs = Array.isArray(col.images) ? col.images : [];
+        imgs.forEach((img, idx) => {
+          const imgRole = img.role || 'primary';
+          entries.push({
+            id: `col-${col.slug}-${idx}`,
+            sourceType: 'collection',
+            sourceId: col.slug,
+            sourceSlug: col.slug,
+            recordStatus: col.status,
+            imageIndex: idx,
+            productId: col.slug,
+            productName: col.name,
+            filename: img.url.split('/').pop() || img.url,
+            url: img.url,
+            alt: img.alt,
+            role: imgRole,
+            provenance: 'external_ref',
+            qualityStatus: 'external_origin',
+            isPrimaryForProduct: imgRole === 'primary',
+          });
+        });
+      }
+
+      const query = String(q).trim().toLowerCase();
+      const filtered = entries.filter((item) => {
+        if (role && item.role !== role) return false;
+        if (sourceType && item.sourceType !== sourceType) return false;
+        if (primaryOnly && !item.isPrimaryForProduct) return false;
+        if (
+          query &&
+          !`${item.productName} ${item.filename} ${item.alt} ${item.sourceType}`
+            .toLowerCase()
+            .includes(query)
+        ) {
+          return false;
+        }
+        return true;
+      });
+      const partial = [mediaPages, catsRes, colsRes].some(
+        (result) => result.meta?.hasNextPage || result.items.length !== result.meta?.totalItems,
+      );
+      return { items: filtered, partial };
+    },
+
+    async updateMediaMetadata(asset, { alt, role } = {}) {
+      if (!asset || !(asset.sourceId || asset.productId)) {
+        throw new ApiClientError({
+          message: 'Select a valid media entry to update.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const trimmedAlt = String(alt ?? asset.alt ?? '').trim();
+      if (!trimmedAlt || trimmedAlt.length > 250) {
+        throw new ApiClientError({
+          message: 'Alternative text (1–250 characters) is required.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const nextRole = role || asset.role || 'other';
+      const sourceType = asset.sourceType || 'product';
+      const targetId = asset.sourceId || asset.productId;
+
+      if (sourceType === 'product' && isBackendImageId(asset)) {
+        if (trimmedAlt === String(asset.alt ?? '').trim() && nextRole === (asset.role || 'other')) {
+          return {
+            media: {
+              ...asset,
+              alt: trimmedAlt,
+              role: nextRole,
+              isPrimaryForProduct: nextRole === 'primary',
+            },
+            isPreviewMutation: false,
+          };
+        }
+        const imageId = asset.imageId || asset.id;
+        const body = {};
+        if (alt !== undefined) body.alt = trimmedAlt;
+        if (role !== undefined) body.role = nextRole;
+        const res = await apiClient.patch(
+          `/admin/media/products/${encodeURIComponent(targetId)}/images/${encodeURIComponent(imageId)}`,
+          body,
+        );
+        const mediaGroup = normalizeMediaGroup(res?.data?.media || {});
+        const updated = mediaGroup.images.find(
+          (i) => i.imageId === imageId || i.url === asset.url,
+        ) || {
+          ...asset,
+          alt: trimmedAlt,
+          role: nextRole,
+          isPrimaryForProduct: nextRole === 'primary',
+        };
+        return {
+          media: updated,
+          mediaGroup,
+          isPreviewMutation: false,
+        };
+      }
+
+      const endpoint =
+        sourceType === 'product'
+          ? `/admin/products/${encodeURIComponent(targetId)}`
+          : sourceType === 'category'
+            ? `/admin/categories/${encodeURIComponent(targetId)}`
+            : `/admin/collections/${encodeURIComponent(targetId)}`;
+      const recordKey = sourceType;
+      const res = await apiClient.get(endpoint);
+      const record = res?.data?.[recordKey];
+      if (record?.status === 'archived') {
+        throw new ApiClientError({
+          message: 'Archived galleries are read-only.',
+          status: 409,
+          code: 'CATALOGUE_CONFLICT',
+        });
+      }
+      const currentImages = record?.images;
+      if (!Array.isArray(currentImages)) {
+        throw new ApiClientError({
+          message: 'The current gallery is unavailable.',
+          status: 500,
+          code: ERROR_CODES.INVALID_RESPONSE,
+        });
+      }
+      const urlMatches = currentImages.filter((img) => img.url === asset.url);
+      if (urlMatches.length !== 1) {
+        throw new ApiClientError({
+          message: urlMatches.length
+            ? 'This image appears more than once. Open the catalogue record to review its gallery.'
+            : 'This image is no longer linked to the record.',
+          status: urlMatches.length ? 409 : 404,
+          code: urlMatches.length ? 'CATALOGUE_CONFLICT' : ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const matchIdx = currentImages.findIndex((img) => img.url === asset.url);
+      const matched = currentImages[matchIdx];
+      if (trimmedAlt !== matched.alt || nextRole !== (matched.role || 'other')) {
+        const updatedImages = currentImages.map((img, idx) => {
+          if (idx === matchIdx) {
+            return { url: img.url, alt: trimmedAlt, role: nextRole };
+          }
+          const resolvedRole =
+            nextRole === 'primary' && img.role === 'primary' ? 'alternate' : img.role || 'other';
+          return { url: img.url, alt: img.alt, ...(resolvedRole ? { role: resolvedRole } : {}) };
+        });
+        await apiClient.patch(endpoint, { images: updatedImages });
+      }
+      return {
+        media: {
+          ...asset,
+          alt: trimmedAlt,
+          role: nextRole,
+          isPrimaryForProduct: nextRole === 'primary',
+        },
+        isPreviewMutation: false,
+      };
+    },
+
+    async setPrimaryMedia(asset) {
+      if (!asset || !asset.url || !(asset.sourceId || asset.productId)) {
+        throw new ApiClientError({
+          message: 'Select a valid media entry to promote as primary.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const sourceType = asset.sourceType || 'product';
+      const targetId = asset.sourceId || asset.productId;
+
+      if (sourceType === 'product' && isBackendImageId(asset)) {
+        const imageId = asset.imageId || asset.id;
+        const res = await apiClient.patch(
+          `/admin/media/products/${encodeURIComponent(targetId)}/images/${encodeURIComponent(imageId)}`,
+          { role: 'primary' },
+        );
+        const mediaGroup = normalizeMediaGroup(res?.data?.media || {});
+        const updated = mediaGroup.images.find(
+          (i) => i.imageId === imageId || i.url === asset.url,
+        ) || {
+          ...asset,
+          role: 'primary',
+          isPrimaryForProduct: true,
+        };
+        return {
+          media: updated,
+          mediaGroup,
+          isPreviewMutation: false,
+        };
+      }
+
+      const endpoint =
+        sourceType === 'product'
+          ? `/admin/products/${encodeURIComponent(targetId)}`
+          : sourceType === 'category'
+            ? `/admin/categories/${encodeURIComponent(targetId)}`
+            : `/admin/collections/${encodeURIComponent(targetId)}`;
+      const prodRes = await apiClient.get(endpoint);
+      const record = prodRes?.data?.[sourceType];
+      if (record?.status === 'archived') {
+        throw new ApiClientError({
+          message: 'Archived galleries are read-only.',
+          status: 409,
+          code: 'CATALOGUE_CONFLICT',
+        });
+      }
+      const currentImages = record?.images;
+      if (!Array.isArray(currentImages)) {
+        throw new ApiClientError({
+          message: 'The current gallery is unavailable.',
+          status: 500,
+          code: ERROR_CODES.INVALID_RESPONSE,
+        });
+      }
+      const urlMatches = currentImages.filter((img) => img.url === asset.url);
+      if (urlMatches.length !== 1) {
+        throw new ApiClientError({
+          message: urlMatches.length
+            ? 'This image appears more than once. Open the catalogue record to review its gallery.'
+            : 'This image is no longer linked to the record.',
+          status: urlMatches.length ? 409 : 404,
+          code: urlMatches.length ? 'CATALOGUE_CONFLICT' : ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const matched = urlMatches[0];
+      if ((matched.role || 'other') !== 'primary') {
+        const nextImages = currentImages.map((img) => {
+          if (img.url === asset.url) return { url: img.url, alt: img.alt, role: 'primary' };
+          const resolvedRole = img.role === 'primary' ? 'alternate' : img.role;
+          return { url: img.url, alt: img.alt, ...(resolvedRole ? { role: resolvedRole } : {}) };
+        });
+        await apiClient.patch(endpoint, { images: nextImages });
+      }
+      return {
+        media: { ...asset, role: 'primary', isPrimaryForProduct: true },
+        isPreviewMutation: false,
+      };
+    },
+
+    async attachMediaReference({ targetType = 'product', targetId, url, alt, role = 'alternate' }) {
+      const cleanId = String(targetId || '').trim();
+      const cleanUrl = String(url || '').trim();
+      const cleanAlt = String(alt || '').trim();
+      if (!cleanId || !cleanUrl || !cleanAlt) {
+        throw new ApiClientError({
+          message: 'Select a target record and provide an image URL and alt text.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const endpoint =
+        targetType === 'product'
+          ? `/admin/products/${encodeURIComponent(cleanId)}`
+          : targetType === 'category'
+            ? `/admin/categories/${encodeURIComponent(cleanId)}`
+            : `/admin/collections/${encodeURIComponent(cleanId)}`;
+      const currentImages =
+        targetType === 'product'
+          ? ((await apiClient.get(`/admin/media/products/${encodeURIComponent(cleanId)}`))?.data
+              ?.media?.images ?? [])
+          : ((await apiClient.get(endpoint))?.data?.[targetType]?.images ?? []);
+      if (currentImages.length >= 24) {
+        throw new ApiClientError({
+          message: 'This record already has the maximum of 24 image references.',
+          status: 400,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      const nextImages = currentImages.map((img) => ({
+        url: img.url,
+        alt: img.alt,
+        role: role === 'primary' && img.role === 'primary' ? 'alternate' : img.role || 'other',
+      }));
+      const entry = { url: cleanUrl, alt: cleanAlt, role };
+      if (role === 'primary') {
+        nextImages.unshift(entry);
+      } else {
+        nextImages.push(entry);
+      }
+      await apiClient.patch(endpoint, { images: nextImages });
+      return { isPreviewMutation: false };
+    },
+
+    async getSettings({ signal } = {}) {
+      const res = await apiClient.get('/admin/settings', { signal });
+      return res?.data?.settings || null;
+    },
+
+    async updateGeneralSettings({ expectedRevision, displayName, timezone } = {}) {
+      const body = { expectedRevision };
+      if (displayName !== undefined) body.displayName = displayName;
+      if (timezone !== undefined) body.timezone = timezone;
+      const res = await apiClient.patch('/admin/settings/general', body);
+      return {
+        general: res?.data?.general || null,
+        isPreviewMutation: false,
+      };
+    },
+
+    async validateSettingsProposal({ section, proposal } = {}) {
+      const res = await apiClient.post('/admin/settings/proposals/validate', {
+        section,
+        proposal,
+      });
+      return {
+        validation: res?.data?.validation || null,
+        isPreviewMutation: false,
+      };
     },
   };
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ExternalLink, Gem, Layers, Plus, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ExternalLink, Eye, Gem, Layers, Plus, X } from 'lucide-react';
 
-import { ConfirmDialog } from '../../components/ui/Modal.jsx';
+import { ConfirmDialog, Modal } from '../../components/ui/Modal.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
@@ -54,6 +54,9 @@ export default function CollectionWorkspace({
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [publicPreview, setPublicPreview] = useState(null);
+  const [publicPreviewLoading, setPublicPreviewLoading] = useState(false);
 
   const [removingProductId, setRemovingProductId] = useState('');
 
@@ -66,20 +69,16 @@ export default function CollectionWorkspace({
   }, [initialFocusSection]);
 
   const collectionSlug = collection.slug;
-  const collectionStatus = collection.status;
 
   const fetchCollectionProducts = useCallback(
     async (signal) => {
       if (!collectionSlug) return { items: [], scope: 'unavailable' };
-      if (!adapter.isPreview && collectionStatus !== 'active') {
-        return { items: [], scope: 'draft-unavailable' };
-      }
       if (typeof adapter.listCollectionProducts !== 'function') {
         return { items: [], scope: 'unavailable' };
       }
       return adapter.listCollectionProducts(collectionSlug, { signal });
     },
-    [adapter, collectionSlug, collectionStatus],
+    [adapter, collectionSlug],
   );
 
   const {
@@ -105,6 +104,16 @@ export default function CollectionWorkspace({
     form.status !== initialForm.status ||
     form.sortOrder !== initialForm.sortOrder;
 
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const onBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
   const isArchived = collection.status === 'archived';
   const statusMeta = STATUS_META[collection.status] || {
     label: collection.status || 'Unknown',
@@ -129,7 +138,11 @@ export default function CollectionWorkspace({
   }, [livePreviewUrl, form.imageAlt, form.name, collection, failedUrls]);
 
   const pieceCount =
-    productsScope === 'all' || (productsScope === 'published' && collection.status === 'active' && !productsLoading && !productsError)
+    productsScope === 'all' ||
+    (productsScope === 'published' &&
+      collection.status === 'active' &&
+      !productsLoading &&
+      !productsError)
       ? products.length
       : resolveCollectionPieceCount(collection, counts);
 
@@ -230,7 +243,30 @@ export default function CollectionWorkspace({
       const res = await adapter.archiveCollection(collection.slug || collection.id);
       onArchived?.(res.collection, res.isPreviewMutation);
     } catch (err) {
-      setSaveError(err?.message || 'Unable to archive collection.');
+      const isGenericConflict = /Archive or move dependent catalogue records first/i.test(
+        err?.message || '',
+      );
+      setSaveError(
+        isGenericConflict
+          ? `"${collection.name}" cannot be archived while active or draft products remain linked to it. Remove those pieces from the collection first.`
+          : err?.message || 'Unable to archive collection.',
+      );
+    }
+  };
+
+  const handleOpenPreview = async () => {
+    setPreviewOpen(true);
+    setPublicPreview(null);
+    if (typeof adapter.verifyPublicCollection === 'function' && collection.slug) {
+      setPublicPreviewLoading(true);
+      try {
+        const res = await adapter.verifyPublicCollection(collection.slug);
+        setPublicPreview(res ? { visible: true, ...res } : { visible: false });
+      } catch (err) {
+        setPublicPreview({ visible: false, error: err?.message });
+      } finally {
+        setPublicPreviewLoading(false);
+      }
     }
   };
 
@@ -240,9 +276,15 @@ export default function CollectionWorkspace({
     setRemovingProductId(productId);
     setNotice(null);
     try {
-      const res = await adapter.updateProductCollectionMembership(productId, collection.slug, {
-        action: 'remove',
-      });
+      const res =
+        typeof adapter.updateCollectionProducts === 'function'
+          ? await adapter.updateCollectionProducts(collection.slug, {
+              add: [],
+              remove: [productId],
+            })
+          : await adapter.updateProductCollectionMembership(productId, collection.slug, {
+              action: 'remove',
+            });
       setNotice({
         tone: res.isPreviewMutation ? 'warning' : 'success',
         text: res.isPreviewMutation
@@ -311,6 +353,10 @@ export default function CollectionWorkspace({
           </div>
 
           <div className={styles.workspaceActions}>
+            <button type="button" className={styles.secondaryBtn} onClick={handleOpenPreview}>
+              <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Storefront preview</span>
+            </button>
             {collection.status === 'active' ? (
               <a
                 href={storefrontPath}
@@ -608,9 +654,13 @@ export default function CollectionWorkspace({
                     </div>
 
                     <div className={styles.productName}>{product.name}</div>
-                    <div className={styles.productCategory}>{categoryLine || 'Uncategorized'}</div>
+                    <div className={styles.productCategory}>
+                      {categoryLine || 'Catalogue piece'}
+                    </div>
                     <div className={styles.productPrice}>
-                      {formatInrRangeFromPaise(product.priceFromPaise, product.priceMaxPaise)}
+                      {Number.isSafeInteger(product.priceFromPaise)
+                        ? formatInrRangeFromPaise(product.priceFromPaise, product.priceMaxPaise)
+                        : 'Price in variants'}
                     </div>
 
                     <span className={styles.statusPill}>
@@ -692,6 +742,115 @@ export default function CollectionWorkspace({
         onCancel={() => setArchiveConfirmOpen(false)}
         onConfirm={handleConfirmArchive}
       />
+
+      <Modal
+        open={previewOpen}
+        title={`Storefront preview — ${form.name.trim() || collection.name}`}
+        onClose={() => setPreviewOpen(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              onClick={() => setPreviewOpen(false)}
+            >
+              Close preview
+            </button>
+            {collection.status === 'active' ? (
+              <a
+                href={storefrontPath}
+                target="_blank"
+                rel="noreferrer"
+                className={styles.primaryBtn}
+              >
+                <span>Open live storefront</span>
+                <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+              </a>
+            ) : null}
+          </>
+        }
+      >
+        <div className={styles.previewSheet}>
+          <div className={styles.previewHero}>
+            {coverResolution ? (
+              <img src={coverResolution.url} alt={coverResolution.alt} />
+            ) : (
+              <div className={styles.cardFallback}>
+                <Layers size={22} strokeWidth={1.4} aria-hidden="true" />
+                <span>No cover image</span>
+              </div>
+            )}
+          </div>
+          <div className={styles.previewMetaRow}>
+            <span className={styles.previewEyebrow}>AYRA Collection</span>
+            <span className={styles.statusPill}>
+              <span
+                className={`${styles.statusDot} ${
+                  statusMeta.tone === 'success'
+                    ? styles.statusDotSuccess
+                    : statusMeta.tone === 'draft'
+                      ? styles.statusDotDraft
+                      : styles.statusDotArchived
+                }`}
+                aria-hidden="true"
+              />
+              <span>{statusMeta.label}</span>
+            </span>
+          </div>
+          <h3 className={styles.previewTitle}>{form.name.trim() || collection.name}</h3>
+          <p className={styles.previewDesc}>
+            {form.description.trim() || 'Curated edit of AYRA jewellery pieces.'}
+          </p>
+
+          {publicPreviewLoading ? (
+            <p className={styles.fieldHint}>Checking storefront availability…</p>
+          ) : publicPreview ? (
+            <NoticeBanner tone={publicPreview.visible ? 'success' : 'info'}>
+              {publicPreview.visible
+                ? `Live on storefront (${storefrontPath}) with ${publicPreview.totalProducts} published ${publicPreview.totalProducts === 1 ? 'piece' : 'pieces'}.`
+                : publicPreview.error ||
+                  'Not yet visible on the public storefront until published with active pieces.'}
+            </NoticeBanner>
+          ) : null}
+
+          <div className={styles.previewPiecesHead}>
+            <strong>
+              {publicPreview?.visible
+                ? `Published pieces (${publicPreview.products.length})`
+                : `Curated pieces (${products.length})`}
+            </strong>
+            <span className={styles.fieldHint}>{storefrontPath}</span>
+          </div>
+          {(publicPreview?.visible ? publicPreview.products : products).length === 0 ? (
+            <p className={styles.fieldHint}>No pieces currently visible in this collection.</p>
+          ) : (
+            <div className={styles.previewGrid}>
+              {(publicPreview?.visible ? publicPreview.products : products).slice(0, 6).map((p) => {
+                const img = p.images?.find((i) => i.role === 'primary') || p.images?.[0];
+                const safeImg =
+                  img?.url &&
+                  isSafeRenderableImageUrl(img.url) &&
+                  !img.url.includes('.ayra.invalid');
+                return (
+                  <div key={p.publicId || p.id} className={styles.previewPieceCard}>
+                    <div className={styles.previewPieceThumb}>
+                      {safeImg ? (
+                        <img src={img.url} alt={img.alt || p.name} />
+                      ) : (
+                        <Gem size={16} strokeWidth={1.4} aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className={styles.previewPieceName}>{p.name}</div>
+                    <div className={styles.fieldHint}>
+                      {formatInrRangeFromPaise(p.priceFromPaise, p.priceMaxPaise)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </Modal>
     </>
   );
 }

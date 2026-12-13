@@ -84,7 +84,10 @@ describe('Phase 20C security, performance & accessibility hardening', () => {
 
     await user.click(screen.getByRole('button', { name: 'In stock', exact: true }));
     await waitFor(() => {
-      expect(listInventory).toHaveBeenCalledTimes(1);
+      expect(listInventory).toHaveBeenCalledWith(
+        expect.objectContaining({ stock: 'in_stock' }),
+        expect.any(Object),
+      );
     });
     expect(listCategories).not.toHaveBeenCalled();
   });

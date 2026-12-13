@@ -17,7 +17,14 @@ function JewelleryRingIllustration() {
       aria-hidden="true"
     >
       <circle cx="22" cy="26" r="11" stroke="currentColor" strokeWidth="1.25" />
-      <circle cx="22" cy="26" r="7.5" stroke="currentColor" strokeWidth="0.9" strokeOpacity="0.45" />
+      <circle
+        cx="22"
+        cy="26"
+        r="7.5"
+        stroke="currentColor"
+        strokeWidth="0.9"
+        strokeOpacity="0.45"
+      />
       <path
         d="M17.5 15.5L22 9.5L26.5 15.5L22 18.5L17.5 15.5Z"
         stroke="currentColor"
@@ -52,7 +59,12 @@ export function StudioLoadingSkeleton({ viewMode }) {
   }
 
   return (
-    <div className={styles.catalogueBody} role="status" aria-live="polite" aria-label="Loading products">
+    <div
+      className={styles.catalogueBody}
+      role="status"
+      aria-live="polite"
+      aria-label="Loading products"
+    >
       <div className={styles.productGallery} aria-hidden="true">
         {Array.from({ length: 8 }).map((_, idx) => (
           <div key={idx} className={styles.skeletonCard}>
@@ -98,7 +110,12 @@ export function StudioFilteredEmpty({ onClearFilters }) {
   return (
     <div className={styles.catalogueBody}>
       <div className={styles.emptyStudioBox}>
-        <SearchX size={28} strokeWidth={1.35} className={styles.emptyIllustration} aria-hidden="true" />
+        <SearchX
+          size={28}
+          strokeWidth={1.35}
+          className={styles.emptyIllustration}
+          aria-hidden="true"
+        />
         <h2 className={styles.emptyTitle}>No products match your filters.</h2>
         <p className={styles.emptyDesc}>Try a different search or adjust your filters.</p>
         <div className={styles.emptyActions}>
@@ -115,7 +132,12 @@ export function StudioErrorState({ message, onRetry }) {
   return (
     <div className={styles.catalogueBody}>
       <div className={styles.emptyStudioBox} role="alert">
-        <AlertCircle size={26} strokeWidth={1.5} style={{ color: 'var(--color-error)' }} aria-hidden="true" />
+        <AlertCircle
+          size={26}
+          strokeWidth={1.5}
+          style={{ color: 'var(--color-error)' }}
+          aria-hidden="true"
+        />
         <h2 className={styles.emptyTitle}>Unable to load catalogue</h2>
         <p className={styles.emptyDesc}>{message || 'Check connectivity and try again.'}</p>
         {onRetry ? (
@@ -143,8 +165,8 @@ export function StudioPagination({ meta, itemCount, onPageChange }) {
       <span className="tabular">
         {totalItems > 0 ? (
           <>
-            Showing <strong>{start}</strong>–<strong>{end}</strong> of{' '}
-            <strong>{totalItems}</strong> {totalItems === 1 ? 'product' : 'products'}
+            Showing <strong>{start}</strong>–<strong>{end}</strong> of <strong>{totalItems}</strong>{' '}
+            {totalItems === 1 ? 'product' : 'products'}
           </>
         ) : (
           'Showing 0 products'
