@@ -20,13 +20,7 @@ const STOCK_DOT_CLASS = {
   muted: styles.stockDotMuted,
 };
 
-export default function ProductStudioCard({
-  product,
-  attentionReason,
-  failedThumbUrls,
-  onImageError,
-  onArchive,
-}) {
+export default function ProductStudioCard({ product, failedThumbUrls, onImageError, onArchive }) {
   const adminPath = useAdminPath();
   const editPath = adminPath(`/products/${product.publicId}`);
 
@@ -37,11 +31,9 @@ export default function ProductStudioCard({
   const { image, renderable } = resolvePrimaryImage(product, failedThumbUrls);
   const price = resolveProductPriceDisplay(product);
   const stock = resolveInventoryDisplay(product);
-  const readinessCue = resolveReadinessCue(product, attentionReason);
+  const readinessCue = resolveReadinessCue(product);
 
-  const categoryLine = [product.categoryName, product.subcategoryName]
-    .filter(Boolean)
-    .join(' · ');
+  const categoryLine = [product.categoryName, product.subcategoryName].filter(Boolean).join(' · ');
 
   return (
     <article className={styles.productCard}>
@@ -70,7 +62,12 @@ export default function ProductStudioCard({
             />
           ) : (
             <div className={styles.cardFallback}>
-              <Gem size={22} strokeWidth={1.35} className={styles.cardFallbackIcon} aria-hidden="true" />
+              <Gem
+                size={22}
+                strokeWidth={1.35}
+                className={styles.cardFallbackIcon}
+                aria-hidden="true"
+              />
               <span className={styles.cardFallbackText}>No photo</span>
             </div>
           )}
@@ -79,7 +76,7 @@ export default function ProductStudioCard({
 
       <div className={styles.cardBody}>
         <div className={styles.cardCategoryRow}>
-          <span className={styles.cardCategory}>{categoryLine || 'Uncategorized'}</span>
+          <span className={styles.cardCategory}>{categoryLine || 'Category unavailable'}</span>
         </div>
 
         <Link to={editPath} className={styles.cardTitleLink}>
@@ -91,13 +88,15 @@ export default function ProductStudioCard({
         </div>
 
         <div className={styles.cardSignals}>
-          <div className={styles.stockLine}>
-            <span
-              className={`${styles.stockDot} ${STOCK_DOT_CLASS[stock.tone] || styles.stockDotMuted}`}
-              aria-hidden="true"
-            />
-            <span>{stock.label}</span>
-          </div>
+          {stock.tone !== 'muted' && (
+            <div className={styles.stockLine}>
+              <span
+                className={`${styles.stockDot} ${STOCK_DOT_CLASS[stock.tone] || styles.stockDotMuted}`}
+                aria-hidden="true"
+              />
+              <span>{stock.label}</span>
+            </div>
+          )}
 
           {readinessCue ? (
             <div className={styles.readinessHint}>

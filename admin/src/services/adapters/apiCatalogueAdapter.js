@@ -64,7 +64,8 @@ function normalizeProductRow(row) {
     specificationsVerified: Boolean(row.specificationsVerified ?? row.verifiedSpec),
     verifiedSpec: Boolean(row.specificationsVerified ?? row.verifiedSpec),
     priceFromPaise: row.minPricePaise ?? row.priceFromPaise ?? row.pricePaise ?? null,
-    priceMaxPaise: row.maxPricePaise ?? row.priceMaxPaise ?? row.pricePaise ?? null,
+    priceMaxPaise:
+      row.maxPricePaise ?? row.priceMaxPaise ?? row.priceToPaise ?? row.pricePaise ?? null,
     images,
   };
 }
@@ -339,6 +340,34 @@ export function createApiCatalogueAdapter(apiClient) {
           reason: raw.sales?.reason || null,
         },
       };
+    },
+
+    async getProductLifecycleCounts({ signal } = {}) {
+      const scope = { total: '', active: 'active', draft: 'draft', archived: 'archived' };
+      const totals = await Promise.all(
+        Object.entries(scope).map(async ([key, status]) => {
+          const query = new URLSearchParams({ page: '1', pageSize: '1' });
+          if (status) query.set('status', status);
+          try {
+            const response = await apiClient.get(`/admin/products?${query}`, { signal });
+            const total = response?.meta?.totalItems;
+            return [key, Number.isSafeInteger(total) && total >= 0 ? total : null];
+          } catch (error) {
+            if (error?.name === 'AbortError') throw error;
+            return [key, null];
+          }
+        }),
+      );
+      return Object.fromEntries(totals);
+    },
+
+    async getProductStudioPublishedDetails({ signal } = {}) {
+      const { items } = await fetchAllAdminPages(apiClient, '/products', { signal, maxPages: 6 });
+      return new Map(
+        items
+          .filter((row) => row?.id)
+          .map((row) => [row.id, normalizeProductRow({ ...row, status: 'active' })]),
+      );
     },
 
     async listProducts(params = {}, { signal } = {}) {

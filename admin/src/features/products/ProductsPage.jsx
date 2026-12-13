@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, List, Plus, Search, X } from 'lucide-react';
+import {
+  Archive,
+  CircleCheck,
+  Gem,
+  LayoutGrid,
+  List,
+  PencilLine,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
 import { ConfirmDialog } from '../../components/ui/Modal.jsx';
@@ -89,39 +99,39 @@ export default function ProductsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    async function loadMeta() {
-      try {
-        const [cats, cols] = await Promise.all([
-          adapter.listCategories({}, { signal: controller.signal }),
-          adapter.listCollections({}, { signal: controller.signal }),
-        ]);
-        if (!controller.signal.aborted) {
-          setCategories(Array.isArray(cats) ? cats : []);
-          setCollections(Array.isArray(cols) ? cols : []);
-        }
-      } catch {
-        // Primary listing handler surfaces connectivity issues
-      }
-    }
-    loadMeta();
-    return () => {
-      controller.abort();
-    };
+    const options = { signal: controller.signal };
+    adapter
+      .listCategories({}, options)
+      .then((rows) => {
+        if (!controller.signal.aborted) setCategories(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {});
+    adapter
+      .listCollections({}, options)
+      .then((rows) => {
+        if (!controller.signal.aborted) setCollections(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
   }, [adapter]);
 
-  const fetchSummary = useCallback(
+  const fetchCounts = useCallback(
     async (signal) => {
-      if (typeof adapter.getDashboardSummary !== 'function') return null;
-      try {
-        return await adapter.getDashboardSummary({ signal });
-      } catch (err) {
-        if (err?.name === 'AbortError') throw err;
-        return null;
+      if (adapter.getProductLifecycleCounts) return adapter.getProductLifecycleCounts({ signal });
+      if (adapter.isPreview && adapter.getDashboardSummary) {
+        return (await adapter.getDashboardSummary({ signal })).products;
       }
+      return null;
     },
     [adapter],
   );
-  const { data: summary, reload: reloadSummary } = useAsyncResource(fetchSummary, null);
+  const { data: productCounts, reload: reloadCounts } = useAsyncResource(fetchCounts);
+
+  const fetchPublishedDetails = useCallback(
+    (signal) => adapter.getProductStudioPublishedDetails?.({ signal }) ?? null,
+    [adapter],
+  );
+  const { data: publishedDetails } = useAsyncResource(fetchPublishedDetails);
 
   const fetchProducts = useCallback(
     (signal) =>
@@ -151,27 +161,6 @@ export default function ProductsPage() {
   const subcategories = useMemo(
     () => (categoryId ? categories.filter((c) => c.parentId === categoryId) : []),
     [categories, categoryId],
-  );
-
-  const attentionMap = useMemo(() => {
-    const map = new Map();
-    if (Array.isArray(summary?.attention)) {
-      for (const entry of summary.attention) {
-        if (entry?.publicId && entry?.reason) {
-          map.set(entry.publicId, entry.reason);
-        }
-      }
-    }
-    return map;
-  }, [summary]);
-
-  const productCounts = summary?.products || null;
-  const hasServerCounts = Boolean(
-    productCounts &&
-      isCount(productCounts.total) &&
-      isCount(productCounts.active) &&
-      isCount(productCounts.draft) &&
-      isCount(productCounts.archived),
   );
 
   const hasActiveFilters = Boolean(
@@ -245,7 +234,17 @@ export default function ProductsPage() {
       });
     }
     return chips;
-  }, [q, status, categoryId, subcategoryId, collectionId, sort, rootCategories, subcategories, collections]);
+  }, [
+    q,
+    status,
+    categoryId,
+    subcategoryId,
+    collectionId,
+    sort,
+    rootCategories,
+    subcategories,
+    collections,
+  ]);
 
   const clearAllFilters = () => {
     setQ('');
@@ -299,27 +298,36 @@ export default function ProductsPage() {
       });
       setArchiveTarget(null);
       loadProducts();
-      reloadSummary();
+      reloadCounts();
     } catch (err) {
       setNotice({ tone: 'error', text: err?.message || 'Unable to archive product.' });
       setArchiveTarget(null);
     }
   };
 
-  const items = Array.isArray(result?.items) ? result.items : [];
-  const totalMatching = result?.meta?.totalItems ?? items.length;
+  const items = (Array.isArray(result?.items) ? result.items : []).map((item) => {
+    const details = item.status === 'active' ? publishedDetails?.get(item.publicId) : null;
+    if (!details) return item;
+    return {
+      ...item,
+      categoryName: item.categoryName || details.categoryName,
+      subcategoryName: item.subcategoryName || details.subcategoryName,
+      priceFromPaise: item.priceFromPaise ?? details.priceFromPaise,
+      priceMaxPaise: item.priceMaxPaise ?? details.priceMaxPaise,
+    };
+  });
+  const totalMatching = isCount(result?.meta?.totalItems) ? result.meta.totalItems : null;
   const isConfirmedEmptyCatalogue =
     !hasActiveFilters &&
     items.length === 0 &&
-    (hasServerCounts ? productCounts.total === 0 : (result?.meta?.totalItems ?? 0) === 0);
+    (productCounts?.total ?? result?.meta?.totalItems) === 0;
 
   return (
     <div className={styles.studioRoot}>
       <header className={styles.pageHead}>
         <div className={styles.titleGroup}>
-          <p className={styles.eyebrow}>AYRA / CATALOGUE</p>
-          <h1 className={styles.pageTitle}>Product studio.</h1>
-          <p className={styles.pageDesc}>Curate, organize and manage your jewellery catalogue.</p>
+          <h1 className={styles.pageTitle}>Product studio</h1>
+          <p className={styles.pageDesc}>Manage your jewellery catalogue.</p>
         </div>
 
         <div className={styles.headActions}>
@@ -337,126 +345,35 @@ export default function ProductsPage() {
       ) : null}
 
       <section className={styles.kpiStrip} aria-label="Catalogue lifecycle summary">
-        <button
-          type="button"
-          className={`${styles.kpiCell} ${status === '' ? styles.kpiCellActive : ''}`}
-          aria-pressed={status === ''}
-          onClick={() => handleStatusSelect('')}
-        >
-          <span className={styles.kpiLabel}>
-            <span className={`${styles.kpiDot} ${styles.kpiDotTotal}`} aria-hidden="true" />
-            <span>Total products</span>
-          </span>
-          {hasServerCounts ? (
-            <span className={styles.kpiValue}>{productCounts.total}</span>
-          ) : (
-            <span className={styles.kpiUnavailable}>—</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`${styles.kpiCell} ${status === 'active' ? styles.kpiCellActive : ''}`}
-          aria-pressed={status === 'active'}
-          onClick={() => handleStatusSelect('active')}
-        >
-          <span className={styles.kpiLabel}>
-            <span className={`${styles.kpiDot} ${styles.kpiDotActive}`} aria-hidden="true" />
-            <span>Active</span>
-          </span>
-          {hasServerCounts ? (
-            <span className={styles.kpiValue}>{productCounts.active}</span>
-          ) : (
-            <span className={styles.kpiUnavailable}>—</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`${styles.kpiCell} ${status === 'draft' ? styles.kpiCellActive : ''}`}
-          aria-pressed={status === 'draft'}
-          onClick={() => handleStatusSelect('draft')}
-        >
-          <span className={styles.kpiLabel}>
-            <span className={`${styles.kpiDot} ${styles.kpiDotDraft}`} aria-hidden="true" />
-            <span>Drafts</span>
-          </span>
-          {hasServerCounts ? (
-            <span className={styles.kpiValue}>{productCounts.draft}</span>
-          ) : (
-            <span className={styles.kpiUnavailable}>—</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`${styles.kpiCell} ${status === 'archived' ? styles.kpiCellActive : ''}`}
-          aria-pressed={status === 'archived'}
-          onClick={() => handleStatusSelect('archived')}
-        >
-          <span className={styles.kpiLabel}>
-            <span className={`${styles.kpiDot} ${styles.kpiDotArchived}`} aria-hidden="true" />
-            <span>Archived</span>
-          </span>
-          {hasServerCounts ? (
-            <span className={styles.kpiValue}>{productCounts.archived}</span>
-          ) : (
-            <span className={styles.kpiUnavailable}>—</span>
-          )}
-        </button>
+        {[
+          [Gem, 'Total products', 'total', ''],
+          [CircleCheck, 'Active', 'active', 'active'],
+          [PencilLine, 'Drafts', 'draft', 'draft'],
+          [Archive, 'Archived', 'archived', 'archived'],
+        ].map(([Icon, label, key, value]) => (
+          <button
+            key={key}
+            type="button"
+            className={`${styles.kpiCell} ${status === value ? styles.kpiCellActive : ''}`}
+            aria-pressed={status === value}
+            onClick={() => handleStatusSelect(value)}
+          >
+            <span className={styles.metricIcon}>
+              <Icon size={17} strokeWidth={1.65} aria-hidden="true" />
+            </span>
+            <span className={styles.metricContent}>
+              <span className={styles.kpiLabel}>{label}</span>
+              {isCount(productCounts?.[key]) ? (
+                <strong className={styles.kpiValue}>{productCounts[key]}</strong>
+              ) : (
+                <span className={styles.kpiUnavailable}>Unavailable</span>
+              )}
+            </span>
+          </button>
+        ))}
       </section>
 
       <section className={styles.studioSurface} aria-label="Product catalogue workspace">
-        <div className={styles.navRow}>
-          <div className={styles.statusTabs} role="tablist" aria-label="Product status filter">
-            {STATUS_TABS.map((tab, idx) => {
-              const selected = status === tab.value;
-              const tabCount = hasServerCounts ? productCounts[tab.summaryKey] : null;
-              return (
-                <button
-                  key={tab.value || 'all'}
-                  ref={(el) => {
-                    tabRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  tabIndex={selected ? 0 : -1}
-                  className={`${styles.statusTab} ${selected ? styles.statusTabActive : ''}`}
-                  onClick={() => handleStatusSelect(tab.value)}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                >
-                  <span>{tab.label}</span>
-                  {isCount(tabCount) ? <span className={styles.tabCount}>{tabCount}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={styles.viewSwitcher} role="group" aria-label="Catalogue presentation mode">
-            <button
-              type="button"
-              className={`${styles.viewBtn} ${viewMode === 'gallery' ? styles.viewBtnActive : ''}`}
-              aria-label="Gallery view"
-              aria-pressed={viewMode === 'gallery'}
-              title="Gallery view"
-              onClick={() => handleViewModeChange('gallery')}
-            >
-              <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
-              aria-label="Table view"
-              aria-pressed={viewMode === 'table'}
-              title="Table view"
-              onClick={() => handleViewModeChange('table')}
-            >
-              <List size={15} strokeWidth={1.65} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
         <div className={styles.toolbar}>
           <div className={styles.searchField}>
             <Search size={15} strokeWidth={1.65} className={styles.searchIcon} aria-hidden="true" />
@@ -549,14 +466,71 @@ export default function ProductsPage() {
           </select>
         </div>
 
+        <div className={styles.navRow}>
+          <div className={styles.statusTabs} role="tablist" aria-label="Product status filter">
+            {STATUS_TABS.map((tab, idx) => {
+              const selected = status === tab.value;
+              const tabCount = productCounts?.[tab.summaryKey];
+              return (
+                <button
+                  key={tab.value || 'all'}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  className={`${styles.statusTab} ${selected ? styles.statusTabActive : ''}`}
+                  onClick={() => handleStatusSelect(tab.value)}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                >
+                  <span>{tab.label}</span>
+                  {isCount(tabCount) ? <span className={styles.tabCount}>{tabCount}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <div
+            className={styles.viewSwitcher}
+            role="group"
+            aria-label="Catalogue presentation mode"
+          >
+            <button
+              type="button"
+              className={`${styles.viewBtn} ${viewMode === 'gallery' ? styles.viewBtnActive : ''}`}
+              aria-label="Gallery view"
+              aria-pressed={viewMode === 'gallery'}
+              title="Gallery view"
+              onClick={() => handleViewModeChange('gallery')}
+            >
+              <LayoutGrid size={15} strokeWidth={1.65} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
+              aria-label="Table view"
+              aria-pressed={viewMode === 'table'}
+              title="Table view"
+              onClick={() => handleViewModeChange('table')}
+            >
+              <List size={15} strokeWidth={1.65} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
         <div className={styles.metaBar}>
           <div className={styles.metaLeft}>
             <span className={styles.countSummary}>
               {loading ? (
                 'Updating catalogue…'
+              ) : error || totalMatching === null ? (
+                'Catalogue total unavailable'
               ) : (
                 <>
                   <span className={styles.countNumber}>{totalMatching}</span>{' '}
+                  {result?.queryScope === 'public-search' ? 'published ' : ''}
                   {totalMatching === 1 ? 'product' : 'products'}
                 </>
               )}
@@ -609,7 +583,6 @@ export default function ProductsPage() {
                     <ProductStudioCard
                       key={item.publicId}
                       product={item}
-                      attentionReason={attentionMap.get(item.publicId)}
                       failedThumbUrls={failedThumbUrls}
                       onImageError={handleImageError}
                       onArchive={setArchiveTarget}
@@ -620,7 +593,6 @@ export default function ProductsPage() {
             ) : (
               <ProductStudioTable
                 items={items}
-                attentionMap={attentionMap}
                 failedThumbUrls={failedThumbUrls}
                 onImageError={handleImageError}
                 onArchive={setArchiveTarget}

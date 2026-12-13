@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createApiCatalogueAdapter } from '../services/adapters/apiCatalogueAdapter.js';
 import { renderRoute } from './renderWithRouter.jsx';
 
 describe('product listing, editor, and variant workspaces', () => {
@@ -14,9 +15,8 @@ describe('product listing, editor, and variant workspaces', () => {
     renderRoute('/catalog/products');
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Product studio.' }),
+      await screen.findByRole('heading', { level: 1, name: 'Product studio' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('AYRA / CATALOGUE')).toBeInTheDocument();
     expect(
       screen.queryByText(/Phase 14|fixture arrays|DATABASE_ARCHITECTURE/i),
     ).not.toBeInTheDocument();
@@ -49,6 +49,23 @@ describe('product listing, editor, and variant workspaces', () => {
     // Clear filters
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(await screen.findByText('Aurelia Solitaire Ring')).toBeInTheDocument();
+  });
+
+  it('reads lifecycle counts from deployed product listings and preserves genuine zero', async () => {
+    const get = vi.fn(async (path) => {
+      const status = new URLSearchParams(path.split('?')[1]).get('status');
+      expect(path).toMatch(/^\/admin\/products\?/);
+      if (status === 'archived') throw new Error('temporarily unavailable');
+      return { meta: { totalItems: status === 'draft' ? 0 : 24 } };
+    });
+    const adapter = createApiCatalogueAdapter({ get });
+    expect(await adapter.getProductLifecycleCounts()).toEqual({
+      total: 24,
+      active: 24,
+      draft: 0,
+      archived: null,
+    });
+    expect(get).toHaveBeenCalledTimes(4);
   });
 
   it('switches between Gallery and Table view without refetching listProducts', async () => {
@@ -89,10 +106,9 @@ describe('product listing, editor, and variant workspaces', () => {
         isPreview: false,
         listCategories: vi.fn().mockResolvedValue([]),
         listCollections: vi.fn().mockResolvedValue([]),
-        getDashboardSummary: vi.fn().mockResolvedValue({
-          products: { total: 2, active: 1, draft: 1, archived: 0 },
-          attention: [{ publicId: 'prod-2', name: 'Noor Pearl Drops', status: 'draft', reason: 'DRAFT' }],
-        }),
+        getProductLifecycleCounts: vi
+          .fn()
+          .mockResolvedValue({ total: 2, active: 1, draft: 1, archived: 0 }),
         listProducts,
       },
     });
@@ -117,10 +133,9 @@ describe('product listing, editor, and variant workspaces', () => {
         isPreview: false,
         listCategories: vi.fn().mockResolvedValue([]),
         listCollections: vi.fn().mockResolvedValue([]),
-        getDashboardSummary: vi.fn().mockResolvedValue({
-          products: { total: 0, active: 0, draft: 0, archived: 0 },
-          attention: [],
-        }),
+        getProductLifecycleCounts: vi
+          .fn()
+          .mockResolvedValue({ total: 0, active: 0, draft: 0, archived: 0 }),
         listProducts: vi.fn().mockResolvedValue({
           items: [],
           meta: { page: 1, pageSize: 8, totalItems: 0, totalPages: 1, hasNextPage: false },

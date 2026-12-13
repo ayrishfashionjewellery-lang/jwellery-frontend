@@ -20,13 +20,7 @@ const STOCK_DOT_CLASS = {
   muted: styles.stockDotMuted,
 };
 
-export default function ProductStudioTable({
-  items,
-  attentionMap,
-  failedThumbUrls,
-  onImageError,
-  onArchive,
-}) {
+export default function ProductStudioTable({ items, failedThumbUrls, onImageError, onArchive }) {
   const adminPath = useAdminPath();
 
   return (
@@ -62,7 +56,7 @@ export default function ProductStudioTable({
             const { image, renderable } = resolvePrimaryImage(item, failedThumbUrls);
             const price = resolveProductPriceDisplay(item);
             const stock = resolveInventoryDisplay(item);
-            const readinessCue = resolveReadinessCue(item, attentionMap.get(item.publicId));
+            const readinessCue = resolveReadinessCue(item);
 
             return (
               <tr key={item.publicId}>
