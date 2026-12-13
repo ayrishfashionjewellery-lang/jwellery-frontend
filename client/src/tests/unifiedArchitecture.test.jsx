@@ -40,7 +40,7 @@ describe('Unified Frontend Architecture', () => {
         expect(router.state.location.pathname).toBe('/admin/login');
       });
       expect(
-        await screen.findByRole('button', { name: 'Sign In to Operations' }),
+        await screen.findByRole('button', { name: 'Log in' }),
       ).toBeInTheDocument();
       expect(container.querySelector('[data-ayra-admin]')).not.toBeNull();
       expect(screen.queryByRole('banner')).toBeNull();

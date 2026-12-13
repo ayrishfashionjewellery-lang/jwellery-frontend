@@ -64,7 +64,7 @@ describe('admin shell and routing', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
     expect(
-      await screen.findByRole('button', { name: 'Sign In to Operations' }),
+      await screen.findByRole('button', { name: 'Log in' }),
     ).toBeInTheDocument();
   });
 

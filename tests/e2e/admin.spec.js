@@ -25,11 +25,12 @@ test.describe('AYRA administrator operations console', () => {
     ]) {
       await page.goto(`${ADMIN_URL}${protectedPath}`);
       await expect(page).toHaveURL(/\/admin\/login$/);
-      await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     }
 
-    await expect(page.getByRole('heading', { level: 1, name: 'AYRA' })).toBeVisible();
-    await expect(page.getByText(/Operations Sign In/i)).toBeVisible();
+    await expect(page.locator('[data-brand-mark]')).toHaveText('AYRA');
+    await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
+    await expect(page.getByText(/Store Management/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /register|sign up|create account/i })).toHaveCount(
       0,
     );
@@ -61,7 +62,7 @@ test.describe('AYRA administrator operations console', () => {
 
     await username.fill('invalid@username.example');
     await passwordInput.fill('Browser-only fixture phrase');
-    await page.getByRole('button', { name: 'Sign In to Operations' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('alert')).toContainText(/valid username/i);
 
     // Tampering browser storage or query flags must never bypass login.
@@ -74,7 +75,7 @@ test.describe('AYRA administrator operations console', () => {
     });
     await page.goto(`${ADMIN_URL}/inventory?preview=1&dataMode=preview`);
     await expect(page).toHaveURL(/\/admin\/login/);
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     await page.evaluate(() => {
       window.localStorage.clear();
       window.sessionStorage.clear();
@@ -88,7 +89,7 @@ test.describe('AYRA administrator operations console', () => {
     await page.goto(`${ADMIN_URL}/login`);
     // Wait for lazy LoginPage brand wordmark ([data-brand-mark]) & controls before sampling fonts.
     await expect(page.locator('[data-brand-mark]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 
     const faces = await getLoadedFontFaces(page);
     expect(faces.some((f) => f.family === 'Marcellus' && f.status === 'loaded')).toBe(true);
@@ -167,7 +168,7 @@ test.describe('AYRA administrator operations console', () => {
     await expect(page).toHaveURL(/\/admin\/login$/);
     await page.getByLabel('Username').fill('NAV-OPERATOR');
     await page.getByLabel('Password', { exact: true }).fill('Browser-only fixture phrase');
-    await page.getByRole('button', { name: 'Sign In to Operations' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/admin\/?$/);
     await page.reload();
 
@@ -211,9 +212,9 @@ test.describe('AYRA administrator operations console', () => {
     // Cleanly signs out back to /admin/login.
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/admin\/login$/);
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
 
     const expected =
       'console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)';

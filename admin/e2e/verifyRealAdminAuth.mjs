@@ -246,7 +246,7 @@ async function main() {
     // 2. Customer account rejection on Admin origin
     await page.fill('#admin-email', 'cust-e2e@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('[role="alert"]');
     const customerRejectText = await page.locator('[role="alert"]').textContent();
 
@@ -254,14 +254,14 @@ async function main() {
     await page.fill('#admin-email', 'ops-e2e@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
     await page.fill('#admin-mfa', '000000');
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('[role="alert"]');
     const invalidMfaText = await page.locator('[role="alert"]').textContent();
 
     // 4. Valid Administrator login -> preserves safe deep-link back to /catalog/products + sets 4h HttpOnly cookie
     const validTotp = totpCode(totpSeed, Math.floor(Date.now() / 30_000));
     await page.fill('#admin-mfa', validTotp);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('h1:has-text("Product Management")');
 
     const cookies = await ctx.cookies();
@@ -290,7 +290,7 @@ async function main() {
 
     // 7. Logout & MongoDB session revocation
     await page.click('button[aria-label="Sign out"]');
-    await page.waitForSelector('button:has-text("Sign In to Operations")');
+    await page.waitForSelector('button:has-text("Log in")');
     const sessionsLeftAfterLogout = await AuthSession.countDocuments({ userId: adminDoc._id });
 
     // Confirm reload stays unauthenticated cleanly
@@ -303,13 +303,13 @@ async function main() {
     await page.fill('#admin-email', 'ops-e2e@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
     await page.fill('#admin-mfa', secondTotp);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('h1:has-text("Inventory & Stock Ledger")');
 
     // Fast-forward server clock 4 hours + 10 seconds -> session expires immediately
     fakeOffsetMs += 14_410_000;
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('button:has-text("Sign In to Operations")');
+    await page.waitForSelector('button:has-text("Log in")');
     const expiredRedirectPath = new URL(page.url()).pathname;
 
     const video = page.video();

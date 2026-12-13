@@ -421,7 +421,7 @@ async function main() {
     await page.fill('#admin-email', 'ops-p18c@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
     await page.fill('#admin-mfa', validTotp);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('h1:has-text("Orders Monitoring Queue")');
     metrics.loginToOrdersMs = Math.round(performance.now() - t0);
 
@@ -767,7 +767,7 @@ async function main() {
 
     // Scenario 23 & 24: Session expiry + clean Sign Out
     await page.click('button[aria-label="Sign out"]');
-    await page.waitForSelector('button:has-text("Sign In to Operations")');
+    await page.waitForSelector('button:has-text("Log in")');
     const postLogoutOrdersRes = await apiJson('/admin/orders', { cookie: adminCookie });
     assert(postLogoutOrdersRes.status === 401, 'Post-logout GET /admin/orders rejects 401');
 

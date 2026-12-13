@@ -100,7 +100,7 @@ async function main() {
 
     // Visit protected root -> redirects to /login fail-closed initially
     await page.goto(DEV_URL, { waitUntil: 'networkidle' });
-    await page.waitForSelector('button:has-text("Sign In to Operations")');
+    await page.waitForSelector('button:has-text("Log in")');
     await page.screenshot({ path: path.join(ARTIFACT_DIR, '01-login-signin.png') });
 
     const axeResults = {};

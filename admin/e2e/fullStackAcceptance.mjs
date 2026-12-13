@@ -173,7 +173,7 @@ async function main() {
     // 2. Real administrator login + overview + session restoration on reload
     await page.getByLabel('Username').fill(ADMIN_USERNAME);
     await page.getByLabel('Password', { exact: true }).fill(ADMIN_PASSWORD);
-    await page.getByRole('button', { name: 'Sign In to Operations' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await page.waitForURL(new RegExp(`^${ADMIN_URL}/?$`));
     await page
       .getByRole('heading', { level: 1, name: 'AYRA Catalogue & Operations Overview' })
@@ -507,7 +507,7 @@ async function main() {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL(`${ADMIN_URL}/login`);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'Sign In to Operations' }).waitFor();
+    await page.getByRole('button', { name: 'Log in' }).waitFor();
     results.logout = true;
 
     assert(
