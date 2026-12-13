@@ -542,13 +542,13 @@ describe('ADM-02 frontend functional integration', () => {
     ).toBeInTheDocument();
   });
 
-  it('keeps direct media upload hidden when cloudinaryUploads is unavailable', async () => {
+  it('keeps direct media upload hidden when Cloudinary is unverified', async () => {
     renderRoute('/media', {
       catalogueAdapter: {
         mode: 'api',
         isPreview: false,
         getSettings: vi.fn().mockResolvedValue({
-          readiness: { cloudinaryUploads: 'unavailable' },
+          readiness: { cloudinaryUploads: 'configured' },
         }),
         listMedia: vi.fn().mockResolvedValue({ items: [], partial: false }),
         uploadProductMediaImage: vi.fn(),

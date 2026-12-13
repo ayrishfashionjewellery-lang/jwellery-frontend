@@ -50,14 +50,11 @@ function Overlay({ className, title, onClose, onKeyDown, children }) {
   useEffect(() => {
     const element = dialog.current;
     const trigger = document.activeElement;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     if (typeof element.showModal === 'function') element.showModal();
     else element.setAttribute('open', '');
     element.querySelector('button')?.focus();
     return () => {
       element.close?.();
-      document.body.style.overflow = overflow;
       if (trigger?.isConnected) trigger.focus();
     };
   }, []);
@@ -215,9 +212,19 @@ export default function MediaLibraryPage() {
     document.title = adminPageTitle('Media Library');
   }, []);
 
+  const overlayOpen = Boolean(selected || preview || attachOpen || uploadOpen || unlinkTarget);
+  useEffect(() => {
+    if (!overlayOpen) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [overlayOpen]);
+
   const mediaRes = data?.mediaRes;
   const assets = Array.isArray(mediaRes) ? mediaRes : (mediaRes?.items ?? []);
-  const cloudinaryConfigured = data?.cloudinaryUploads === 'configured';
+  const cloudinaryVerified = data?.cloudinaryUploads === 'verified';
   const search = q.trim().toLowerCase();
   const filtered = assets.filter(
     (asset) =>
@@ -243,7 +250,7 @@ export default function MediaLibraryPage() {
     (canEdit(asset) || asset.sourceType === 'product');
   const canUnlink = (asset) => hasUnlinkableId(asset, adapter);
   const canReplace = (asset) =>
-    cloudinaryConfigured &&
+    cloudinaryVerified &&
     typeof adapter.replaceProductMediaImage === 'function' &&
     hasUnlinkableId(asset, adapter);
 
@@ -516,7 +523,7 @@ export default function MediaLibraryPage() {
           <p>Browse photography and manage image details.</p>
         </header>
         {(typeof adapter.attachMediaReference === 'function' ||
-          (cloudinaryConfigured && typeof adapter.uploadProductMediaImage === 'function')) && (
+          (cloudinaryVerified && typeof adapter.uploadProductMediaImage === 'function')) && (
           <div className={styles.headerActions}>
             {typeof adapter.attachMediaReference === 'function' && (
               <button type="button" className={styles.secondaryButton} onClick={openAttachModal}>
@@ -524,7 +531,7 @@ export default function MediaLibraryPage() {
                 Attach image URL
               </button>
             )}
-            {cloudinaryConfigured && typeof adapter.uploadProductMediaImage === 'function' && (
+            {cloudinaryVerified && typeof adapter.uploadProductMediaImage === 'function' && (
               <button type="button" className={styles.actionButton} onClick={openUploadModal}>
                 <Upload size={15} aria-hidden="true" />
                 Upload image
@@ -699,15 +706,12 @@ export default function MediaLibraryPage() {
             pages.
           </p>
         )}
-        {!loading &&
-          !error &&
-          !cloudinaryConfigured &&
-          typeof adapter.getSettings === 'function' && (
-            <p className={styles.limit}>
-              Direct file uploads are unavailable until Cloudinary is configured; approved HTTPS
-              image URLs can still be attached.
-            </p>
-          )}
+        {!loading && !error && !cloudinaryVerified && typeof adapter.getSettings === 'function' && (
+          <p className={styles.limit}>
+            Direct file uploads are unavailable until Cloudinary is verified. You can still attach
+            approved HTTPS image URLs.
+          </p>
+        )}
       </section>
 
       {selected && (
@@ -934,7 +938,7 @@ export default function MediaLibraryPage() {
         </Overlay>
       )}
 
-      {uploadOpen && cloudinaryConfigured && (
+      {uploadOpen && cloudinaryVerified && (
         <Overlay
           title="Upload product image"
           className={styles.drawer}
