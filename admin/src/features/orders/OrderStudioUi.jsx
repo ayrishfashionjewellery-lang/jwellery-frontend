@@ -1,4 +1,4 @@
-import { AlertCircle, ChevronDown, LockKeyhole, Package, RefreshCw } from 'lucide-react';
+import { AlertCircle, ChevronDown, LockKeyhole, RefreshCw } from 'lucide-react';
 
 import { EmptyState, ErrorState } from '../../components/ui/StateBlocks.jsx';
 import { orderLabel } from './orderMeta.js';
@@ -66,7 +66,18 @@ export function NoOrderResults({ lookup, filtered, onClear, onRefresh }) {
   return (
     <div className={styles.empty}>
       <div aria-hidden="true" className={styles.emptyMark}>
-        <Package strokeWidth={1.35} size={25} />
+        <svg
+          width="29"
+          height="27"
+          viewBox="0 0 32 30"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M18 10V3h9v11M21 6h3m-3 3h3M5 15l10-5 11 5-11 5-10-5v9l10 4 11-4v-9M15 20v8m-5-15 11 5" />
+        </svg>
       </div>
       <h3>{filtered ? 'No orders match your filters.' : 'No orders recorded yet.'}</h3>
       <p>

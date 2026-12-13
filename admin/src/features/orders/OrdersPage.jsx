@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { LoadingState } from '../../components/ui/StateBlocks.jsx';
+import { EmptyState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useOrdersAdapter } from '../../hooks/useOrdersAdapter.js';
@@ -541,6 +541,8 @@ export default function OrdersPage() {
             <OrderError message={current.error} onRetry={refresh} />
           ) : items.length ? (
             <OrdersTable items={items} />
+          ) : query.page > 1 || !validCount(current?.result?.meta?.totalItems) ? (
+            <EmptyState title="No orders on this page." />
           ) : (
             <NoOrderResults
               filtered={activeFields.length > 0}
