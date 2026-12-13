@@ -599,6 +599,17 @@ export function createMockCatalogueAdapter() {
       return { category: clone(categories[idx]), isPreviewMutation: true };
     },
 
+    async getPublishedCollectionCounts() {
+      const bySlug = new Map();
+      for (const col of collections) {
+        const count = products.filter(
+          (p) => p.status === 'active' && p.collectionIds.includes(col.id),
+        ).length;
+        bySlug.set(col.slug, count);
+      }
+      return { bySlug, totalPublishedProducts: products.filter((p) => p.status === 'active').length };
+    },
+
     async listCollections({ q = '', status = '' } = {}) {
       const query = String(q).trim().toLowerCase();
       return clone(collections)
@@ -613,31 +624,120 @@ export function createMockCatalogueAdapter() {
         }));
     },
 
+    async getCollection(slugOrId) {
+      const col = collections.find((c) => c.slug === slugOrId || c.id === slugOrId);
+      if (!col) {
+        throw new ApiClientError({
+          message: 'Collection not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      return {
+        ...clone(col),
+        memberCount: products.filter((p) => p.collectionIds.includes(col.id)).length,
+      };
+    },
+
+    async listCollectionProducts(slugOrId) {
+      const col = collections.find((c) => c.slug === slugOrId || c.id === slugOrId);
+      if (!col) {
+        throw new ApiClientError({
+          message: 'Collection not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const items = products
+        .filter((p) => p.collectionIds.includes(col.id))
+        .map((p) => computeProductSummary(p, variants, inventory, categories));
+      return {
+        items,
+        meta: { page: 1, pageSize: 48, totalItems: items.length, totalPages: 1, hasNextPage: false },
+        scope: 'all',
+      };
+    },
+
+    async updateProductCollectionMembership(productId, slugOrId, { action }) {
+      const col = collections.find((c) => c.slug === slugOrId || c.id === slugOrId);
+      const targetId = col?.id || slugOrId;
+      const idx = products.findIndex((p) => p.publicId === productId);
+      if (idx === -1) {
+        throw new ApiClientError({
+          message: 'Product not found.',
+          status: 404,
+          code: ERROR_CODES.NOT_FOUND,
+        });
+      }
+      const current = Array.isArray(products[idx].collectionIds) ? products[idx].collectionIds : [];
+      products[idx].collectionIds =
+        action === 'remove'
+          ? current.filter((id) => id !== targetId && id !== slugOrId)
+          : [...new Set([...current, targetId])];
+      return {
+        product: computeProductSummary(products[idx], variants, inventory, categories),
+        isPreviewMutation: true,
+      };
+    },
+
     async saveCollection(input, { isNew = false } = {}) {
+      const slug = String(input.slug || '').trim();
       if (isNew) {
-        const created = { ...clone(input), id: `col-${Date.now()}` };
+        if (collections.some((c) => c.slug === slug)) {
+          throw new ApiClientError({
+            message: 'A collection with this URL slug already exists.',
+            status: 409,
+            code: ERROR_CODES.VALIDATION_ERROR,
+          });
+        }
+        const created = { ...clone(input), id: `col-${Date.now()}`, sortOrder: input.sortOrder ?? 0 };
         collections.push(created);
         return { collection: clone(created), isPreviewMutation: true };
       }
-      const idx = collections.findIndex((c) => c.id === input.id);
+      const idx = collections.findIndex((c) => c.id === input.id || c.slug === input.slug);
       if (idx === -1)
         throw new ApiClientError({
           message: 'Collection not found.',
           status: 404,
           code: ERROR_CODES.NOT_FOUND,
         });
+      if (collections[idx].status === 'archived') {
+        throw new ApiClientError({
+          message: 'Archived collections are read-only.',
+          status: 409,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
+      if (collections.some((c, i) => i !== idx && c.slug === slug)) {
+        throw new ApiClientError({
+          message: 'Another collection already uses that URL slug.',
+          status: 409,
+          code: ERROR_CODES.VALIDATION_ERROR,
+        });
+      }
       collections[idx] = { ...collections[idx], ...clone(input) };
       return { collection: clone(collections[idx]), isPreviewMutation: true };
     },
 
-    async archiveCollection(id) {
-      const idx = collections.findIndex((c) => c.id === id);
+    async archiveCollection(idOrSlug) {
+      const idx = collections.findIndex((c) => c.id === idOrSlug || c.slug === idOrSlug);
       if (idx === -1)
         throw new ApiClientError({
           message: 'Collection not found.',
           status: 404,
           code: ERROR_CODES.NOT_FOUND,
         });
+      const col = collections[idx];
+      const hasDependent = products.some(
+        (p) => p.status !== 'archived' && (p.collectionIds || []).includes(col.id),
+      );
+      if (hasDependent) {
+        throw new ApiClientError({
+          message: 'Archive or remove dependent products before archiving this collection.',
+          status: 409,
+          code: 'CATALOGUE_CONFLICT',
+        });
+      }
       collections[idx] = { ...collections[idx], status: 'archived' };
       return { collection: clone(collections[idx]), isPreviewMutation: true };
     },

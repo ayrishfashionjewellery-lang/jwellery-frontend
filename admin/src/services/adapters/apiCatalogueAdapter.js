@@ -871,15 +871,80 @@ export function createApiCatalogueAdapter(apiClient) {
       };
     },
 
-    async listCollections({ q = '', status = '' } = {}, { signal } = {}) {
+    async getPublishedCollectionCounts({ signal } = {}) {
+      const res = await apiClient.get('/products?page=1&pageSize=1', { signal });
+      const facetRows = res?.data?.facets?.collection;
+      if (!Array.isArray(facetRows)) {
+        throw new Error('Published collection totals could not be verified.');
+      }
+      const bySlug = new Map();
+      for (const entry of facetRows) {
+        if (entry?.value && Number.isSafeInteger(entry.count) && entry.count >= 0) {
+          bySlug.set(entry.value, entry.count);
+        }
+      }
+      return {
+        bySlug,
+        totalPublishedProducts: Number.isSafeInteger(res?.meta?.totalItems)
+          ? res.meta.totalItems
+          : null,
+      };
+    },
+
+    async listCollections({ q = '', status = '' } = {}, { signal, requireComplete = false } = {}) {
       const { items } = await fetchAllAdminPages(apiClient, '/admin/collections', {
         signal,
+        complete: requireComplete,
         status: status || undefined,
       });
       const query = String(q).trim().toLowerCase();
       return items
         .map((row) => normalizeTaxonomyRow(row, null))
         .filter((col) => !query || `${col.name} ${col.slug}`.toLowerCase().includes(query));
+    },
+
+    async getCollection(slug, { signal } = {}) {
+      const res = await apiClient.get(`/admin/collections/${encodeURIComponent(slug)}`, { signal });
+      return normalizeTaxonomyRow(res?.data?.collection || {}, null);
+    },
+
+    async listCollectionProducts(collectionSlug, { signal } = {}) {
+      const items = [];
+      let page = 1;
+      let lastMeta = { page: 1, pageSize: 48, totalItems: 0, totalPages: 1, hasNextPage: false };
+      while (page <= 6) {
+        const sp = new URLSearchParams({
+          page: String(page),
+          pageSize: '48',
+          collection: collectionSlug,
+        });
+        const res = await apiClient.get(`/products?${sp.toString()}`, { signal });
+        const pageItems = (res?.data?.items || []).map((row) =>
+          normalizeProductRow({ ...row, status: row.status || 'active' }),
+        );
+        items.push(...pageItems);
+        lastMeta = res?.meta || lastMeta;
+        if (!lastMeta.hasNextPage) break;
+        page += 1;
+      }
+      return { items, meta: lastMeta, scope: 'published' };
+    },
+
+    async updateProductCollectionMembership(productId, collectionSlug, { action }) {
+      const prodRes = await apiClient.get(`/admin/products/${encodeURIComponent(productId)}`);
+      const product = normalizeProductRow(prodRes?.data?.product || {});
+      const current = Array.isArray(product.collections) ? product.collections : [];
+      const next =
+        action === 'remove'
+          ? current.filter((slug) => slug !== collectionSlug)
+          : [...new Set([...current, collectionSlug])];
+      const patched = await apiClient.patch(`/admin/products/${encodeURIComponent(productId)}`, {
+        collections: next,
+      });
+      return {
+        product: normalizeProductRow(patched?.data?.product || {}),
+        isPreviewMutation: false,
+      };
     },
 
     async saveCollection(input, { isNew = false, existingCollection = null } = {}) {
@@ -903,11 +968,20 @@ export function createApiCatalogueAdapter(apiClient) {
         const res = await apiClient.post('/admin/collections', body);
         let record = res?.data?.collection || {};
         if (input.status === 'active' && record.status !== 'active') {
-          const patchRes = await apiClient.patch(
-            `/admin/collections/${encodeURIComponent(record.slug)}`,
-            { status: 'active' },
-          );
-          record = patchRes?.data?.collection || record;
+          try {
+            const patchRes = await apiClient.patch(
+              `/admin/collections/${encodeURIComponent(record.slug)}`,
+              { status: 'active' },
+            );
+            record = patchRes?.data?.collection || record;
+          } catch (error) {
+            const reason = error?.message || 'Try again from the draft.';
+            const publicationError = new Error(`Saved as draft. Could not publish: ${reason}`, {
+              cause: error,
+            });
+            publicationError.savedDraft = normalizeTaxonomyRow(record, null);
+            throw publicationError;
+          }
         }
         return {
           collection: normalizeTaxonomyRow(record, null),
