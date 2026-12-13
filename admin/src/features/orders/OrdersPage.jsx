@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  Clock3,
+  Flag,
+  ListOrdered,
+  Package,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
-import Badge from '../../components/ui/Badge.jsx';
-import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import PageHeader from '../../components/ui/PageHeader.jsx';
-import {
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  Pagination,
-} from '../../components/ui/StateBlocks.jsx';
+import { LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useOrdersAdapter } from '../../hooks/useOrdersAdapter.js';
@@ -20,448 +22,544 @@ import {
   ORDER_STATES,
   PAYMENT_STATES,
   RESERVATION_STATES,
+  isValidOrderUuid,
 } from '../../services/adapters/ordersAdapter.js';
-import ui from '../../styles/adminUi.module.css';
 import { formatInrFromPaise } from '../../utils/formatters.js';
 
+import { FULFILMENT_STATE_TONE, PAYMENT_STATE_TONE, orderLabel } from './orderMeta.js';
 import {
-  FULFILMENT_STATE_TONE,
-  ORDER_STATE_TONE,
-  PAYMENT_STATE_TONE,
-  RESERVATION_STATE_TONE,
-  formatOrderTimestamp,
-} from './orderMeta.js';
+  NoOrderResults,
+  OperationsNotice,
+  OrderError,
+  OrderStatus,
+  ReconciliationIndicator,
+  RefreshOrders,
+} from './OrderStudioUi.jsx';
+import styles from './OrdersStudio.module.css';
+
+const pageSize = 12;
+const emptyScope = {
+  orderState: '',
+  paymentState: '',
+  fulfilmentState: '',
+  reservationState: '',
+  reconciliationRequired: '',
+};
+const allOrders = { label: 'All orders', filters: {} };
+const awaitingPayment = { label: 'Awaiting payment', filters: { orderState: 'awaiting_payment' } };
+const toFulfil = {
+  label: 'To fulfil',
+  filters: { orderState: 'confirmed', fulfilmentState: 'unfulfilled' },
+};
+const flagged = { label: 'Flagged', filters: { reconciliationRequired: 'true' } };
+const scopes = [allOrders, awaitingPayment, toFulfil, flagged];
+const metrics = [
+  { label: 'Recorded orders', field: 'totalOrders', icon: ListOrdered, scope: allOrders },
+  {
+    label: 'Awaiting payment',
+    field: 'awaitingPaymentCount',
+    icon: Clock3,
+    scope: awaitingPayment,
+  },
+  {
+    label: 'Awaiting fulfilment',
+    field: 'awaitingFulfilmentCount',
+    icon: Package,
+    scope: toFulfil,
+  },
+  { label: 'Needs reconciliation', field: 'reconciliationCount', icon: Flag },
+];
+const filterFields = [
+  { key: 'orderState', label: 'Order state', options: ORDER_STATES },
+  { key: 'paymentState', label: 'Payment state', options: PAYMENT_STATES },
+  { key: 'fulfilmentState', label: 'Fulfilment state', options: FULFILMENT_STATES },
+  { key: 'reservationState', label: 'Reservation state', options: RESERVATION_STATES },
+  { key: 'reconciliationRequired', label: 'Reconciliation status', options: ['true', 'false'] },
+];
+const dateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const countFormat = new Intl.NumberFormat('en-IN');
+
+function filterLabel(key, value) {
+  if (key === 'reconciliationRequired') return value === 'true' ? 'Flagged' : 'Clear';
+  return orderLabel(value);
+}
+
+function validCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function Overview({ summary, loading, selectedScope, selectScope, reconciliationPath }) {
+  return (
+    <section className={styles.overview} aria-labelledby="orders-overview">
+      <div className={styles.overviewHead}>
+        <h2 id="orders-overview">Order overview</h2>
+        <span>Read-only monitoring</span>
+      </div>
+      <div className={styles.metrics} aria-busy={loading}>
+        {metrics.map(({ label, field, icon: Icon, scope }) => {
+          const value =
+            summary?.available && validCount(summary[field])
+              ? countFormat.format(summary[field])
+              : 'Unavailable';
+          const content = (
+            <>
+              <span className={styles.metricLabel}>
+                <Icon size={15} aria-hidden="true" />
+                {label}
+              </span>
+              {loading && !summary ? (
+                <span className={styles.metricSkeleton}>
+                  <span className={styles.srOnly}>Loading</span>
+                </span>
+              ) : (
+                <span className={styles.metricValue} data-unavailable={value === 'Unavailable'}>
+                  {value}
+                </span>
+              )}
+            </>
+          );
+          return scope ? (
+            <button
+              className={styles.metric}
+              key={field}
+              type="button"
+              aria-pressed={scope === selectedScope}
+              onClick={() => selectScope(scope)}
+            >
+              {content}
+            </button>
+          ) : (
+            <Link
+              className={styles.metric}
+              key={field}
+              to={reconciliationPath}
+              aria-label={`${label}, ${value}. Open reconciliation queue`}
+            >
+              {content}
+            </Link>
+          );
+        })}
+      </div>
+      <div className={styles.overviewFoot}>
+        <span>All authorized order records</span>
+        <Link to={reconciliationPath}>
+          Reconciliation queue <ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function FilterSelect({ field, value, onChange }) {
+  return (
+    <label className={styles.filterField}>
+      {field.label}
+      <select value={value} onChange={(event) => onChange(field.key, event.target.value)}>
+        <option value="">Any</option>
+        {field.options.map((option) => (
+          <option key={option} value={option}>
+            {filterLabel(field.key, option)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function OrdersTable({ items, regionLabel = 'Order records table' }) {
+  const adminPath = useAdminPath();
+  return (
+    <div className={styles.tableWrap} role="region" tabIndex={0} aria-label={regionLabel}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Order</th>
+            <th scope="col">Payment</th>
+            <th scope="col">Fulfilment</th>
+            <th scope="col" className={styles.amount}>
+              Total
+            </th>
+            <th scope="col" className={styles.attentionColumn}>
+              Attention
+            </th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((order) => {
+            const date = new Date(order.placedAt);
+            const recorded = order.placedAt && Number.isFinite(date.getTime());
+            const detailPath = adminPath(`/orders/${order.id}`);
+            // Short references are used only when unique among the visible order rows.
+            const prefix = order.id.slice(0, 8);
+            const suffix = order.id.slice(-4);
+            const unique =
+              items.filter(({ id }) => id.startsWith(prefix) && id.endsWith(suffix)).length === 1;
+            const total = validCount(order.totals?.payablePaise)
+              ? formatInrFromPaise(order.totals.payablePaise)
+              : 'Unavailable';
+            return (
+              <tr key={order.id}>
+                <th scope="row">
+                  <Link
+                    className={styles.orderLink}
+                    to={detailPath}
+                    title={order.id}
+                    aria-label={`Order ${order.id}`}
+                  >
+                    {unique ? `${prefix}…${suffix}` : order.id}
+                  </Link>
+                  <div className={styles.orderMeta}>
+                    {recorded ? (
+                      <time dateTime={date.toISOString()}>{dateFormat.format(date)}</time>
+                    ) : (
+                      'Date unavailable'
+                    )}
+                    {order.sandbox === true && <span>Sandbox only</span>}
+                  </div>
+                  <div className={styles.mobileOrderMeta}>
+                    <span>Total {total}</span>
+                    {order.reconciliationRequired === true && <ReconciliationIndicator required />}
+                  </div>
+                </th>
+                <td>
+                  <OrderStatus value={order.paymentState} tones={PAYMENT_STATE_TONE} />
+                </td>
+                <td>
+                  <OrderStatus value={order.fulfilmentState} tones={FULFILMENT_STATE_TONE} />
+                </td>
+                <td className={styles.amount}>{total}</td>
+                <td className={styles.attentionColumn}>
+                  <ReconciliationIndicator required={order.reconciliationRequired} />
+                </td>
+                <td>
+                  <Link
+                    className={styles.inspect}
+                    to={detailPath}
+                    aria-label={`Inspect order ${order.id}`}
+                  >
+                    <span className={styles.inspectLabel}>Inspect</span>{' '}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ExactOrderResult({ id, onClose }) {
+  const adapter = useOrdersAdapter();
+  const fetch = useCallback(
+    (signal) => adapter.listOrders({ id, page: 1, pageSize }, { signal }),
+    [adapter, id],
+  );
+  const { data, loading, error, reload } = useAsyncResource(fetch);
+  const notFound = /not found/i.test(error);
+  return (
+    <section className={styles.lookup} aria-labelledby="orders-lookup-result">
+      <div className={styles.sectionHead}>
+        <h3 id="orders-lookup-result">Order lookup</h3>
+        <button className={styles.button} type="button" onClick={onClose}>
+          Close lookup <X size={14} aria-hidden="true" />
+        </button>
+      </div>
+      {loading ? (
+        <LoadingState label="Finding order…" rows={1} />
+      ) : error && !notFound ? (
+        <OrderError message={error} onRetry={reload} />
+      ) : data?.items.length ? (
+        <OrdersTable items={data.items} regionLabel="Exact order result table" />
+      ) : (
+        <NoOrderResults lookup />
+      )}
+    </section>
+  );
+}
+
+function RecordsFooter({ meta, items, page, onPageChange, loading }) {
+  const total = validCount(meta?.totalItems) ? meta.totalItems : null;
+  const size = validCount(meta?.pageSize) && meta.pageSize > 0 ? meta.pageSize : pageSize;
+  const start = (page - 1) * size + 1;
+  return (
+    <footer className={styles.recordsFoot}>
+      <span>
+        {loading
+          ? 'Loading records…'
+          : !items.length
+            ? total === 0
+              ? 'Showing 0 orders'
+              : 'No results on this page'
+            : `Showing ${start}–${start + items.length - 1}${total === null ? '' : ` of ${countFormat.format(total)}`} orders`}
+      </span>
+      <nav aria-label="Order pagination">
+        <button
+          type="button"
+          className={styles.button}
+          disabled={loading || page <= 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          Previous
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={loading || !meta?.hasNextPage}
+          onClick={() => onPageChange(page + 1)}
+        >
+          Next
+        </button>
+      </nav>
+    </footer>
+  );
+}
 
 export default function OrdersPage() {
-  const ordersAdapter = useOrdersAdapter();
+  const adapter = useOrdersAdapter();
   const adminPath = useAdminPath();
-
-  const [idInput, setIdInput] = useState('');
-  const [appliedId, setAppliedId] = useState('');
-  const [orderState, setOrderState] = useState('');
-  const [paymentState, setPaymentState] = useState('');
-  const [fulfilmentState, setFulfilmentState] = useState('');
-  const [reservationState, setReservationState] = useState('');
-  const [reconciliationRequired, setReconciliationRequired] = useState('');
-  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState({ filters: emptyScope, page: 1 });
+  const [input, setInput] = useState('');
+  const [lookup, setLookup] = useState(null);
+  const [validationError, setValidationError] = useState(false);
+  const lookupInput = useRef(null);
 
   useEffect(() => {
-    document.title = adminPageTitle('Orders Monitoring');
+    document.title = adminPageTitle('Orders');
   }, []);
 
   const fetchSummary = useCallback(
+    (signal) => adapter.getOrderSummaryCounts({ signal }),
+    [adapter],
+  );
+  const summary = useAsyncResource(fetchSummary);
+  const fetchRecords = useCallback(
     async (signal) => {
       try {
-        return await ordersAdapter.getOrderSummaryCounts({ signal });
-      } catch (err) {
-        if (err?.name === 'AbortError') throw err;
-        return {
-          available: false,
-          unavailableReason: err?.message || 'Unable to load order summary metrics.',
-          totalOrders: null,
-          awaitingPaymentCount: null,
-          awaitingFulfilmentCount: null,
-          reconciliationCount: null,
-        };
+        const result = await adapter.listOrders(
+          { ...query.filters, page: query.page, pageSize },
+          { signal },
+        );
+        return { query, result };
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return { query, error: error?.message || 'Unable to load orders.' };
       }
     },
-    [ordersAdapter],
+    [adapter, query],
   );
-
-  const { data: summary, reload: reloadSummary } = useAsyncResource(fetchSummary, null);
-
-  const fetchOrders = useCallback(
-    (signal) =>
-      ordersAdapter.listOrders(
-        {
-          id: appliedId,
-          orderState,
-          paymentState,
-          fulfilmentState,
-          reservationState,
-          reconciliationRequired,
-          page,
-          pageSize: 12,
-        },
-        { signal },
-      ),
-    [
-      ordersAdapter,
-      appliedId,
-      orderState,
-      paymentState,
-      fulfilmentState,
-      reservationState,
-      reconciliationRequired,
-      page,
-    ],
+  const records = useAsyncResource(fetchRecords);
+  const current = records.data?.query === query ? records.data : null;
+  const loading = records.loading || !current;
+  const items = current?.result?.items ?? [];
+  const selectedScope = scopes.find(({ filters }) =>
+    Object.keys(emptyScope).every((key) => (filters[key] ?? '') === query.filters[key]),
   );
+  const activeFields = filterFields.filter(({ key }) => query.filters[key]);
 
-  const {
-    data: result,
-    loading,
-    error,
-    reload: reloadOrders,
-  } = useAsyncResource(fetchOrders, { items: [], meta: null });
+  function applyFilters(filters) {
+    setQuery((previous) =>
+      previous.page === 1 &&
+      Object.keys(filters).every((key) => previous.filters[key] === filters[key])
+        ? previous
+        : { filters, page: 1 },
+    );
+  }
 
-  const handleRefresh = () => {
-    reloadSummary();
-    reloadOrders();
-  };
+  function selectScope(scope) {
+    applyFilters({ ...emptyScope, ...scope.filters });
+  }
+  function changeFilter(key, value) {
+    applyFilters({ ...query.filters, [key]: value });
+  }
+  function clearFilters() {
+    selectScope(allOrders);
+  }
+  function refresh() {
+    records.reload();
+    summary.reload();
+  }
 
-  const handleLookupSubmit = (e) => {
-    e.preventDefault();
-    setAppliedId(idInput.trim());
-    setPage(1);
-  };
-
-  const clearAllFilters = () => {
-    setIdInput('');
-    setAppliedId('');
-    setOrderState('');
-    setPaymentState('');
-    setFulfilmentState('');
-    setReservationState('');
-    setReconciliationRequired('');
-    setPage(1);
-  };
-
-  const hasFilters = Boolean(
-    appliedId ||
-    orderState ||
-    paymentState ||
-    fulfilmentState ||
-    reservationState ||
-    reconciliationRequired,
-  );
-
-  const isStorageUnavailable = Boolean(
-    error && (/unavailable|503|commerce write/i.test(error) || summary?.available === false),
-  );
+  function submitLookup(event) {
+    event.preventDefault();
+    const id = input.trim();
+    if (!isValidOrderUuid(id)) {
+      setValidationError(true);
+      lookupInput.current?.focus();
+      return;
+    }
+    setValidationError(false);
+    setLookup({ id, request: (lookup?.request ?? 0) + 1 });
+  }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="Phase 17 Read-Only Monitoring"
-        title="Orders Monitoring Queue"
-        description="Read-only operational monitoring of transactional orders, payment status, inventory reservations, and reconciliation flags. Customer PII is omitted from list views."
-        actions={
-          <div className={ui.rowActions}>
-            <Link to={adminPath('/reconciliation')} className={ui.btnSecondary}>
-              Reconciliation Queue
-            </Link>
-            <button type="button" className={ui.btnSecondary} onClick={handleRefresh}>
-              <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
-              <span>Refresh</span>
-            </button>
-          </div>
-        }
+    <div className={styles.studio}>
+      <header className={styles.header}>
+        <div>
+          <p className={styles.eyebrow}>AYRA / OPERATIONS</p>
+          <h1>Orders.</h1>
+          <p className={styles.subtitle}>Monitor orders, payments and fulfilment in one place.</p>
+        </div>
+        <RefreshOrders busy={summary.loading || loading} onClick={refresh} />
+      </header>
+
+      <Overview
+        summary={summary.error ? null : summary.data}
+        loading={summary.loading}
+        selectedScope={selectedScope}
+        selectScope={selectScope}
+        reconciliationPath={adminPath('/reconciliation')}
       />
+      <OperationsNotice />
 
-      <NoticeBanner tone="info" title="Commercial Operations Blocked">
-        Live commercial order placement, payment capture, shipping, cancellations, and refunds
-        remain blocked pending business policy approval. Controls remain strictly read-only.
-      </NoticeBanner>
-
-      <section className={ui.strip} aria-label="Operational order summary">
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Total Recorded Orders</div>
-          <div className={ui.stripValue}>
-            {summary?.available ? summary.totalOrders : 'Unavailable'}
-          </div>
-          <div className={ui.stripNote}>
-            {summary?.available
-              ? 'Authoritative server total across prepared storage'
-              : 'Awaiting prepared replica-set commerce storage'}
-          </div>
-        </div>
-
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Awaiting Payment</div>
-          <div className={ui.stripValue}>
-            {summary?.available ? summary.awaitingPaymentCount : 'Unavailable'}
-          </div>
-          <div className={ui.stripNote}>orderState: awaiting_payment</div>
-        </div>
-
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Awaiting Fulfilment</div>
-          <div className={ui.stripValue}>
-            {summary?.available ? summary.awaitingFulfilmentCount : 'Unavailable'}
-          </div>
-          <div className={ui.stripNote}>confirmed · fulfilmentState: unfulfilled</div>
-        </div>
-
-        <div className={ui.stripItem}>
-          <div className={ui.stripLabel}>Reconciliation Required</div>
-          <div className={ui.stripValue}>
-            {summary?.available ? summary.reconciliationCount : 'Unavailable'}
-          </div>
-          <div className={ui.stripNote}>
-            <Link to={adminPath('/reconciliation')} className={ui.inlineActionLink}>
-              Inspect flagged orders
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section className={ui.panel}>
-        <div className={ui.panelHead}>
-          <form onSubmit={handleLookupSubmit} className={ui.filterBar} style={{ flex: 1 }}>
-            <input
-              type="search"
-              className={ui.input}
-              aria-label="Exact Order UUID lookup"
-              placeholder="Exact Order UUID"
-              value={idInput}
-              onChange={(e) => setIdInput(e.target.value)}
-            />
-            <button type="submit" className={`${ui.btnSecondary} ${ui.btnSm}`}>
-              Find Order
+      <section className={styles.records} aria-labelledby="order-records">
+        <div className={styles.scopeBar} role="group" aria-label="Order status shortcuts">
+          {scopes.map((scope) => (
+            <button
+              className={styles.scopeButton}
+              type="button"
+              key={scope.label}
+              aria-pressed={selectedScope === scope}
+              onClick={() => selectScope(scope)}
+            >
+              {scope.label}
             </button>
-
-            <select
-              className={ui.select}
-              aria-label="Filter by order state"
-              value={orderState}
-              onChange={(e) => {
-                setOrderState(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All Order States</option>
-              {ORDER_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={ui.select}
-              aria-label="Filter by payment state"
-              value={paymentState}
-              onChange={(e) => {
-                setPaymentState(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All Payment States</option>
-              {PAYMENT_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={ui.select}
-              aria-label="Filter by fulfilment state"
-              value={fulfilmentState}
-              onChange={(e) => {
-                setFulfilmentState(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All Fulfilment</option>
-              {FULFILMENT_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={ui.select}
-              aria-label="Filter by reservation state"
-              value={reservationState}
-              onChange={(e) => {
-                setReservationState(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All Reservations</option>
-              {RESERVATION_STATES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className={ui.select}
-              aria-label="Filter by reconciliation status"
-              value={reconciliationRequired}
-              onChange={(e) => {
-                setReconciliationRequired(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All Reconciliation</option>
-              <option value="true">Reconciliation Required</option>
-              <option value="false">Clear (No Flag)</option>
-            </select>
-
-            {hasFilters || idInput ? (
-              <button
-                type="button"
-                className={`${ui.btnSecondary} ${ui.btnSm}`}
-                onClick={clearAllFilters}
-              >
-                Clear Filters
-              </button>
-            ) : null}
-          </form>
-
-          <span className={ui.subtext}>
-            {error ? (
-              'Read unavailable'
-            ) : (
-              <>
-                <strong className="tabular">{result.meta?.totalItems ?? 0}</strong> orders
-              </>
-            )}
-          </span>
+          ))}
         </div>
-
-        {loading ? <LoadingState variant="table" label="Loading orders ledger…" /> : null}
-
-        {!loading && error && isStorageUnavailable ? (
-          <div className={ui.panelBody}>
-            <NoticeBanner
-              tone="warning"
-              title="Transactional Commerce Storage Unavailable (HTTP 503)"
+        <div className={styles.toolbar}>
+          <form className={styles.searchForm} onSubmit={submitLookup} noValidate>
+            <label className={styles.searchBox}>
+              <Search size={16} aria-hidden="true" />
+              <span className={styles.srOnly}>Order ID</span>
+              <input
+                ref={lookupInput}
+                type="search"
+                placeholder="Find by order ID…"
+                value={input}
+                aria-invalid={validationError || undefined}
+                aria-describedby="order-id-help"
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  setValidationError(false);
+                }}
+              />
+            </label>
+            <button className={styles.button} type="submit">
+              Find order
+            </button>
+            <small
+              id="order-id-help"
+              className={validationError ? styles.validation : styles.searchHelp}
+              role={validationError ? 'alert' : undefined}
             >
-              {error.replace(/\.?$/, '.')} This indicates commerce storage or indexes are
-              unprepared—not an empty order queue.
-            </NoticeBanner>
-            <div style={{ marginTop: '0.75rem' }}>
-              <button type="button" className={ui.btnSecondary} onClick={handleRefresh}>
-                Retry Storage Probe
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {!loading && error && !isStorageUnavailable ? (
-          <ErrorState message={error} onRetry={handleRefresh} />
-        ) : null}
-
-        {!loading && !error && result.items.length === 0 ? (
-          <EmptyState
-            title={hasFilters ? 'No orders match current filters' : 'No recorded orders yet'}
-            description={
-              hasFilters
-                ? 'Adjust exact order UUID lookup or lifecycle state filters.'
-                : 'Authorized order read succeeded cleanly against prepared storage with zero orders.'
-            }
-            action={
-              hasFilters ? (
-                <button
-                  type="button"
-                  className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  onClick={clearAllFilters}
-                >
-                  Clear Filters
-                </button>
-              ) : null
-            }
+              {validationError ? 'Enter a valid full order UUID.' : 'Use the full order UUID.'}
+            </small>
+          </form>
+          <FilterSelect
+            field={filterFields[1]}
+            value={query.filters.paymentState}
+            onChange={changeFilter}
           />
-        ) : null}
-
-        {!loading && !error && result.items.length > 0 ? (
-          <>
-            <div
-              className={ui.tableWrap}
-              tabIndex={0}
-              role="region"
-              aria-label="Orders monitoring queue table"
-            >
-              <table className={ui.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Order ID</th>
-                    <th scope="col">Placed At</th>
-                    <th scope="col">Order State</th>
-                    <th scope="col">Payment</th>
-                    <th scope="col">Reservation</th>
-                    <th scope="col">Fulfilment</th>
-                    <th scope="col">Reconciliation</th>
-                    <th scope="col">Payable (INR)</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.items.map((order) => (
-                    <tr key={order.id}>
-                      <td>
-                        <Link to={adminPath(`/orders/${order.id}`)}>
-                          <code>{order.id}</code>
-                        </Link>
-                        {order.sandbox ? (
-                          <div className={ui.subtext}>
-                            <Badge tone="neutral">Sandbox Record</Badge>
-                          </div>
-                        ) : null}
-                      </td>
-                      <td className={ui.subtext} style={{ whiteSpace: 'nowrap' }}>
-                        {formatOrderTimestamp(order.placedAt)}
-                      </td>
-                      <td>
-                        <Badge tone={ORDER_STATE_TONE[order.orderState] || 'neutral'}>
-                          {order.orderState}
-                        </Badge>
-                      </td>
-                      <td>
-                        <Badge tone={PAYMENT_STATE_TONE[order.paymentState] || 'neutral'}>
-                          {order.paymentState}
-                        </Badge>
-                      </td>
-                      <td>
-                        <Badge tone={RESERVATION_STATE_TONE[order.reservationState] || 'neutral'}>
-                          {order.reservationState}
-                        </Badge>
-                      </td>
-                      <td>
-                        <Badge tone={FULFILMENT_STATE_TONE[order.fulfilmentState] || 'neutral'}>
-                          {order.fulfilmentState}
-                        </Badge>
-                        {order.refundState === 'requested' ? (
-                          <div className={ui.subtext}>
-                            <Badge tone="info">refund requested</Badge>
-                          </div>
-                        ) : null}
-                      </td>
-                      <td>
-                        {order.reconciliationRequired ? (
-                          <Badge tone="warning">Required</Badge>
-                        ) : (
-                          <span className={ui.subtext}>Clear</span>
-                        )}
-                      </td>
-                      <td className="tabular" style={{ whiteSpace: 'nowrap' }}>
-                        {order.totals?.payablePaise !== null &&
-                        order.totals?.payablePaise !== undefined
-                          ? formatInrFromPaise(order.totals.payablePaise)
-                          : 'Unavailable'}
-                      </td>
-                      <td>
-                        <Link
-                          to={adminPath(`/orders/${order.id}`)}
-                          className={`${ui.btnSecondary} ${ui.btnSm}`}
-                        >
-                          Inspect
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <details
+            className={styles.filters}
+            onToggle={(event) => {
+              if (!event.currentTarget.open) return;
+              const panel = event.currentTarget.querySelector('div');
+              if (panel.getBoundingClientRect().bottom > window.innerHeight) {
+                panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary').focus();
+              }
+            }}
+          >
+            <summary className={styles.button}>
+              <SlidersHorizontal size={15} aria-hidden="true" /> Filters{' '}
+              <ChevronDown size={13} aria-hidden="true" />
+            </summary>
+            <div className={styles.filterPanel}>
+              {filterFields
+                .filter(({ key }) => key !== 'paymentState')
+                .map((field) => (
+                  <FilterSelect
+                    key={field.key}
+                    field={field}
+                    value={query.filters[field.key]}
+                    onChange={changeFilter}
+                  />
+                ))}
             </div>
-            <Pagination meta={result.meta} onPageChange={(next) => setPage(next)} />
-          </>
-        ) : null}
+          </details>
+        </div>
+        {activeFields.length > 0 && (
+          <div className={styles.chips} aria-label="Active filters">
+            {activeFields.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                className={styles.chip}
+                aria-label={`Remove ${label} filter`}
+                onClick={() => changeFilter(key, '')}
+              >
+                {label} · {filterLabel(key, query.filters[key])}
+                <X size={12} aria-hidden="true" />
+              </button>
+            ))}
+            <button type="button" className={styles.textButton} onClick={clearFilters}>
+              Clear filters
+            </button>
+          </div>
+        )}
+        {lookup && (
+          <ExactOrderResult
+            key={lookup.request}
+            id={lookup.id}
+            onClose={() => {
+              setLookup(null);
+              lookupInput.current?.focus();
+            }}
+          />
+        )}
+
+        <div className={styles.sectionHead}>
+          <h2 id="order-records">Order records</h2>
+        </div>
+        <div aria-busy={loading}>
+          {loading ? (
+            <LoadingState label="Loading order records…" rows={5} />
+          ) : current?.error ? (
+            <OrderError message={current.error} onRetry={refresh} />
+          ) : items.length ? (
+            <OrdersTable items={items} />
+          ) : (
+            <NoOrderResults
+              filtered={activeFields.length > 0}
+              onClear={clearFilters}
+              onRefresh={refresh}
+            />
+          )}
+        </div>
+        {!current?.error && (
+          <RecordsFooter
+            meta={current?.result?.meta}
+            items={items}
+            page={query.page}
+            loading={loading}
+            onPageChange={(page) => setQuery({ ...query, page })}
+          />
+        )}
       </section>
-    </>
+      <p className={styles.privacy}>Customer information protected · Read-only monitoring</p>
+    </div>
   );
 }

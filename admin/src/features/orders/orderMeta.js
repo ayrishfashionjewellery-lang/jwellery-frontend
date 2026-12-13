@@ -40,3 +40,9 @@ export function formatMoneyOrUnknown(paise, formatInrFromPaise) {
   }
   return formatInrFromPaise(paise);
 }
+
+export function orderLabel(value) {
+  if (typeof value !== 'string' || !value) return 'Unavailable';
+  const label = value.replaceAll('_', ' ');
+  return label[0].toUpperCase() + label.slice(1);
+}

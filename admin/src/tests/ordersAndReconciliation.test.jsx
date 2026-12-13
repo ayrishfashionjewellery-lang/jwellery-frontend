@@ -197,15 +197,16 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
 
     renderRoute('/orders', { ordersAdapter: adapter });
 
-    expect(await screen.findByText(ORDER_ID_1)).toBeInTheDocument();
-    expect(screen.getByText(ORDER_ID_2)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: `Order ${ORDER_ID_1}` })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: `Order ${ORDER_ID_2}` })).toBeInTheDocument();
     expect(screen.getAllByText('₹4,700').length).toBeGreaterThanOrEqual(2);
 
     // Filter by cancelled -> empty 200 result
-    await user.selectOptions(screen.getByLabelText('Filter by order state'), 'cancelled');
-    expect(await screen.findByText(/No orders match current filters/i)).toBeInTheDocument();
-    await user.click(screen.getAllByRole('button', { name: 'Clear Filters' })[0]);
-    expect(await screen.findByText(ORDER_ID_1)).toBeInTheDocument();
+    await user.click(screen.getByText('Filters', { selector: 'summary' }));
+    await user.selectOptions(screen.getByLabelText('Order state', { exact: true }), 'cancelled');
+    expect(await screen.findByText(/No orders match your filters/i)).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
+    expect(await screen.findByRole('link', { name: `Order ${ORDER_ID_1}` })).toBeInTheDocument();
 
     // Verify 503 state is distinct from empty 200 queue
     renderRoute('/orders', {
@@ -220,10 +221,8 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
         ),
       },
     });
-    expect(
-      await screen.findByText(/Transactional Commerce Storage Unavailable \(HTTP 503\)/i),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/No recorded orders yet/i)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Order monitoring unavailable/i)).toBeInTheDocument();
+    expect(screen.queryByText(/No orders recorded yet/i)).not.toBeInTheDocument();
   });
 
   it('renders immutable snapshots, INR totals (preserving nulls), reservation, audit, and zero PII/mutations on OrderDetail', async () => {
@@ -270,9 +269,10 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
 
     renderRoute(`/orders/${ORDER_ID_2}`, { ordersAdapter: adapter });
 
-    expect(await screen.findByText('Aurelia Solitaire Ring')).toBeInTheDocument();
-    expect(screen.getByText('₹2,250')).toBeInTheDocument();
+    expect((await screen.findAllByText('Aurelia Solitaire Ring'))[0]).toBeVisible();
+    expect(screen.getByText(/× ₹2,250/)).toBeInTheDocument();
     expect(screen.getAllByText('₹4,500').length).toBeGreaterThan(0);
+    await userEvent.setup().click(screen.getByText('Payment information', { selector: 'h2' }));
     expect(screen.getAllByText('Unavailable / Pending').length).toBeGreaterThanOrEqual(4);
     expect(screen.getAllByText(/payment-after-reservation/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/no funds have been returned/i)).toBeInTheDocument();

@@ -78,7 +78,7 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
 
     renderRoute('/orders');
     expect(
-      await screen.findByText(/Transactional Commerce Storage Unavailable/i),
+      await screen.findByRole('heading', { name: 'Order monitoring unavailable' }),
     ).toBeInTheDocument();
 
     renderRoute('/customers');

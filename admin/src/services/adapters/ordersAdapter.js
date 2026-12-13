@@ -126,10 +126,10 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         ]);
         return {
           available: true,
-          totalOrders: allRes?.meta?.totalItems ?? 0,
-          awaitingPaymentCount: awaitingRes?.meta?.totalItems ?? 0,
-          awaitingFulfilmentCount: unfulfilledRes?.meta?.totalItems ?? 0,
-          reconciliationCount: reconRes?.meta?.totalItems ?? 0,
+          totalOrders: allRes?.meta?.totalItems ?? null,
+          awaitingPaymentCount: awaitingRes?.meta?.totalItems ?? null,
+          awaitingFulfilmentCount: unfulfilledRes?.meta?.totalItems ?? null,
+          reconciliationCount: reconRes?.meta?.totalItems ?? null,
         };
       } catch (err) {
         if (err?.name === 'AbortError') throw err;
@@ -208,7 +208,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       const res = await apiClient.get(`/admin/orders?${sp.toString()}`, { signal });
       return {
         items: res?.data?.items || [],
-        meta: res?.meta || { page, pageSize, totalItems: 0, totalPages: 1, hasNextPage: false },
+        meta: res?.meta ?? null,
       };
     },
 

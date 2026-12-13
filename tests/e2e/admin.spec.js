@@ -211,9 +211,7 @@ test.describe('AYRA administrator operations console', () => {
     await openNavigationIfMobile(page);
     await page.getByRole('link', { name: /Orders/i }).click();
     await expect(page).toHaveURL(/\/admin\/orders$/);
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Orders Monitoring Queue' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Orders.' })).toBeVisible();
     await expect(page.getByText(/Unavailable/i).first()).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
 
