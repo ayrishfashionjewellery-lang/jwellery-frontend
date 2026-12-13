@@ -237,7 +237,11 @@ function sanitizeProductBody(input, { isNew, existingProduct } = {}) {
   return body;
 }
 
-async function fetchAllAdminPages(apiClient, basePath, { signal, status, maxPages = 6 } = {}) {
+async function fetchAllAdminPages(
+  apiClient,
+  basePath,
+  { signal, status, maxPages = 6, complete = false } = {},
+) {
   const items = [];
   let page = 1;
   let lastMeta = { page: 1, pageSize: 48, totalItems: 0, totalPages: 1, hasNextPage: false };
@@ -246,6 +250,12 @@ async function fetchAllAdminPages(apiClient, basePath, { signal, status, maxPage
     const sp = new URLSearchParams({ page: String(page), pageSize: '48' });
     if (status) sp.set('status', status);
     const res = await apiClient.get(`${basePath}?${sp.toString()}`, { signal });
+    if (
+      complete &&
+      (!Array.isArray(res?.data?.items) || !Number.isSafeInteger(res?.meta?.totalItems))
+    ) {
+      throw new Error('The catalogue response is incomplete. Try again.');
+    }
     const pageItems = res?.data?.items || [];
     items.push(...pageItems);
     lastMeta = res?.meta || lastMeta;
@@ -253,6 +263,9 @@ async function fetchAllAdminPages(apiClient, basePath, { signal, status, maxPage
     page += 1;
   }
 
+  if (complete && (lastMeta.hasNextPage || lastMeta.totalItems !== items.length)) {
+    throw new Error('The catalogue totals are incomplete. Try again.');
+  }
   return { items, meta: lastMeta };
 }
 
@@ -693,27 +706,55 @@ export function createApiCatalogueAdapter(apiClient) {
       };
     },
 
-    async listCategories({ q = '', status = '' } = {}, { signal } = {}) {
+    async getPublishedCategoryCounts({ signal } = {}) {
+      const { items, meta } = await fetchAllAdminPages(apiClient, '/products', {
+        signal,
+        complete: true,
+      });
+      const byCategory = new Map();
+      const seen = new Set();
+      for (const row of items) {
+        if (!row.id || seen.has(row.id) || !row.category?.slug) {
+          throw new Error('Published product totals could not be verified.');
+        }
+        seen.add(row.id);
+        const category = row.category.slug;
+        byCategory.set(category, (byCategory.get(category) ?? 0) + 1);
+        if (row.subcategory?.slug) {
+          const key = category + '/' + row.subcategory.slug;
+          byCategory.set(key, (byCategory.get(key) ?? 0) + 1);
+        }
+      }
+      return { total: meta.totalItems, byCategory };
+    },
+
+    async listCategories({ q = '', status = '' } = {}, { signal, requireComplete = false } = {}) {
       const { items: rawRoots } = await fetchAllAdminPages(apiClient, '/admin/categories', {
         signal,
+        complete: requireComplete,
         status: status || undefined,
       });
       const roots = rawRoots.map((row) => normalizeTaxonomyRow(row, null));
 
       // Fetch scoped subcategories under all root categories
       const allRootCandidates = status
-        ? (await fetchAllAdminPages(apiClient, '/admin/categories', { signal })).items
+        ? (
+            await fetchAllAdminPages(apiClient, '/admin/categories', {
+              signal,
+              complete: requireComplete,
+            })
+          ).items
         : rawRoots;
       const subBatches = await Promise.all(
         allRootCandidates.map((root) =>
           fetchAllAdminPages(
             apiClient,
             `/admin/categories/${encodeURIComponent(root.slug)}/subcategories`,
-            { signal, status: status || undefined },
+            { signal, status: status || undefined, complete: requireComplete },
           )
             .then((res) => res.items.map((sub) => normalizeTaxonomyRow(sub, root.slug)))
             .catch((err) => {
-              if (err?.name === 'AbortError') throw err;
+              if (requireComplete || err?.name === 'AbortError') throw err;
               return [];
             }),
         ),
@@ -754,10 +795,23 @@ export function createApiCatalogueAdapter(apiClient) {
         const res = await apiClient.post(basePath, body);
         let record = parentSlug ? res?.data?.subcategory || {} : res?.data?.category || {};
         if (input.status === 'active' && record.status !== 'active') {
-          const patchRes = await apiClient.patch(`${basePath}/${encodeURIComponent(record.slug)}`, {
-            status: 'active',
-          });
-          record = (parentSlug ? patchRes?.data?.subcategory : patchRes?.data?.category) || record;
+          try {
+            const patchRes = await apiClient.patch(
+              `${basePath}/${encodeURIComponent(record.slug)}`,
+              {
+                status: 'active',
+              },
+            );
+            record =
+              (parentSlug ? patchRes?.data?.subcategory : patchRes?.data?.category) || record;
+          } catch (error) {
+            const reason = error?.message || 'Try again from the draft.';
+            const publicationError = new Error(`Saved as draft. Could not publish: ${reason}`, {
+              cause: error,
+            });
+            publicationError.savedDraft = normalizeTaxonomyRow(record, parentSlug || null);
+            throw publicationError;
+          }
         }
         return {
           category: normalizeTaxonomyRow(record, parentSlug || null),

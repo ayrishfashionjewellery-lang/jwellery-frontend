@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import Badge from '../../components/ui/Badge.jsx';
 import { ConfirmDialog, Modal } from '../../components/ui/Modal.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import PageHeader from '../../components/ui/PageHeader.jsx';
-import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
 import ui from '../../styles/adminUi.module.css';
 import { isValidHttpsImageUrl, isValidSlug, toKebabSlug } from '../../utils/formatters.js';
 
+import CategoryWorkspace, { CategoriesHeader } from './CategoryWorkspace.jsx';
+import styles from './CategoriesPage.module.css';
+
 export default function CategoriesPage() {
   const adapter = useCatalogueAdapter();
-  const [q, setQ] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
   const [notice, setNotice] = useState(null);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -23,6 +21,9 @@ export default function CategoriesPage() {
   const [draft, setDraft] = useState(null);
   const [draftError, setDraftError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [categoryType, setCategoryType] = useState('root');
   const [archiveTarget, setArchiveTarget] = useState(null);
 
   useEffect(() => {
@@ -30,8 +31,8 @@ export default function CategoriesPage() {
   }, []);
 
   const fetchCategories = useCallback(
-    (signal) => adapter.listCategories({ q, status: statusFilter }, { signal }),
-    [adapter, q, statusFilter],
+    (signal) => adapter.listCategories({}, { signal, requireComplete: true }),
+    [adapter],
   );
   const {
     data: items,
@@ -40,11 +41,20 @@ export default function CategoriesPage() {
     reload: loadCategories,
   } = useAsyncResource(fetchCategories, []);
 
-  const roots = items.filter((c) => !c.parentId);
-  const getChildren = (parentId) => items.filter((c) => c.parentId === parentId);
-  const orphanSubs = items.filter((c) => c.parentId && !roots.some((r) => r.id === c.parentId));
+  const fetchCounts = useCallback(
+    (signal) => adapter.getPublishedCategoryCounts?.({ signal }) ?? null,
+    [adapter],
+  );
+  const { data: counts, error: countError, reload: loadCounts } = useAsyncResource(fetchCounts);
+  const reload = () => {
+    loadCategories();
+    loadCounts();
+  };
+  const roots = items.filter((row) => !row.parentId && row.status !== 'archived');
 
-  const openCreate = () => {
+  const openCreate = (parent) => {
+    setCategoryType(parent ? 'sub' : 'root');
+    setSlugEdited(false);
     setIsNew(true);
     setEditingRecord(null);
     setDraftError('');
@@ -52,7 +62,7 @@ export default function CategoriesPage() {
       id: '',
       name: '',
       slug: '',
-      parentId: '',
+      parentId: parent?.id || '',
       description: '',
       sortOrder: 0,
       imageUrl: '',
@@ -63,6 +73,8 @@ export default function CategoriesPage() {
   };
 
   const openEdit = (cat) => {
+    setCategoryType(cat.parentId ? 'sub' : 'root');
+    setSlugEdited(true);
     setIsNew(false);
     setEditingRecord(cat);
     setDraftError('');
@@ -88,6 +100,10 @@ export default function CategoriesPage() {
       setDraftError('Category name is required.');
       return;
     }
+    if (categoryType === 'sub' && !draft.parentId) {
+      setDraftError('Choose a parent category.');
+      return;
+    }
     if (!isValidSlug(draft.slug.trim())) {
       setDraftError('Slug must use lowercase letters, numbers, and hyphens only.');
       return;
@@ -104,6 +120,19 @@ export default function CategoriesPage() {
 
     try {
       setSaving(true);
+      const previousImages = editingRecord?.images ?? [];
+      const firstImage = previousImages[0];
+      const imageUrl = draft.imageUrl.trim();
+      const images = imageUrl
+        ? [
+            {
+              url: imageUrl,
+              alt: draft.imageAlt.trim() || draft.name.trim(),
+              role: firstImage?.role || 'primary',
+            },
+            ...previousImages.slice(1),
+          ]
+        : previousImages.slice(1);
       const payload = {
         id: draft.id,
         name: draft.name.trim(),
@@ -112,15 +141,7 @@ export default function CategoriesPage() {
         parentSlug: draft.parentId || null,
         description: draft.description.trim(),
         sortOrder: sortInt,
-        images: draft.imageUrl.trim()
-          ? [
-              {
-                url: draft.imageUrl.trim(),
-                alt: draft.imageAlt.trim() || draft.name.trim(),
-                role: 'primary',
-              },
-            ]
-          : [],
+        images,
         status: draft.status,
       };
       const res = await adapter.saveCategory(payload, { isNew, existingCategory: editingRecord });
@@ -131,8 +152,12 @@ export default function CategoriesPage() {
           ? `Preview Action: Category "${payload.name}" updated locally only.`
           : `Saved category "${payload.name}".`,
       });
-      loadCategories();
+      reload();
     } catch (err) {
+      if (err?.savedDraft?.id) {
+        openEdit(err.savedDraft);
+        reload();
+      }
       setDraftError(err?.message || 'Unable to save category.');
     } finally {
       setSaving(false);
@@ -140,7 +165,8 @@ export default function CategoriesPage() {
   };
 
   const handleConfirmArchive = async () => {
-    if (!archiveTarget) return;
+    if (!archiveTarget || archiving) return;
+    setArchiving(true);
     try {
       const res = await adapter.archiveCategory(archiveTarget.id, {
         parentSlug: archiveTarget.parentSlug || archiveTarget.parentId || '',
@@ -152,247 +178,189 @@ export default function CategoriesPage() {
           : `Archived "${archiveTarget.name}".`,
       });
       setArchiveTarget(null);
-      loadCategories();
+      reload();
     } catch (err) {
       setNotice({ tone: 'error', text: err?.message || 'Unable to archive category.' });
       setArchiveTarget(null);
+    } finally {
+      setArchiving(false);
     }
   };
 
-  const orderedRows = [...roots.flatMap((r) => [r, ...getChildren(r.id)]), ...orphanSubs];
-
   return (
-    <>
-      <PageHeader
-        eyebrow="Phase 14 Category Hierarchy"
-        title="Categories &amp; Subcategories"
-        description="Enforces strict two-level hierarchy: root categories (parentId: null) and scoped direct subcategories."
-        actions={
-          <button type="button" className={ui.btn} onClick={openCreate}>
-            Add Category
-          </button>
-        }
-      />
-
-      {notice ? (
+    <div className={styles.workspace}>
+      <CategoriesHeader onAdd={openCreate} />
+      {notice && (
         <NoticeBanner tone={notice.tone} onDismiss={() => setNotice(null)}>
           {notice.text}
         </NoticeBanner>
-      ) : null}
-
-      <section className={ui.panel}>
-        <div className={ui.panelHead}>
-          <div className={ui.filterBar}>
-            <input
-              type="search"
-              className={ui.input}
-              aria-label="Search categories"
-              placeholder="Search name or slug…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <select
-              className={ui.select}
-              aria-label="Filter categories by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="">All Statuses</option>
-              <option value="active">active</option>
-              <option value="draft">draft</option>
-              <option value="archived">archived</option>
-            </select>
-          </div>
-          <span className={ui.subtext}>{orderedRows.length} entries</span>
-        </div>
-
-        {loading ? <LoadingState variant="table" label="Loading category hierarchy…" /> : null}
-        {!loading && error ? <ErrorState message={error} onRetry={loadCategories} /> : null}
-        {!loading && !error && orderedRows.length === 0 ? (
-          <EmptyState title="No categories match filters" />
-        ) : null}
-
-        {!loading && !error && orderedRows.length > 0 ? (
-          <div
-            className={ui.tableWrap}
-            tabIndex={0}
-            role="region"
-            aria-label="Categories hierarchy table"
-          >
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Category / Hierarchy</th>
-                  <th scope="col">Slug</th>
-                  <th scope="col">Level</th>
-                  <th scope="col">Order</th>
-                  <th scope="col">Media Ref</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orderedRows.map((cat) => (
-                  <tr key={cat.id}>
-                    <td style={{ paddingInlineStart: cat.parentId ? '2rem' : undefined }}>
-                      <strong>{cat.parentId ? `↳ ${cat.name}` : cat.name}</strong>
-                      {cat.description ? <div className={ui.subtext}>{cat.description}</div> : null}
-                    </td>
-                    <td>
-                      <code>{cat.slug}</code>
-                    </td>
-                    <td>{cat.parentId ? 'Subcategory' : 'Root Category'}</td>
-                    <td className="tabular">{cat.sortOrder}</td>
-                    <td>{cat.images?.length ? `${cat.images.length} ref` : 'None'}</td>
-                    <td>
-                      <Badge
-                        tone={
-                          cat.status === 'active'
-                            ? 'success'
-                            : cat.status === 'draft'
-                              ? 'info'
-                              : 'error'
-                        }
-                      >
-                        {cat.status}
-                      </Badge>
-                    </td>
-                    <td>
-                      <div className={ui.rowActions}>
-                        <button
-                          type="button"
-                          className={`${ui.btnSecondary} ${ui.btnSm}`}
-                          disabled={cat.status === 'archived'}
-                          onClick={() => openEdit(cat)}
-                        >
-                          Edit
-                        </button>
-                        {cat.status !== 'archived' ? (
-                          <button
-                            type="button"
-                            className={`${ui.btnSecondary} ${ui.btnSm}`}
-                            onClick={() => setArchiveTarget(cat)}
-                          >
-                            Archive
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-      </section>
+      )}
+      <CategoryWorkspace
+        items={items}
+        counts={countError ? null : counts}
+        loading={loading}
+        error={error}
+        reload={reload}
+        onAdd={openCreate}
+        onEdit={openEdit}
+        onArchive={setArchiveTarget}
+      />
 
       <Modal
         open={modalOpen && Boolean(draft)}
-        title={isNew ? 'Create Category / Subcategory' : `Edit ${draft?.name || ''}`}
-        onClose={() => setModalOpen(false)}
+        title={
+          isNew
+            ? categoryType === 'sub'
+              ? 'Add subcategory'
+              : 'Add category'
+            : `Edit ${draft?.name || ''}`
+        }
+        onClose={() => {
+          if (!saving) setModalOpen(false);
+        }}
         footer={
           <>
-            <button type="button" className={ui.btnSecondary} onClick={() => setModalOpen(false)}>
+            <button
+              type="button"
+              className={ui.btnSecondary}
+              onClick={() => setModalOpen(false)}
+              disabled={saving}
+            >
               Cancel
             </button>
-            <button type="button" onClick={handleSave} className={ui.btn} disabled={saving}>
-              {saving ? 'Saving…' : adapter.isPreview ? 'Save Category (Preview)' : 'Save Category'}
+            <button type="submit" form="category-form" className={ui.btn} disabled={saving}>
+              {saving ? 'Saving…' : adapter.isPreview ? 'Save category (preview)' : 'Save category'}
             </button>
           </>
         }
       >
         {draft ? (
-          <form id="category-form" onSubmit={handleSave} style={{ display: 'grid', gap: '0.7rem' }}>
+          <form id="category-form" onSubmit={handleSave} className={styles.form}>
             {draftError ? <NoticeBanner tone="error">{draftError}</NoticeBanner> : null}
-            <div className={ui.grid2}>
-              <div className={ui.field}>
-                <label htmlFor="cat-name">Name *</label>
-                <input
-                  id="cat-name"
-                  className={ui.input}
-                  value={draft.name}
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setDraft((d) => ({ ...d, name, slug: isNew ? toKebabSlug(name) : d.slug }));
-                  }}
-                />
-              </div>
-              <div className={ui.field}>
-                <label htmlFor="cat-slug">Slug *</label>
-                <input
-                  id="cat-slug"
-                  className={ui.input}
-                  value={draft.slug}
-                  readOnly={!isNew && editingRecord?.status === 'active'}
-                  onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-                />
-              </div>
-              <div className={ui.field}>
-                <label htmlFor="cat-parent">Parent Root Category</label>
+            <label>
+              Category name
+              <input
+                className={ui.input}
+                required
+                maxLength={180}
+                value={draft.name}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  setDraft((current) => ({
+                    ...current,
+                    name,
+                    slug: isNew && !slugEdited ? toKebabSlug(name) : current.slug,
+                  }));
+                }}
+              />
+            </label>
+            <label>
+              Category type
+              <select
+                className={ui.select}
+                value={categoryType}
+                disabled={!isNew}
+                onChange={(event) => {
+                  const type = event.target.value;
+                  setCategoryType(type);
+                  setDraft((current) => ({ ...current, parentId: '' }));
+                }}
+              >
+                <option value="root">Main category</option>
+                <option value="sub">Subcategory</option>
+              </select>
+            </label>
+            {categoryType === 'sub' && (
+              <label>
+                Parent category
                 <select
-                  id="cat-parent"
                   className={ui.select}
                   value={draft.parentId}
+                  required
                   disabled={!isNew}
-                  onChange={(e) => setDraft({ ...draft, parentId: e.target.value })}
+                  onChange={(event) => setDraft({ ...draft, parentId: event.target.value })}
                 >
-                  <option value="">None (Root Category)</option>
-                  {items
-                    .filter((c) => !c.parentId)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
+                  <option value="">Choose a parent category</option>
+                  {[
+                    ...roots,
+                    ...items.filter(
+                      (row) =>
+                        row.id === draft.parentId && !roots.some((root) => root.id === row.id),
+                    ),
+                  ].map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
                 </select>
-                <span className={ui.hint}>2 levels max; parentId is immutable once saved.</span>
-              </div>
-              <div className={ui.field}>
-                <label htmlFor="cat-order">Display Order</label>
+              </label>
+            )}
+            <label>
+              Description
+              <textarea
+                className={ui.textarea}
+                value={draft.description}
+                maxLength={2000}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              />
+            </label>
+            <label>
+              Category image URL
+              <input
+                className={ui.input}
+                value={draft.imageUrl}
+                onChange={(event) => setDraft({ ...draft, imageUrl: event.target.value })}
+                placeholder="https://"
+              />
+            </label>
+            <label>
+              Publication status
+              <select
+                className={ui.select}
+                value={draft.status}
+                onChange={(event) => setDraft({ ...draft, status: event.target.value })}
+              >
+                {(isNew || editingRecord?.status === 'draft') && (
+                  <option value="draft">Draft</option>
+                )}
+                <option value="active">Active</option>
+              </select>
+            </label>
+            <details className={styles.advanced}>
+              <summary>Advanced settings</summary>
+              <label>
+                URL slug
                 <input
-                  id="cat-order"
+                  className={ui.input}
+                  maxLength={160}
+                  value={draft.slug}
+                  readOnly={!isNew && editingRecord?.status === 'active'}
+                  onChange={(event) => {
+                    setSlugEdited(true);
+                    setDraft({ ...draft, slug: event.target.value });
+                  }}
+                />
+              </label>
+              <label>
+                Display order
+                <input
+                  className={ui.input}
                   type="number"
-                  min={0}
-                  className={ui.input}
+                  min="0"
                   value={draft.sortOrder}
-                  onChange={(e) => setDraft({ ...draft, sortOrder: e.target.value })}
+                  onChange={(event) => setDraft({ ...draft, sortOrder: event.target.value })}
                 />
-              </div>
-              <div className={ui.field}>
-                <label htmlFor="cat-status">Status</label>
-                <select
-                  id="cat-status"
-                  className={ui.select}
-                  value={draft.status}
-                  onChange={(e) => setDraft({ ...draft, status: e.target.value })}
-                >
-                  {isNew || editingRecord?.status === 'draft' ? (
-                    <option value="draft">draft</option>
-                  ) : null}
-                  <option value="active">active</option>
-                  <option value="archived">archived</option>
-                </select>
-              </div>
-              <div className={ui.field}>
-                <label htmlFor="cat-img">Media URL (Optional HTTPS)</label>
+              </label>
+              <label>
+                Image description
                 <input
-                  id="cat-img"
                   className={ui.input}
-                  value={draft.imageUrl}
-                  onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+                  maxLength={250}
+                  value={draft.imageAlt}
+                  onChange={(event) => setDraft({ ...draft, imageAlt: event.target.value })}
                 />
-              </div>
-              <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
-                <label htmlFor="cat-desc">Description</label>
-                <textarea
-                  id="cat-desc"
-                  className={ui.textarea}
-                  value={draft.description}
-                  maxLength={2000}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                />
-              </div>
-            </div>
+              </label>
+            </details>
           </form>
         ) : null}
       </Modal>
@@ -400,12 +368,14 @@ export default function CategoriesPage() {
       <ConfirmDialog
         open={Boolean(archiveTarget)}
         title={`Archive "${archiveTarget?.name || ''}"?`}
-        message="Archiving preserves referential integrity with assigned products instead of deleting taxonomy documents."
+        message="An archived category is hidden from the storefront. Categories still used by products or active subcategories cannot be archived."
         confirmLabel={adapter.isPreview ? 'Archive Category (Preview)' : 'Archive Category'}
         confirmTone="danger"
-        onCancel={() => setArchiveTarget(null)}
+        onCancel={() => {
+          if (!archiving) setArchiveTarget(null);
+        }}
         onConfirm={handleConfirmArchive}
       />
-    </>
+    </div>
   );
 }

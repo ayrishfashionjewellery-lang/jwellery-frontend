@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { renderRoute } from './renderWithRouter.jsx';
 
@@ -31,14 +31,40 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
     expect(await screen.findByText('Rings')).toBeInTheDocument();
     expect(screen.getByText(/Solitaire/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Add Category' }));
-    const parentSelect = await screen.findByLabelText('Parent Root Category');
+    await user.click(screen.getByRole('button', { name: 'Add category' }));
+    await user.selectOptions(await screen.findByLabelText('Category type'), 'sub');
+    const parentSelect = await screen.findByLabelText('Parent category');
     // Only root categories offered (subcategories never nested inside subcategories)
+    expect(parentSelect).toHaveTextContent('Rings');
     expect(parentSelect).not.toHaveTextContent('Solitaire');
+    await user.type(screen.getByLabelText('Category name'), 'Pearl Drops');
+    await user.click(screen.getByText('Advanced settings'));
+    expect(screen.getByLabelText('URL slug')).toHaveValue('pearl-drops');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     renderRoute('/catalog/collections');
     expect(await screen.findByText('Everyday Gold')).toBeInTheDocument();
+  });
+
+  it('shows a category read failure as unavailable and recovers to a genuine empty catalogue', async () => {
+    const user = userEvent.setup();
+    const listCategories = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Catalogue service unavailable'))
+      .mockResolvedValueOnce([]);
+    renderRoute('/catalog/categories', {
+      catalogueAdapter: { mode: 'api', isPreview: false, listCategories },
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Categories are temporarily unavailable' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('0 categories')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByRole('heading', { name: 'Create your first category' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('0 categories')).toBeInTheDocument();
   });
 
   it('renders media library quality metadata without real uploads and keeps Phase 17/Settings safe', async () => {
