@@ -233,9 +233,10 @@ describe('Phase 18B UI integration behaviors', () => {
 
     renderRoute('/', { catalogueAdapter: apiOverviewAdapter });
     expect(await screen.findByText(/2 active · 1 draft · 1 archived/i)).toBeInTheDocument();
-    expect(screen.getByText(/3 categories · 2 collections/i)).toBeInTheDocument();
-    expect(screen.getByText(/2 out of stock · 0 uninitialized/i)).toBeInTheDocument();
-    expect(screen.getAllByText('Order storage not initialized').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Primary groups')).toBeInTheDocument();
+    expect(screen.getByText('Curated edits')).toBeInTheDocument();
+    expect(screen.getByText(/1 low · 2 out · 0 unset/i)).toBeInTheDocument();
+    expect(screen.getByText('Order storage not initialized')).toBeInTheDocument();
     expect(screen.queryByText(/Admin inventory APIs pending/i)).not.toBeInTheDocument();
   });
 });

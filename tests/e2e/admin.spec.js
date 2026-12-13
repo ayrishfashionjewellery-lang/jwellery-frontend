@@ -153,6 +153,24 @@ test.describe('AYRA administrator operations console', () => {
             },
           });
         }
+        if (pathname === '/api/v1/admin/dashboard/summary') {
+          return reply({
+            summary: {
+              products: { total: 4, active: 3, draft: 1, archived: 0 },
+              taxonomy: { categories: 2, collections: 2 },
+              customers: { total: 5 },
+              orders: { available: true, scope: 'sandbox', total: 0, pending: 0, recent: [] },
+              inventory: {
+                lowStockVariants: 1,
+                outOfStockVariants: 0,
+                uninitializedVariants: 0,
+                lowStockThreshold: 3,
+              },
+              attention: [{ publicId: 'p-1', name: 'Aurelia Ring', status: 'draft', reason: 'DRAFT' }],
+              sales: { available: false, reason: 'COMMERCIAL_PURCHASING_DISABLED' },
+            },
+          });
+        }
         if (pathname === '/api/v1/health') return reply({ status: 'healthy' });
         if (pathname === '/api/v1/ready')
           return reply({ status: 'ready', checks: { database: 'up' } });
@@ -172,9 +190,7 @@ test.describe('AYRA administrator operations console', () => {
     await expect(page).toHaveURL(/\/admin\/?$/);
     await page.reload();
 
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'AYRA Catalogue & Operations Overview' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
 
     // Navigate supported sidebar / mobile drawer destinations cleanly.
@@ -205,9 +221,7 @@ test.describe('AYRA administrator operations console', () => {
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
     expect(await hasHorizontalOverflow(page)).toBe(false);
     await page.getByRole('link', { name: 'Return to home' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'AYRA Catalogue & Operations Overview' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 
     // Cleanly signs out back to /admin/login.
     await page.getByRole('button', { name: 'Sign out' }).click();

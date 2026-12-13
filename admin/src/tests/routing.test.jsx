@@ -18,7 +18,7 @@ describe('admin shell and routing', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'Dashboard',
+        name: 'Overview',
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Workspace sections' })).toBeInTheDocument();

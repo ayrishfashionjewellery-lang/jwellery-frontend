@@ -1,17 +1,32 @@
 import { useCallback, useEffect } from 'react';
-import { Boxes, FolderTree, Package, Plus, RefreshCw } from 'lucide-react';
+import {
+  ArrowRight,
+  Boxes,
+  FolderTree,
+  Gem,
+  Image as ImageIcon,
+  Inbox,
+  Layers,
+  Lock,
+  Package,
+  Plus,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
+import welcomeRingImage from '../../../../client/src/assets/images/hero-slide-01-desktop.webp';
 import Badge from '../../components/ui/Badge.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import { ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import { isValidOrderUuid } from '../../services/adapters/ordersAdapter.js';
 import ui from '../../styles/adminUi.module.css';
+import { isSafeRenderableImageUrl } from '../../utils/formatters.js';
 
 import styles from './OverviewPage.module.css';
 
@@ -30,9 +45,18 @@ const ORDER_STATE_TONE = {
 };
 
 const ATTENTION_META = {
-  DRAFT: { label: 'Draft', tone: 'info' },
-  MISSING_PRIMARY_IMAGE: { label: 'Missing primary image', tone: 'warning' },
+  DRAFT: {
+    label: 'Draft',
+    note: 'Draft listing · Ready for review',
+  },
+  MISSING_PRIMARY_IMAGE: {
+    label: 'Needs photo',
+    note: 'Missing primary product photo',
+  },
 };
+
+const DONUT_RADIUS = 52;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
 function formatShortDate(iso) {
   if (!iso) return '—';
@@ -50,12 +74,88 @@ function isCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function InventoryDonut({ lowStock, outOfStock, uninitialized }) {
+  const total = lowStock + outOfStock + uninitialized;
+  const lowLen = total > 0 ? (lowStock / total) * DONUT_CIRCUMFERENCE : 0;
+  const outLen = total > 0 ? (outOfStock / total) * DONUT_CIRCUMFERENCE : 0;
+  const uninitLen = total > 0 ? (uninitialized / total) * DONUT_CIRCUMFERENCE : 0;
+
+  return (
+    <div className={styles.donutWrap}>
+      <svg
+        width="136"
+        height="136"
+        viewBox="0 0 136 136"
+        role="img"
+        aria-label={
+          total > 0
+            ? `${total} flagged variants: ${lowStock} low stock, ${outOfStock} out of stock, ${uninitialized} uninitialized`
+            : 'No variant stock alerts'
+        }
+      >
+        <circle
+          cx="68"
+          cy="68"
+          r={DONUT_RADIUS}
+          fill="none"
+          stroke="#E9DFD0"
+          strokeWidth="16"
+        />
+        {total > 0 && lowLen > 0 ? (
+          <circle
+            cx="68"
+            cy="68"
+            r={DONUT_RADIUS}
+            fill="none"
+            stroke="#B69B69"
+            strokeWidth="16"
+            strokeDasharray={`${lowLen} ${DONUT_CIRCUMFERENCE}`}
+            strokeDashoffset="0"
+            transform="rotate(-90 68 68)"
+          />
+        ) : null}
+        {total > 0 && outLen > 0 ? (
+          <circle
+            cx="68"
+            cy="68"
+            r={DONUT_RADIUS}
+            fill="none"
+            stroke="#302A24"
+            strokeWidth="16"
+            strokeDasharray={`${outLen} ${DONUT_CIRCUMFERENCE}`}
+            strokeDashoffset={-lowLen}
+            transform="rotate(-90 68 68)"
+          />
+        ) : null}
+        {total > 0 && uninitLen > 0 ? (
+          <circle
+            cx="68"
+            cy="68"
+            r={DONUT_RADIUS}
+            fill="none"
+            stroke="#D6C7AF"
+            strokeWidth="16"
+            strokeDasharray={`${uninitLen} ${DONUT_CIRCUMFERENCE}`}
+            strokeDashoffset={-(lowLen + outLen)}
+            transform="rotate(-90 68 68)"
+          />
+        ) : null}
+      </svg>
+      <div className={styles.donutCenter}>
+        <span className={styles.donutValue}>{total}</span>
+        <span className={styles.donutLabel}>{total === 1 ? 'Variant' : 'Variants'}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function OverviewPage() {
   const adapter = useCatalogueAdapter();
+  const { user } = useAuth();
   const adminPath = useAdminPath();
 
   useEffect(() => {
-    document.title = adminPageTitle('Dashboard');
+    document.title = adminPageTitle('Overview');
   }, []);
 
   const fetchSummary = useCallback((signal) => adapter.getDashboardSummary({ signal }), [adapter]);
@@ -73,18 +173,43 @@ export default function OverviewPage() {
   const ordersAvailable = orders?.available === true;
   const recentOrders = Array.isArray(orders?.recent) ? orders.recent : [];
 
+  const invAvailable =
+    isCount(inventory?.lowStockVariants) &&
+    isCount(inventory?.outOfStockVariants) &&
+    isCount(inventory?.uninitializedVariants);
+
+  const lowStockCount = invAvailable ? inventory.lowStockVariants : 0;
+  const outOfStockCount = invAvailable ? inventory.outOfStockVariants : 0;
+  const uninitializedCount = invAvailable ? inventory.uninitializedVariants : 0;
+  const totalVariantAlerts = lowStockCount + outOfStockCount + uninitializedCount;
+  const stockThreshold = isCount(inventory?.lowStockThreshold) ? inventory.lowStockThreshold : 3;
+
+  const adminGreetingName = user?.fullName || 'AYRA Operations';
+
   return (
-    <>
-      <PageHeader
-        title="Dashboard"
-        description="Storefront catalogue, inventory, and customer summary for AYRA."
-        actions={
-          <button type="button" className={ui.btnSecondary} onClick={loadSummary}>
-            <RefreshCw size={14} strokeWidth={1.6} aria-hidden="true" />
+    <div className={styles.overviewRoot}>
+      <header className={styles.pageHead}>
+        <div className={styles.titleBlock}>
+          <h1 className={styles.pageTitle}>Overview</h1>
+          <p className={styles.pageDesc}>Catalogue readiness, variant stock, and store activity.</p>
+        </div>
+
+        <div className={styles.headActions}>
+          <button
+            type="button"
+            className={styles.refreshBtn}
+            onClick={loadSummary}
+            aria-label="Refresh dashboard"
+          >
+            <RefreshCw size={14} strokeWidth={1.65} aria-hidden="true" />
             <span>Refresh</span>
           </button>
-        }
-      />
+          <Link to={adminPath('/products/new')} className={styles.primaryCta}>
+            <Plus size={15} strokeWidth={1.8} aria-hidden="true" />
+            <span>Add Product</span>
+          </Link>
+        </div>
+      </header>
 
       {adapter.isPreview ? (
         <NoticeBanner tone="warning" title="Local Preview Mode">
@@ -97,191 +222,372 @@ export default function OverviewPage() {
 
       {!loading && !error && summary ? (
         <>
-          <nav className={styles.quickGrid} aria-label="Quick actions">
-            <Link
-              to={adminPath('/products/new')}
-              className={`${styles.quickAction} ${styles.quickActionPrimary}`}
-            >
-              <span className={styles.quickIcon} aria-hidden="true">
-                <Plus size={14} strokeWidth={1.8} />
-              </span>
-              <span>Add product</span>
-            </Link>
-            <Link to={adminPath('/orders')} className={styles.quickAction}>
-              <span className={styles.quickIcon} aria-hidden="true">
-                <Package size={14} strokeWidth={1.6} />
-              </span>
-              <span>Manage orders</span>
-            </Link>
-            <Link to={adminPath('/inventory')} className={styles.quickAction}>
-              <span className={styles.quickIcon} aria-hidden="true">
-                <Boxes size={14} strokeWidth={1.6} />
-              </span>
-              <span>Update stock</span>
-            </Link>
-            <Link to={adminPath('/categories')} className={styles.quickAction}>
-              <span className={styles.quickIcon} aria-hidden="true">
-                <FolderTree size={14} strokeWidth={1.6} />
-              </span>
-              <span>Manage categories</span>
-            </Link>
-          </nav>
+          <section className={styles.heroBento} aria-label="Welcome and quick actions">
+            <div className={styles.welcomeBanner}>
+              <div className={styles.welcomeCopy}>
+                <div>
+                  <div className={styles.welcomeKicker}>Store Atelier</div>
+                  <h2 className={styles.welcomeHeading}>Welcome back, {adminGreetingName}.</h2>
+                  <p className={styles.welcomeSub}>
+                    Curate collections, review draft listings, and monitor variant stock in one place.
+                  </p>
+                </div>
+                <Link to={adminPath('/products')} className={styles.welcomeCta}>
+                  <span>Manage Catalogue</span>
+                  <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                </Link>
+              </div>
+              <div className={styles.welcomePhoto} aria-hidden="true">
+                <img
+                  src={welcomeRingImage}
+                  alt=""
+                  className={styles.welcomePhotoImg}
+                  decoding="async"
+                />
+              </div>
+            </div>
 
-          <section className={styles.kpiGrid} aria-label="Store metrics">
-            <Link to={adminPath('/products')} className={styles.kpiCard}>
-              <span className={styles.kpiLabel}>Total Products</span>
+            <nav className={styles.quickBento} aria-label="Quick actions">
+              <Link to={adminPath('/products/new')} className={styles.quickTile}>
+                <div className={styles.quickTileIcons}>
+                  <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
+                </div>
+                <span className={styles.quickTileLabel}>Add product</span>
+              </Link>
+              <Link to={adminPath('/orders')} className={styles.quickTile}>
+                <div className={styles.quickTileIcons}>
+                  <Package size={15} strokeWidth={1.65} aria-hidden="true" />
+                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
+                </div>
+                <span className={styles.quickTileLabel}>Manage orders</span>
+              </Link>
+              <Link to={adminPath('/inventory')} className={styles.quickTile}>
+                <div className={styles.quickTileIcons}>
+                  <Boxes size={15} strokeWidth={1.65} aria-hidden="true" />
+                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
+                </div>
+                <span className={styles.quickTileLabel}>Update stock</span>
+              </Link>
+              <Link to={adminPath('/media')} className={styles.quickTile}>
+                <div className={styles.quickTileIcons}>
+                  <ImageIcon size={15} strokeWidth={1.65} aria-hidden="true" />
+                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
+                </div>
+                <span className={styles.quickTileLabel}>Manage media</span>
+              </Link>
+            </nav>
+          </section>
+
+          <section className={styles.metricsBento} aria-label="Business metrics">
+            <Link to={adminPath('/products')} className={styles.metricHero}>
+              <div className={styles.metricTop}>
+                <span>Total Products</span>
+                <Gem size={15} strokeWidth={1.65} aria-hidden="true" />
+              </div>
               {isCount(products?.total) ? (
-                <>
-                  <span className={styles.kpiValue}>{products.total}</span>
-                  <span className={styles.kpiNote}>
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricHeroValue}>{products.total}</span>
+                  <span className={styles.metricHeroSub}>
                     {isCount(products?.active) ? `${products.active} active` : '— active'}
                     {isCount(products?.draft) ? ` · ${products.draft} draft` : ''}
                     {isCount(products?.archived) ? ` · ${products.archived} archived` : ''}
                   </span>
-                </>
+                </div>
               ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Product summary unavailable</span>
-                </>
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricHeroSub}>Product summary unavailable</span>
+                </div>
               )}
             </Link>
 
-            <Link to={adminPath('/categories')} className={styles.kpiCard}>
-              <span className={styles.kpiLabel}>Categories &amp; Collections</span>
-              {isCount(taxonomy?.categories) && isCount(taxonomy?.collections) ? (
-                <>
-                  <span className={styles.kpiValue}>
-                    {taxonomy.categories} / {taxonomy.collections}
-                  </span>
-                  <span className={styles.kpiNote}>
-                    {taxonomy.categories} categories · {taxonomy.collections} collections
-                  </span>
-                </>
+            <Link to={adminPath('/categories')} className={styles.metricCard}>
+              <div className={styles.metricTop}>
+                <span>Categories</span>
+                <FolderTree size={14} strokeWidth={1.65} aria-hidden="true" />
+              </div>
+              {isCount(taxonomy?.categories) ? (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricValue}>{taxonomy.categories}</span>
+                  <span className={styles.metricSub}>Primary groups</span>
+                </div>
               ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Taxonomy summary unavailable</span>
-                </>
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricSubMuted}>Category summary unavailable</span>
+                </div>
               )}
             </Link>
 
-            <div className={styles.kpiCard}>
-              <span className={styles.kpiLabel}>Customers</span>
-              {isCount(customers?.total) ? (
-                <>
-                  <span className={styles.kpiValue}>{customers.total}</span>
-                  <span className={styles.kpiNote}>Registered customer accounts</span>
-                </>
+            <Link to={adminPath('/collections')} className={styles.metricCard}>
+              <div className={styles.metricTop}>
+                <span>Collections</span>
+                <Layers size={14} strokeWidth={1.65} aria-hidden="true" />
+              </div>
+              {isCount(taxonomy?.collections) ? (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricValue}>{taxonomy.collections}</span>
+                  <span className={styles.metricSub}>Curated edits</span>
+                </div>
               ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Customer count unavailable</span>
-                </>
-              )}
-            </div>
-
-            <Link to={adminPath('/inventory')} className={styles.kpiCard}>
-              <span className={styles.kpiLabel}>Low-Stock Variants</span>
-              {isCount(inventory?.lowStockVariants) ? (
-                <>
-                  <span className={styles.kpiValue}>{inventory.lowStockVariants}</span>
-                  <span className={styles.kpiNote}>
-                    {isCount(inventory?.outOfStockVariants)
-                      ? `${inventory.outOfStockVariants} out of stock`
-                      : '— out of stock'}
-                    {isCount(inventory?.uninitializedVariants)
-                      ? ` · ${inventory.uninitializedVariants} uninitialized`
-                      : ''}
-                    {isCount(inventory?.lowStockThreshold)
-                      ? ` (≤ ${inventory.lowStockThreshold})`
-                      : ''}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Variant stock summary unavailable</span>
-                </>
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricSubMuted}>Collection summary unavailable</span>
+                </div>
               )}
             </Link>
 
-            <Link to={adminPath('/orders')} className={styles.kpiCard}>
-              <div className={styles.kpiHeader}>
-                <span className={styles.kpiLabel}>
-                  {isSandboxOrders ? 'Sandbox Orders' : 'Total Orders'}
-                </span>
-                {isSandboxOrders ? <Badge tone="neutral">Test Only</Badge> : null}
+            <Link to={adminPath('/orders')} className={styles.metricCard}>
+              <div className={styles.metricTop}>
+                <span>{isSandboxOrders ? 'Sandbox Orders' : 'Orders'}</span>
+                <Package size={14} strokeWidth={1.65} aria-hidden="true" />
               </div>
               {ordersAvailable && isCount(orders?.total) ? (
-                <>
-                  <span className={styles.kpiValue}>{orders.total}</span>
-                  <span className={styles.kpiNote}>
-                    {isSandboxOrders ? 'Non-commercial sandbox records' : 'All recorded orders'}
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricValue}>{orders.total}</span>
+                  <span className={styles.metricSub}>
+                    {isCount(orders?.pending) ? `${orders.pending} awaiting payment · ` : ''}
+                    {isSandboxOrders ? 'Non-commercial sandbox' : 'All recorded orders'}
                   </span>
-                </>
-              ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Order storage not initialized</span>
-                </>
-              )}
-            </Link>
-
-            <Link to={adminPath('/orders')} className={styles.kpiCard}>
-              <div className={styles.kpiHeader}>
-                <span className={styles.kpiLabel}>
-                  {isSandboxOrders ? 'Pending Sandbox Orders' : 'Pending Orders'}
-                </span>
-                {isSandboxOrders ? <Badge tone="neutral">Test Only</Badge> : null}
-              </div>
-              {ordersAvailable && isCount(orders?.pending) ? (
-                <>
-                  <span className={styles.kpiValue}>{orders.pending}</span>
-                  <span className={styles.kpiNote}>Awaiting payment</span>
-                </>
-              ) : (
-                <>
-                  <span className={styles.kpiUnavailable}>Unavailable</span>
-                  <span className={styles.kpiNoteMuted}>Order storage not initialized</span>
-                </>
-              )}
-            </Link>
-          </section>
-
-          <section className={ui.panel} aria-labelledby="sales-heading">
-            <div className={ui.panelHead}>
-              <h2 id="sales-heading" className={ui.panelTitle}>
-                Sales Overview
-              </h2>
-              <Badge tone="neutral">
-                {sales?.available ? 'Live Commercial' : 'Commercial Purchasing Disabled'}
-              </Badge>
-            </div>
-            <div className={ui.panelBody}>
-              <div className={styles.unavailableBox}>
-                <strong className={styles.unavailableTitle}>Sales data unavailable</strong>
-                <p className={styles.unavailableCopy}>
-                  Commercial purchasing is currently disabled. Live sales and revenue totals are not
-                  active.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <div className={ui.split2}>
-            <section className={ui.panel} aria-labelledby="recent-orders-heading">
-              <div className={ui.panelHead}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <h2 id="recent-orders-heading" className={ui.panelTitle}>
-                    {isSandboxOrders ? 'Recent Sandbox Orders' : 'Recent Orders'}
-                  </h2>
-                  {isSandboxOrders ? <Badge tone="neutral">Sandbox Only</Badge> : null}
                 </div>
-                <Link to={adminPath('/orders')} className={ui.inlineActionLink}>
-                  View all orders
+              ) : (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricSubMuted}>Order storage not initialized</span>
+                </div>
+              )}
+            </Link>
+
+            <div className={styles.metricCard}>
+              <div className={styles.metricTop}>
+                <span>Customers</span>
+                <Users size={14} strokeWidth={1.65} aria-hidden="true" />
+              </div>
+              {isCount(customers?.total) ? (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricValue}>{customers.total}</span>
+                  <span className={styles.metricSub}>Registered customer accounts</span>
+                </div>
+              ) : (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricSubMuted}>Customer count unavailable</span>
+                </div>
+              )}
+            </div>
+
+            <Link to={adminPath('/inventory')} className={styles.metricCard}>
+              <div className={styles.metricTop}>
+                <span>Stock Availability</span>
+                <Boxes size={14} strokeWidth={1.65} aria-hidden="true" />
+              </div>
+              {invAvailable ? (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricValue}>{totalVariantAlerts}</span>
+                  <span className={styles.metricSub}>
+                    {lowStockCount} low · {outOfStockCount} out · {uninitializedCount} unset (≤{' '}
+                    {stockThreshold})
+                  </span>
+                </div>
+              ) : (
+                <div className={styles.metricBottom}>
+                  <span className={styles.metricUnavailable}>Unavailable</span>
+                  <span className={styles.metricSubMuted}>Variant stock summary unavailable</span>
+                </div>
+              )}
+            </Link>
+          </section>
+
+          <section className={styles.analyticsBento} aria-label="Sales and inventory analytics">
+            <article className={styles.panel} aria-labelledby="sales-heading">
+              <div className={styles.panelHead}>
+                <h2 id="sales-heading" className={styles.panelTitle}>
+                  Sales Overview
+                </h2>
+                <span className={styles.panelMeta}>
+                  {sales?.available ? 'Live commercial' : 'Commercial status'}
+                </span>
+              </div>
+              <div className={styles.salesUnavailable}>
+                <div className={styles.stateIconBox} aria-hidden="true">
+                  <Lock size={17} strokeWidth={1.65} />
+                </div>
+                <div>
+                  <strong className={styles.stateHeading}>Sales data unavailable</strong>
+                  <p className={styles.stateDesc}>
+                    Commercial purchasing is currently disabled on this storefront. Live revenue and
+                    order curves activate once checkout is enabled.
+                  </p>
+                </div>
+              </div>
+            </article>
+
+            <article className={styles.panel} aria-labelledby="inventory-heading">
+              <div className={styles.panelHead}>
+                <h2 id="inventory-heading" className={styles.panelTitle}>
+                  Inventory Health
+                </h2>
+                <span className={styles.panelMeta}>Variant stock distribution</span>
+              </div>
+
+              {invAvailable ? (
+                <>
+                  <div className={styles.inventoryBody}>
+                    <InventoryDonut
+                      lowStock={lowStockCount}
+                      outOfStock={outOfStockCount}
+                      uninitialized={uninitializedCount}
+                    />
+                    <div className={styles.inventoryLegend}>
+                      <div className={styles.legendRow}>
+                        <span className={styles.legendLeft}>
+                          <span
+                            className={styles.legendDot}
+                            style={{ backgroundColor: '#B69B69' }}
+                            aria-hidden="true"
+                          />
+                          <span>Low stock (≤ {stockThreshold} units)</span>
+                        </span>
+                        <span className={styles.legendCount}>
+                          {lowStockCount} {lowStockCount === 1 ? 'variant' : 'variants'}
+                        </span>
+                      </div>
+                      <div className={styles.legendRow}>
+                        <span className={styles.legendLeft}>
+                          <span
+                            className={styles.legendDot}
+                            style={{ backgroundColor: '#302A24' }}
+                            aria-hidden="true"
+                          />
+                          <span>Out of stock</span>
+                        </span>
+                        <span className={styles.legendCount}>
+                          {outOfStockCount} {outOfStockCount === 1 ? 'variant' : 'variants'}
+                        </span>
+                      </div>
+                      <div className={styles.legendRow}>
+                        <span className={styles.legendLeft}>
+                          <span
+                            className={styles.legendDot}
+                            style={{ backgroundColor: '#E9DFD0' }}
+                            aria-hidden="true"
+                          />
+                          <span>Stock uninitialized</span>
+                        </span>
+                        <span className={styles.legendCount}>
+                          {uninitializedCount} {uninitializedCount === 1 ? 'variant' : 'variants'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={styles.distinctionBar}>
+                    <span>
+                      <strong>{isCount(products?.total) ? products.total : '—'} products</strong>{' '}
+                      across{' '}
+                      <strong>
+                        {totalVariantAlerts} flagged{' '}
+                        {totalVariantAlerts === 1 ? 'variant' : 'variants'}
+                      </strong>
+                    </span>
+                    <Link to={adminPath('/inventory')} className={styles.inlineLink}>
+                      Review inventory →
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div className={styles.salesUnavailable}>
+                  <div className={styles.stateIconBox} aria-hidden="true">
+                    <Boxes size={17} strokeWidth={1.65} />
+                  </div>
+                  <div>
+                    <strong className={styles.stateHeading}>Inventory health unavailable</strong>
+                    <p className={styles.stateDesc}>
+                      Variant stock counts could not be retrieved from the catalogue database.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </article>
+          </section>
+
+          <section className={styles.opsBento} aria-label="Operations queues">
+            <article className={styles.panel} aria-labelledby="attention-heading">
+              <div className={styles.panelHead}>
+                <h2 id="attention-heading" className={styles.panelTitle}>
+                  Products Requiring Attention
+                </h2>
+                <Link to={adminPath('/products')} className={styles.inlineLink}>
+                  Browse products →
                 </Link>
               </div>
+
+              {attention.length > 0 ? (
+                <ul className={styles.attentionList}>
+                  {attention.map((item) => {
+                    const meta = ATTENTION_META[item.reason] || {
+                      label: item.status || 'Needs review',
+                      note: 'Requires catalogue review',
+                    };
+                    const safeThumb = isSafeRenderableImageUrl(item.thumbnailUrl)
+                      ? item.thumbnailUrl
+                      : null;
+                    const initials = String(item.name || 'AY')
+                      .trim()
+                      .slice(0, 2)
+                      .toUpperCase();
+                    return (
+                      <li key={item.publicId} className={styles.attentionRow}>
+                        {safeThumb ? (
+                          <img
+                            src={safeThumb}
+                            alt={item.name}
+                            className={styles.thumbImg}
+                            decoding="async"
+                          />
+                        ) : (
+                          <div className={styles.thumbFallback} aria-hidden="true">
+                            {initials}
+                          </div>
+                        )}
+                        <div className={styles.attentionMain}>
+                          <span className={styles.attentionName}>{item.name}</span>
+                          <span className={styles.attentionMeta}>{meta.note}</span>
+                        </div>
+                        <span className={styles.attentionPill}>{meta.label}</span>
+                        <Link
+                          to={adminPath(`/products/${item.publicId}`)}
+                          className={styles.manageBtn}
+                        >
+                          Manage
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className={styles.emptyBox}>
+                  <div className={styles.stateIconBox} aria-hidden="true">
+                    <Gem size={17} strokeWidth={1.6} />
+                  </div>
+                  <strong className={styles.stateHeading}>Catalogue looks healthy</strong>
+                  <p className={styles.emptySub}>
+                    No draft products or missing primary images require attention.
+                  </p>
+                </div>
+              )}
+            </article>
+
+            <article className={styles.panel} aria-labelledby="recent-orders-heading">
+              <div className={styles.panelHead}>
+                <h2 id="recent-orders-heading" className={styles.panelTitle}>
+                  {isSandboxOrders ? 'Recent Sandbox Orders' : 'Recent Orders'}
+                </h2>
+                <span className={styles.panelMeta}>
+                  {isSandboxOrders ? 'Sandbox scope' : 'Order log'}
+                </span>
+              </div>
+
               {ordersAvailable ? (
                 recentOrders.length > 0 ? (
                   <div
@@ -295,8 +601,7 @@ export default function OverviewPage() {
                         <tr>
                           <th scope="col">Order</th>
                           <th scope="col">Placed</th>
-                          <th scope="col">Order Status</th>
-                          <th scope="col">Payment</th>
+                          <th scope="col">Status</th>
                           <th scope="col">Fulfilment</th>
                         </tr>
                       </thead>
@@ -321,7 +626,6 @@ export default function OverviewPage() {
                                 {ORDER_STATE_LABELS[order.orderState] || order.orderState}
                               </Badge>
                             </td>
-                            <td className={ui.subtext}>{order.paymentState || '—'}</td>
                             <td className={ui.subtext}>{order.fulfilmentState || '—'}</td>
                           </tr>
                         ))}
@@ -329,89 +633,38 @@ export default function OverviewPage() {
                     </table>
                   </div>
                 ) : (
-                  <div className={ui.panelBody}>
-                    <p className={ui.subtext}>
+                  <div className={styles.emptyBox}>
+                    <div className={styles.stateIconBox} aria-hidden="true">
+                      <Inbox size={17} strokeWidth={1.6} />
+                    </div>
+                    <strong className={styles.stateHeading}>
+                      {isSandboxOrders ? 'No sandbox orders recorded' : 'No orders placed yet'}
+                    </strong>
+                    <p className={styles.emptySub}>
                       {isSandboxOrders
-                        ? 'No sandbox orders recorded yet.'
-                        : 'No orders have been placed yet.'}
+                        ? 'Test checkout orders appear here and remain isolated from commercial sales.'
+                        : 'Customer orders will appear here once placed.'}
                     </p>
+                    <Link to={adminPath('/orders')} className={styles.inlineLink}>
+                      View all orders →
+                    </Link>
                   </div>
                 )
               ) : (
-                <div className={ui.panelBody}>
-                  <div className={styles.unavailableBox}>
-                    <strong className={styles.unavailableTitle}>Recent orders unavailable</strong>
-                    <p className={styles.unavailableCopy}>
-                      Order storage is not initialized on this environment.
-                    </p>
+                <div className={styles.emptyBox}>
+                  <div className={styles.stateIconBox} aria-hidden="true">
+                    <Inbox size={17} strokeWidth={1.6} />
                   </div>
+                  <strong className={styles.stateHeading}>Recent orders unavailable</strong>
+                  <p className={styles.emptySub}>
+                    Order storage is not initialized on this environment.
+                  </p>
                 </div>
               )}
-            </section>
-
-            <section className={ui.panel} aria-labelledby="attention-heading">
-              <div className={ui.panelHead}>
-                <h2 id="attention-heading" className={ui.panelTitle}>
-                  Products Requiring Attention
-                </h2>
-                <Link to={adminPath('/products')} className={ui.inlineActionLink}>
-                  Browse products
-                </Link>
-              </div>
-              <div
-                className={ui.tableWrap}
-                tabIndex={0}
-                role="region"
-                aria-label="Products requiring attention table"
-              >
-                <table className={ui.table}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Product</th>
-                      <th scope="col">Reason</th>
-                      <th scope="col">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attention.length ? (
-                      attention.map((item) => {
-                        const meta = ATTENTION_META[item.reason] || {
-                          label: item.status || 'Needs review',
-                          tone: 'warning',
-                        };
-                        return (
-                          <tr key={item.publicId}>
-                            <td>
-                              <strong>{item.name}</strong>
-                            </td>
-                            <td>
-                              <Badge tone={meta.tone}>{meta.label}</Badge>
-                            </td>
-                            <td>
-                              <Link
-                                to={adminPath(`/products/${item.publicId}`)}
-                                className={`${ui.btnSecondary} ${ui.btnSm}`}
-                              >
-                                Review
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    ) : (
-                      <tr>
-                        <td colSpan={3} className={ui.subtext}>
-                          No draft products or missing primary images require attention.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
+            </article>
+          </section>
         </>
       ) : null}
-    </>
+    </div>
   );
 }
