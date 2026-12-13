@@ -89,6 +89,13 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
           reconciliationCount: null,
         };
       },
+      async getRecentOrders() {
+        return {
+          available: false,
+          unavailableReason: previewUnavailableError().message,
+          items: [],
+        };
+      },
       async listOrders() {
         throw previewUnavailableError();
       },
@@ -135,6 +142,27 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
             awaitingPaymentCount: null,
             awaitingFulfilmentCount: null,
             reconciliationCount: null,
+          };
+        }
+        throw err;
+      }
+    },
+
+    async getRecentOrders({ pageSize = 5, signal } = {}) {
+      try {
+        const res = await apiClient.get(`/admin/orders?page=1&pageSize=${pageSize}`, { signal });
+        return {
+          available: true,
+          items: res?.data?.items || [],
+        };
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        if (err?.status === 503 || err?.code === ERROR_CODES.SERVICE_UNAVAILABLE) {
+          return {
+            available: false,
+            unavailableReason:
+              err?.message || 'Commerce write/read storage is currently unavailable (HTTP 503).',
+            items: [],
           };
         }
         throw err;

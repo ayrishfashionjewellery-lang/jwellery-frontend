@@ -101,7 +101,7 @@ test.describe('Unified storefront + admin same-origin architecture', () => {
     });
 
     await page.goto(`${baseURL}/admin/login`);
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     // Admin shell omits storefront header/footer/hero/newsletter/opening overlay and applies noindex.
     await expect(page.getByRole('contentinfo')).toHaveCount(0);
     await expect(page.locator('[data-testid="opening-overlay"]')).toHaveCount(0);
@@ -132,7 +132,7 @@ test.describe('Unified storefront + admin same-origin architecture', () => {
 
     await page.goto(`${baseURL}/admin/login`);
     const previewBtn = page.getByRole('button', { name: 'Enter Development Preview Workspace' });
-    const signInBtn = page.getByRole('button', { name: 'Sign In to Operations' });
+    const signInBtn = page.getByRole('button', { name: 'Log in' });
     const workspaceNav = page.getByRole('navigation', { name: 'Workspace sections' });
     await expect(signInBtn.or(workspaceNav)).toBeVisible();
     const hasPreview = (await previewBtn.count()) > 0;
@@ -199,7 +199,7 @@ test.describe('Unified storefront + admin same-origin architecture', () => {
     // Navigating to /admin on the same origin fails closed without clearing customer session.
     await page.goto(`${baseURL}/admin/orders`);
     await expect(page).toHaveURL(/\/admin\/login$/);
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     const isApiMode =
       (await page.getByRole('button', { name: 'Enter Development Preview Workspace' }).count()) ===
       0;
@@ -222,7 +222,7 @@ test.describe('Unified opening animation exclusion', () => {
     baseURL,
   }) => {
     await page.goto(`${baseURL}/admin/login`);
-    await expect(page.getByRole('button', { name: 'Sign In to Operations' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     await expect(page.locator('[data-testid="opening-overlay"]')).toHaveCount(0);
   });
 });

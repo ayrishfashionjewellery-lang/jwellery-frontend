@@ -206,7 +206,7 @@ export default function CategoriesPage() {
           <span className={ui.subtext}>{orderedRows.length} entries</span>
         </div>
 
-        {loading ? <LoadingState label="Loading category hierarchy…" /> : null}
+        {loading ? <LoadingState variant="table" label="Loading category hierarchy…" /> : null}
         {!loading && error ? <ErrorState message={error} onRetry={loadCategories} /> : null}
         {!loading && !error && orderedRows.length === 0 ? (
           <EmptyState title="No categories match filters" />

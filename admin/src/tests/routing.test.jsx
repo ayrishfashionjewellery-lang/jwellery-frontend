@@ -18,7 +18,7 @@ describe('admin shell and routing', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'AYRA Catalogue & Operations Overview',
+        name: 'Dashboard',
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Workspace sections' })).toBeInTheDocument();
@@ -26,8 +26,17 @@ describe('admin shell and routing', () => {
     expect(screen.getByRole('link', { name: 'Categories' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Collections' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Inventory' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Media Library' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Media' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    // Unsupported routes stay hidden from primary navigation until ready
+    expect(screen.queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Discounts' })).not.toBeInTheDocument();
+
+    // Diagnostics relocated to Advanced -> System Health
+    renderRoute('/system');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /System Health/i }),
+    ).toBeInTheDocument();
     expect(await screen.findAllByText('Available')).toHaveLength(2);
   });
 
@@ -49,12 +58,13 @@ describe('admin shell and routing', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/');
 
-    await user.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await user.click(await screen.findByRole('button', { name: /Administrator profile menu/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');
     });
     expect(
-      await screen.findByRole('button', { name: 'Sign In to Operations' }),
+      await screen.findByRole('button', { name: 'Log in' }),
     ).toBeInTheDocument();
   });
 

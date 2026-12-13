@@ -211,7 +211,7 @@ export default function VariantsPage() {
     }
   };
 
-  if (loading) return <LoadingState label="Loading variant workspace…" />;
+  if (loading) return <LoadingState variant="table" label="Loading variant workspace…" />;
   if (error) return <ErrorState message={error} onRetry={loadData} />;
 
   return (

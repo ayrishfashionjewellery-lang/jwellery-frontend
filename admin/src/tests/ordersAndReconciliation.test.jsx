@@ -309,39 +309,49 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     expect(screen.getByText(/payment-amount-or-currency-mismatch/i)).toBeInTheDocument();
   });
 
-  it('displays live order counts on OverviewPage when transactional storage is prepared', async () => {
+  it('displays live sandbox order counts on OverviewPage from consolidated dashboard summary', async () => {
     const catalogueAdapter = {
       mode: 'api',
       isPreview: false,
       getDashboardSummary: vi.fn().mockResolvedValue({
         isPreview: false,
-        totalProducts: 2,
-        activeProducts: 2,
-        draftProducts: 0,
-        archivedProducts: 0,
-        verifiedSpecsCount: null,
-        totalVariants: 3,
-        lowStockVariantsCount: 0,
-        outOfStockOrMissingCount: 0,
-        categoriesCount: 1,
-        collectionsCount: 1,
-        attentionProducts: [],
-        recentActivity: [],
-      }),
-    };
-    const ordersAdapter = {
-      getOrderSummaryCounts: vi.fn().mockResolvedValue({
-        available: true,
-        totalOrders: 14,
-        awaitingPaymentCount: 3,
-        awaitingFulfilmentCount: 5,
-        reconciliationCount: 2,
+        products: { total: 2, active: 2, draft: 0, archived: 0 },
+        taxonomy: { categories: 1, collections: 1 },
+        customers: { total: 3 },
+        orders: {
+          available: true,
+          scope: 'sandbox',
+          total: 14,
+          pending: 5,
+          recent: [
+            {
+              id: ORDER_ID_1,
+              placedAt: '2026-12-11T04:10:00.000Z',
+              orderState: 'awaiting_payment',
+              paymentState: 'pending',
+              fulfilmentState: 'unfulfilled',
+            },
+          ],
+        },
+        inventory: {
+          lowStockVariants: 0,
+          outOfStockVariants: 0,
+          uninitializedVariants: 0,
+          lowStockThreshold: 3,
+        },
+        attention: [],
+        sales: { available: false, reason: 'COMMERCIAL_PURCHASING_DISABLED' },
       }),
     };
 
-    renderRoute('/', { catalogueAdapter, ordersAdapter });
+    renderRoute('/', { catalogueAdapter });
 
-    expect(await screen.findByText('14')).toBeInTheDocument();
-    expect(screen.getByText(/3 awaiting payment · 2 recon/i)).toBeInTheDocument();
+    expect(await screen.findByText('Sandbox Orders')).toBeInTheDocument();
+    expect(screen.getByText('Pending Sandbox Orders')).toBeInTheDocument();
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('Non-commercial sandbox records')).toBeInTheDocument();
+    expect(screen.getByText('Recent Sandbox Orders')).toBeInTheDocument();
+    expect(screen.getByText(`#${ORDER_ID_1.slice(0, 8)}`)).toBeInTheDocument();
   });
 });

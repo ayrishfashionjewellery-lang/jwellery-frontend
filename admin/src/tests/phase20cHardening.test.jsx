@@ -40,7 +40,7 @@ describe('Phase 20C security, performance & accessibility hardening', () => {
     expect(screen.queryByLabelText(/authenticator code/i)).not.toBeInTheDocument();
     await user.type(await screen.findByLabelText('Username'), '  OPS-FIXTURE  ');
     await user.type(screen.getByLabelText('Password'), 'passphrase-15chars-strong');
-    await user.click(screen.getByRole('button', { name: 'Sign In to Operations' }));
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');

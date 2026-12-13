@@ -35,7 +35,7 @@ describe('admin authentication & production fail-closed guardrails', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
     expect(
-      await screen.findByRole('button', { name: 'Sign In to Operations' }),
+      await screen.findByRole('button', { name: 'Log in' }),
     ).toBeInTheDocument();
   });
 
@@ -69,16 +69,27 @@ describe('admin authentication & production fail-closed guardrails', () => {
 
     renderRoute('/login', { initialSession: null, authAdapter });
 
-    await user.type(await screen.findByLabelText('Username'), 'operator-fixture');
-    await user.type(screen.getByLabelText('Password'), 'wrong-passphrase-15chars');
-    await user.click(screen.getByRole('button', { name: 'Sign In to Operations' }));
+    const usernameInput = await screen.findByLabelText('Username');
+    const passwordInput = screen.getByLabelText('Password');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    await user.type(usernameInput, 'operator-fixture');
+    await user.type(passwordInput, 'wrong-passphrase-15chars');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Username or password was not accepted.',
     );
+    expect(screen.getByText('Welcome back.')).toBeInTheDocument();
+    expect(screen.getByText('Authorized personnel only')).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /register|create account|sign up/i }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /google|github/i })).not.toBeInTheDocument();
 
     expect(screen.queryByLabelText(/authenticator code/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Forgot password?' })).not.toBeInTheDocument();
@@ -132,7 +143,7 @@ describe('admin authentication & production fail-closed guardrails', () => {
 
     await user.type(await screen.findByLabelText('Username'), 'admin-fixture');
     await user.type(screen.getByLabelText('Password'), 'valid-passphrase-15chars');
-    await user.click(screen.getByRole('button', { name: 'Sign In to Operations' }));
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');

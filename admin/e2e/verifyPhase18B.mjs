@@ -325,14 +325,14 @@ async function main() {
 
     await page.fill('#admin-email', 'cust-p18b@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('[role="alert"]');
 
     const validTotp = totpCode(totpSeed, Math.floor(Date.now() / 30_000));
     await page.fill('#admin-email', 'ops-p18b@ayra.test');
     await page.fill('#admin-password', runtimeSecret);
     await page.fill('#admin-mfa', validTotp);
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('h1:has-text("Product Management")');
 
     // Step 3-5: Create Root Category & Scoped Subcategory + Conflict Verification
@@ -722,7 +722,7 @@ async function main() {
 
     // Step 22: Sign out cleanly & verify /api/v1/admin/* rejects 401 + AuthSession revoked
     await page.click('button[aria-label="Sign out"]');
-    await page.waitForSelector('button:has-text("Sign In to Operations")');
+    await page.waitForSelector('button:has-text("Log in")');
     const postLogoutAdminRes = await page.evaluate(() =>
       fetch('/api/v1/admin/products', { credentials: 'same-origin' }).then((r) => r.status),
     );

@@ -15,7 +15,7 @@
   min-block-size: 100dvh;
 }
 
-[data-ayra-admin] a {
+:where([data-ayra-admin] a) {
   color: inherit;
 }
 

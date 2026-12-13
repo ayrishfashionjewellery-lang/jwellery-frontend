@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Lock } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 
+import heroRingImage from '../../../../client/src/assets/images/hero-slide-01-desktop.webp';
+import heroPortraitImage from '../../../../client/src/assets/images/hero-slide-02-desktop.webp';
+import curatedFlatlayImage from '../../../../client/src/assets/intro/intro-07.webp';
+import sculptedEarringsImage from '../../../../client/src/assets/occasions/occasion-celebrations.webp';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
 import { adminBrand, adminPageTitle } from '../../config/brand.js';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -121,68 +125,170 @@ export default function LoginPage() {
   return (
     <div className={styles.page}>
       <a className="skip-link" href="#login-card">
-        Skip to sign in form
+        Skip to log in form
       </a>
 
-      <main id="login-card" className={styles.card}>
-        <div className={styles.brandLockup}>
-          <h1 className={styles.wordmark} data-brand-mark="">
-            {adminBrand.wordmark}
-          </h1>
-          <div className={styles.descriptor}>{adminBrand.descriptor} · Operations Sign In</div>
-        </div>
+      <div className={styles.shell}>
+        <main id="login-card" className={styles.authPanel} tabIndex={-1}>
+          <div className={styles.brandHeader}>
+            <span className={styles.wordmark} data-brand-mark="">
+              {adminBrand.wordmark}
+            </span>
+          </div>
 
-        {activeBanner ? (
-          <NoticeBanner tone={activeBanner.tone}>{activeBanner.text}</NoticeBanner>
-        ) : null}
-
-        <form onSubmit={handleSignInSubmit} className={styles.form} noValidate>
-          <div className={styles.field}>
-            <label htmlFor="admin-username">Username</label>
-            <input
-              id="admin-username"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              className={styles.input}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
+          <div className={styles.mobileBanner} aria-hidden="true">
+            <img
+              src={heroRingImage}
+              alt=""
+              className={styles.mobileBannerImage}
+              decoding="async"
             />
           </div>
 
-          <div className={styles.field}>
-            <label htmlFor="admin-password">Password</label>
-            <div className={styles.passwordWrap}>
-              <input
-                id="admin-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                className={styles.input}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+          <div className={styles.authCenter}>
+            <div className={styles.eyebrow}>Store Management</div>
+            <h1 className={styles.heading}>Welcome back.</h1>
+            <p className={styles.supportingText}>Log in to manage your store.</p>
+
+            {activeBanner ? (
+              <div className={styles.bannerSlot}>
+                <NoticeBanner tone={activeBanner.tone}>{activeBanner.text}</NoticeBanner>
+              </div>
+            ) : null}
+
+            <form onSubmit={handleSignInSubmit} className={styles.form} noValidate>
+              <div className={styles.field}>
+                <label htmlFor="admin-username" className={styles.label}>
+                  Username
+                </label>
+                <input
+                  id="admin-username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="Enter your username"
+                  className={styles.input}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  aria-invalid={activeBanner?.tone === 'error' ? true : undefined}
+                  required
+                />
+              </div>
+
+              <div className={styles.field}>
+                <label htmlFor="admin-password" className={styles.label}>
+                  Password
+                </label>
+                <div className={styles.passwordWrap}>
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    className={styles.input}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={activeBanner?.tone === 'error' ? true : undefined}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className={styles.togglePwBtn}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={16} strokeWidth={1.65} aria-hidden="true" />
+                    ) : (
+                      <Eye size={16} strokeWidth={1.65} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
               <button
-                type="button"
-                className={styles.togglePwBtn}
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                type="submit"
+                className={styles.submitBtn}
+                disabled={submitting}
+                aria-busy={submitting || undefined}
               >
-                {showPassword ? (
-                  <EyeOff size={15} strokeWidth={1.5} aria-hidden="true" />
+                <span>{submitting ? 'Logging in…' : 'Log in'}</span>
+                {submitting ? (
+                  <span className={styles.spinner} aria-hidden="true" />
                 ) : (
-                  <Eye size={15} strokeWidth={1.5} aria-hidden="true" />
+                  <ArrowRight
+                    size={16}
+                    strokeWidth={1.75}
+                    className={styles.submitArrow}
+                    aria-hidden="true"
+                  />
                 )}
               </button>
+            </form>
+          </div>
+
+          <div className={styles.authFooter}>
+            <Lock size={13} strokeWidth={1.75} className={styles.lockIcon} aria-hidden="true" />
+            <span>Authorized personnel only</span>
+          </div>
+        </main>
+
+        <aside className={styles.bento} aria-label="AYRA editorial showcase">
+          <div className={`${styles.tile} ${styles.tileHero}`}>
+            <img
+              src={heroPortraitImage}
+              alt="Editorial portrait featuring AYRA solitaire ring, pendant necklace, and pear-drop earrings on warm ivory silk"
+              className={styles.tileImage}
+              decoding="async"
+            />
+          </div>
+
+          <div className={`${styles.tile} ${styles.tileGold}`}>
+            <span className={styles.tileKicker}>AYRA Standards</span>
+            <div>
+              <p className={styles.tileGoldQuote}>Every detail matters.</p>
+              <p className={styles.tileGoldSub}>Thoughtfully curated.</p>
             </div>
           </div>
 
-          <button type="submit" className={styles.submitBtn} disabled={submitting}>
-            {submitting ? 'Verifying…' : 'Sign In to Operations'}
-          </button>
-        </form>
-      </main>
+          <div className={`${styles.tile} ${styles.tileCharcoal}`}>
+            <span className={styles.tileKicker}>Operations</span>
+            <div>
+              <p className={styles.tileCharcoalQuote}>Your store. In harmony.</p>
+              <p className={styles.tileCharcoalSub}>One workspace.</p>
+            </div>
+          </div>
+
+          <div className={`${styles.tile} ${styles.tileRing}`}>
+            <img
+              src={heroRingImage}
+              alt="AYRA gold solitaire ring resting on natural travertine stone and ivory silk"
+              className={styles.tileImage}
+              decoding="async"
+            />
+          </div>
+
+          <div className={`${styles.tile} ${styles.tileTall}`}>
+            <img
+              src={sculptedEarringsImage}
+              alt="Macro view of AYRA sculptural champagne-gold pave twist earrings on ivory silk"
+              className={styles.tileImage}
+              decoding="async"
+            />
+          </div>
+
+          <div className={`${styles.tile} ${styles.tileStrip}`}>
+            <img
+              src={curatedFlatlayImage}
+              alt="Curated arrangement of AYRA gold necklaces, hoops, cuffs, and rings on ivory silk"
+              className={styles.tileImage}
+              decoding="async"
+            />
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ImageOff } from 'lucide-react';
+import { Link } from 'react-router';
 
 import Badge from '../../components/ui/Badge.jsx';
 import { Modal } from '../../components/ui/Modal.jsx';
@@ -8,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateB
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
+import { useAdminPath } from '../../routes/adminPaths.js';
 import ui from '../../styles/adminUi.module.css';
 import { isSafeRenderableImageUrl } from '../../utils/formatters.js';
 
@@ -18,11 +21,13 @@ function formatBytes(bytes) {
 
 export default function MediaLibraryPage() {
   const adapter = useCatalogueAdapter();
+  const adminPath = useAdminPath();
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
   const [provenance, setProvenance] = useState('');
   const [notice, setNotice] = useState(null);
   const [selectedAsset, setSelectedAsset] = useState(null);
+  const [failedAssets, setFailedAssets] = useState(() => new Set());
 
   useEffect(() => {
     document.title = adminPageTitle('Media Library');
@@ -98,124 +103,135 @@ export default function MediaLibraryPage() {
               onChange={(e) => setProvenance(e.target.value)}
             >
               <option value="">All Provenance</option>
+              <option value="external_ref">Catalogue Media Ref</option>
               <option value="conceptual">Conceptual Representation</option>
               <option value="unverified_seed">Unverified Seed Asset</option>
             </select>
+            {q || role || provenance ? (
+              <button
+                type="button"
+                className={`${ui.btnSecondary} ${ui.btnSm}`}
+                onClick={() => {
+                  setQ('');
+                  setRole('');
+                  setProvenance('');
+                }}
+              >
+                Clear Filters
+              </button>
+            ) : null}
           </div>
-          <span className={ui.subtext}>{items.length} asset entries</span>
+          <span className={ui.subtext}>
+            <strong className="tabular">{items.length}</strong> asset entries
+          </span>
         </div>
 
-        {loading ? <LoadingState label="Loading media manifest…" /> : null}
+        {loading ? <LoadingState variant="cards" label="Loading media manifest…" /> : null}
         {!loading && error ? <ErrorState message={error} onRetry={loadMedia} /> : null}
         {!loading && !error && items.length === 0 ? (
-          <EmptyState title="No media entries match filters" />
+          <EmptyState
+            title="No media entries match filters"
+            action={
+              q || role || provenance ? (
+                <button
+                  type="button"
+                  className={`${ui.btnSecondary} ${ui.btnSm}`}
+                  onClick={() => {
+                    setQ('');
+                    setRole('');
+                    setProvenance('');
+                  }}
+                >
+                  Clear Filters
+                </button>
+              ) : null
+            }
+          />
         ) : null}
 
         {!loading && !error && items.length > 0 ? (
-          <div
-            className={ui.panelBody}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
-              gap: '0.85rem',
-            }}
-          >
-            {items.map((item) => (
-              <article
-                key={item.id}
-                style={{
-                  border: '1px solid var(--color-border-subtle)',
-                  borderRadius: '2px',
-                  backgroundColor: 'var(--color-white)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}
-              >
-                <div
-                  style={{
-                    aspectRatio: '3 / 4',
-                    backgroundColor: 'var(--color-sand)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    padding: item.url ? 0 : '1rem',
-                    overflow: 'hidden',
-                    textAlign: 'center',
-                  }}
-                >
-                  {isSafeRenderableImageUrl(item.url) ? (
-                    <img
-                      src={item.url}
-                      alt={item.alt}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    <div>
-                      <div
-                        style={{
-                          fontWeight: 600,
-                          fontSize: '0.875rem',
-                          color: 'var(--color-champagne-text)',
-                        }}
-                      >
-                        {item.dimensions}
-                      </div>
-                      <div className={ui.subtext}>{item.filename}</div>
-                    </div>
-                  )}
-                </div>
-                <div
-                  style={{
-                    padding: '0.75rem',
-                    display: 'grid',
-                    gap: '0.35rem',
-                    fontSize: '0.78rem',
-                  }}
-                >
-                  <strong>{item.productName}</strong>
-                  <div className={ui.subtext}>
-                    {item.dimensions ? `${item.dimensions} · ` : ''}
-                    {item.fileSizeBytes ? `${formatBytes(item.fileSizeBytes)} · ` : ''}
-                    role: {item.role}
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
-                    {item.qualityStatus === 'zoom_ready' ? (
-                      <Badge tone="success">Desktop Zoom Ready</Badge>
-                    ) : item.qualityStatus === 'external_origin' ? (
-                      <Badge tone="info">HTTPS Ref</Badge>
+          <div className={`${ui.panelBody} ${ui.mediaGrid}`}>
+            {items.map((item) => {
+              const showImage = isSafeRenderableImageUrl(item.url) && !failedAssets.has(item.id);
+              return (
+                <article key={item.id} className={ui.mediaCard}>
+                  <div className={ui.mediaPreview}>
+                    {showImage ? (
+                      <img
+                        src={item.url}
+                        alt={item.alt}
+                        className={ui.thumbImg}
+                        onError={() =>
+                          setFailedAssets((prev) => {
+                            const next = new Set(prev);
+                            next.add(item.id);
+                            return next;
+                          })
+                        }
+                      />
                     ) : (
-                      <Badge tone="warning">Mobile Only (&lt; 2000px)</Badge>
+                      <div className={ui.mediaFallback}>
+                        <ImageOff size={18} strokeWidth={1.5} aria-hidden="true" />
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: '0.8125rem',
+                            color: 'var(--color-charcoal)',
+                          }}
+                        >
+                          {item.dimensions || 'Preview unavailable'}
+                        </div>
+                        <div className={ui.subtext}>{item.filename}</div>
+                      </div>
                     )}
-                    <Badge tone={item.provenance === 'conceptual' ? 'info' : 'neutral'}>
-                      {item.provenance === 'conceptual'
-                        ? 'Conceptual Only'
-                        : item.provenance === 'external_ref'
-                          ? 'Catalogue Media Ref'
-                          : 'Unverified Seed'}
-                    </Badge>
-                    {item.isPrimaryForProduct ? <Badge tone="success">Primary</Badge> : null}
                   </div>
-                  <p className={ui.subtext}>Alt: {item.alt}</p>
-                  <div className={ui.rowActions} style={{ marginTop: '0.25rem' }}>
-                    <button
-                      type="button"
-                      className={`${ui.btnSecondary} ${ui.btnSm}`}
-                      onClick={() => setSelectedAsset(item)}
-                    >
-                      Inspect
-                    </button>
-                    {!item.isPrimaryForProduct ? (
+                  <div className={ui.mediaBody}>
+                    <strong>{item.productName}</strong>
+                    <div className={ui.subtext}>
+                      {item.dimensions ? `${item.dimensions} · ` : ''}
+                      {item.fileSizeBytes ? `${formatBytes(item.fileSizeBytes)} · ` : ''}
+                      role: {item.role}
+                    </div>
+                    <div className={ui.badgeWrap}>
+                      {item.qualityStatus === 'zoom_ready' ? (
+                        <Badge tone="success">Desktop Zoom Ready</Badge>
+                      ) : item.qualityStatus === 'external_origin' ? (
+                        <Badge tone="info">HTTPS Ref</Badge>
+                      ) : (
+                        <Badge tone="warning">Mobile Only (&lt; 2000px)</Badge>
+                      )}
+                      <Badge tone={item.provenance === 'conceptual' ? 'info' : 'neutral'}>
+                        {item.provenance === 'conceptual'
+                          ? 'Conceptual Only'
+                          : item.provenance === 'external_ref'
+                            ? 'Catalogue Media Ref'
+                            : 'Unverified Seed'}
+                      </Badge>
+                      {item.isPrimaryForProduct ? <Badge tone="success">Primary</Badge> : null}
+                    </div>
+                    <p className={ui.subtext}>Alt: {item.alt}</p>
+                    <div className={`${ui.rowActions} ${ui.mediaActions}`}>
                       <button
                         type="button"
                         className={`${ui.btnSecondary} ${ui.btnSm}`}
-                        onClick={() => handleSetPrimary(item)}
+                        onClick={() => setSelectedAsset(item)}
                       >
-                        Set Primary
+                        Inspect
                       </button>
-                    ) : null}
+                      {!item.isPrimaryForProduct ? (
+                        <button
+                          type="button"
+                          className={`${ui.btnSecondary} ${ui.btnSm}`}
+                          onClick={() => handleSetPrimary(item)}
+                        >
+                          Set Primary
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
         ) : null}
       </section>
@@ -226,12 +242,25 @@ export default function MediaLibraryPage() {
         onClose={() => setSelectedAsset(null)}
       >
         {selectedAsset ? (
-          <div style={{ display: 'grid', gap: '0.5rem', fontSize: '0.8125rem' }}>
+          <div style={{ display: 'grid', gap: '0.65rem', fontSize: '0.8125rem' }}>
+            {isSafeRenderableImageUrl(selectedAsset.url) && !failedAssets.has(selectedAsset.id) ? (
+              <div
+                style={{
+                  maxHeight: '14rem',
+                  aspectRatio: '3 / 4',
+                  justifySelf: 'start',
+                  border: '1px solid var(--color-border-subtle)',
+                  overflow: 'hidden',
+                }}
+              >
+                <img src={selectedAsset.url} alt={selectedAsset.alt} className={ui.thumbImg} />
+              </div>
+            ) : null}
             <div>
               <strong>Filename:</strong> <code>{selectedAsset.filename}</code>
             </div>
             {selectedAsset.url ? (
-              <div>
+              <div className={ui.kvValue}>
                 <strong>URL:</strong> <code>{selectedAsset.url}</code>
               </div>
             ) : null}
@@ -244,6 +273,16 @@ export default function MediaLibraryPage() {
             <div>
               <strong>Alt Text:</strong> {selectedAsset.alt}
             </div>
+            {selectedAsset.productId ? (
+              <div>
+                <Link
+                  to={adminPath(`/products/${selectedAsset.productId}`)}
+                  className={ui.inlineActionLink}
+                >
+                  Open Associated Product
+                </Link>
+              </div>
+            ) : null}
             {selectedAsset.notes ? (
               <div>
                 <strong>Notes:</strong> {selectedAsset.notes}

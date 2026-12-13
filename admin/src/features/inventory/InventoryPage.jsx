@@ -171,13 +171,35 @@ export default function InventoryPage() {
   };
 
   const rootCategories = categories.filter((c) => !c.parentId);
+  const inStockCount = data.items.filter((row) => row.stockStatus === 'in_stock').length;
+  const outOfStockCount = data.items.filter((row) => row.stockStatus === 'out_of_stock').length;
+  const missingRowCount = data.items.filter((row) => row.stockStatus === 'missing').length;
+  const totalReservedUnits = data.items.reduce(
+    (sum, row) => sum + (Number.isSafeInteger(row.reservedStock) ? row.reservedStock : 0),
+    0,
+  );
+  const isFiltered = Boolean(q.trim() || categoryId || availability);
+  const totalInApi = Number.isSafeInteger(data.meta?.totalItems)
+    ? data.meta.totalItems
+    : data.items.length;
+  const isPaginated = Boolean(data.meta?.hasNextPage) || (data.meta?.totalPages ?? 1) > 1;
+  const scopeSummaryText = loading
+    ? 'Summary metrics reflect only inventory rows loaded into the current view.'
+    : error
+      ? 'Summary metrics are unavailable while inventory rows fail to load.'
+      : isPaginated
+        ? `Page view scope: page ${data.meta?.page ?? 1} of ${data.meta?.totalPages ?? '?'} (${data.items.length} shown of ${totalInApi} catalogue variants), not catalogue-wide totals.`
+        : isFiltered
+          ? `Filtered view scope: ${data.items.length} matching variants currently shown, not all variants.`
+          : `Current view scope: all ${data.items.length} loaded variants.`;
+  const metricVal = (val) => (loading || error ? '—' : val);
 
   return (
     <>
       <PageHeader
         eyebrow="Phase 16 Inventory Ledger"
         title="Inventory &amp; Stock Ledger"
-        description="Tracks availableStock and reservedStock cleanly per variant. Missing inventory rows are treated as unavailable for sale, never unlimited stock."
+        description="Tracks available and reserved stock per variant. Missing inventory rows are treated as unavailable for sale, never unlimited stock."
       />
 
       {notice ? (
@@ -185,6 +207,33 @@ export default function InventoryPage() {
           {notice.text}
         </NoticeBanner>
       ) : null}
+
+      <p className={ui.subtext} style={{ margin: '0 0 0.5rem' }}>
+        {scopeSummaryText}
+      </p>
+
+      <section className={ui.strip} aria-label="Loaded inventory status summary">
+        <div className={ui.stripItem}>
+          <div className={ui.stripLabel}>In Stock</div>
+          <div className={ui.stripValue}>{metricVal(inStockCount)}</div>
+          <div className={ui.stripNote}>Positive available in shown rows</div>
+        </div>
+        <div className={ui.stripItem}>
+          <div className={ui.stripLabel}>Out of Stock</div>
+          <div className={ui.stripValue}>{metricVal(outOfStockCount)}</div>
+          <div className={ui.stripNote}>Initialized at 0 in shown rows</div>
+        </div>
+        <div className={ui.stripItem}>
+          <div className={ui.stripLabel}>Missing Row</div>
+          <div className={ui.stripValue}>{metricVal(missingRowCount)}</div>
+          <div className={ui.stripNote}>Uninitialized in shown rows</div>
+        </div>
+        <div className={ui.stripItem}>
+          <div className={ui.stripLabel}>Reserved Units</div>
+          <div className={ui.stripValue}>{metricVal(totalReservedUnits)}</div>
+          <div className={ui.stripNote}>Active reservations in shown rows</div>
+        </div>
+      </section>
 
       <section className={ui.panel}>
         <div className={ui.panelHead}>
@@ -236,7 +285,11 @@ export default function InventoryPage() {
               <option value="missing">Missing Inventory Row</option>
             </select>
           </div>
-          <span className={ui.subtext}>{data.items.length} variants</span>
+          <span className={ui.subtext}>
+            {isPaginated
+              ? `${data.items.length} shown · ${totalInApi} total`
+              : `${data.items.length} variants`}
+          </span>
         </div>
 
         {lookupResult ? (
@@ -245,7 +298,12 @@ export default function InventoryPage() {
               <NoticeBanner tone="info" onDismiss={() => setLookupResult(null)}>
                 Variant <code>{lookupResult.row.variantId}</code>: {lookupResult.row.availableStock}{' '}
                 available, {lookupResult.row.reservedStock} reserved ({lookupResult.row.stockStatus}
-                {lookupResult.row.initialized ? '' : ', uninitialized'}).
+                {lookupResult.row.initialized ? '' : ', uninitialized'} ·{' '}
+                {lookupResult.row.saleEnabled ? 'sale enabled' : 'sale disabled'}
+                {lookupResult.row.variantStatus
+                  ? ` · status: ${lookupResult.row.variantStatus}`
+                  : ''}
+                ).
               </NoticeBanner>
             ) : (
               <NoticeBanner tone="warning" onDismiss={() => setLookupResult(null)}>
@@ -255,7 +313,7 @@ export default function InventoryPage() {
           </div>
         ) : null}
 
-        {loading ? <LoadingState label="Loading inventory balances…" /> : null}
+        {loading ? <LoadingState variant="table" label="Loading inventory balances…" /> : null}
         {!loading && error ? <ErrorState message={error} onRetry={loadInventory} /> : null}
         {!loading && !error && data.items.length === 0 ? (
           <EmptyState title="No inventory records match filters" />
@@ -273,8 +331,8 @@ export default function InventoryPage() {
                 <tr>
                   <th scope="col">SKU &amp; Variant</th>
                   <th scope="col">Product</th>
-                  <th scope="col">availableStock</th>
-                  <th scope="col">reservedStock</th>
+                  <th scope="col">Available</th>
+                  <th scope="col">Reserved</th>
                   <th scope="col">Availability</th>
                   <th scope="col">Action</th>
                 </tr>
@@ -286,9 +344,11 @@ export default function InventoryPage() {
                     <tr key={row.variantId}>
                       <td>
                         <strong>{row.sku || row.variantId}</strong>
-                        <div className={ui.subtext}>
-                          <code>{row.variantId}</code>
-                        </div>
+                        {row.sku ? (
+                          <div className={ui.subtext}>
+                            <code>{row.variantId}</code>
+                          </div>
+                        ) : null}
                       </td>
                       <td>
                         {row.productName ? (
@@ -318,14 +378,14 @@ export default function InventoryPage() {
                       <td>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
                           <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                          {row.variantStatus &&
-                          (!row.saleEnabled || row.variantStatus !== 'active') ? (
-                            <Badge tone="warning">
-                              {row.variantStatus !== 'active'
-                                ? `Variant: ${row.variantStatus}`
-                                : 'Disabled (saleEnabled: false)'}
+                          {row.variantStatus !== null && row.variantStatus !== undefined ? (
+                            <Badge tone={row.variantStatus === 'active' ? 'neutral' : 'warning'}>
+                              {`Variant: ${row.variantStatus}`}
                             </Badge>
                           ) : null}
+                          <Badge tone={row.saleEnabled ? 'success' : 'warning'}>
+                            {row.saleEnabled ? 'Sale enabled' : 'Sale disabled'}
+                          </Badge>
                         </div>
                       </td>
                       <td>
@@ -410,12 +470,7 @@ export default function InventoryPage() {
             <button type="button" className={ui.btnSecondary} onClick={() => setAdjustTarget(null)}>
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={handleAdjustSubmit}
-              className={ui.btn}
-              disabled={submitting}
-            >
+            <button type="submit" form="stock-adjust-form" className={ui.btn} disabled={submitting}>
               {submitting
                 ? 'Submitting…'
                 : adapter.isPreview
@@ -438,6 +493,11 @@ export default function InventoryPage() {
                 ? 'Local demonstration interaction only. Reservations & order stock deductions arrive in Phase 16/17.'
                 : 'Atomic adjustment via POST /admin/inventory/:variantId/adjustments with Idempotency-Key replay protection.'}
             </NoticeBanner>
+            <div className={ui.subtext}>
+              Available: <strong className="tabular">{adjustTarget.availableStock ?? 0}</strong> ·
+              Reserved: <strong className="tabular">{adjustTarget.reservedStock ?? 0}</strong> ·
+              Status: <code>{adjustTarget.stockStatus}</code>
+            </div>
             {adjustError ? <NoticeBanner tone="error">{adjustError}</NoticeBanner> : null}
 
             <div className={ui.grid2}>

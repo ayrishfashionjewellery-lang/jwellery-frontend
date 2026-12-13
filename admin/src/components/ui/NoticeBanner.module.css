@@ -49,8 +49,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.75rem;
-  min-height: 1.75rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  flex-shrink: 0;
   border: var(--border-width-hairline) solid var(--color-border-control);
   border-radius: var(--radius-sm);
   background-color: var(--color-white);

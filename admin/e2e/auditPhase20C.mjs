@@ -602,7 +602,7 @@ async function main() {
     await page.fill('#admin-mfa', totpCode(totpSeed, Math.floor(Date.now() / 30_000)));
     activeApiCalls = [];
     const tLoginStart = performance.now();
-    await page.click('button:has-text("Sign In to Operations")');
+    await page.click('button:has-text("Log in")');
     await page.waitForSelector('h1:has-text("AYRA Catalogue & Operations Overview")');
     const overviewLoadMs = Math.round(performance.now() - tLoginStart);
     await page.waitForTimeout(200);

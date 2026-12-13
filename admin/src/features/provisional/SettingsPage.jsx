@@ -56,38 +56,33 @@ export default function SettingsPage() {
             </h2>
             <Badge tone="success">Confirmed</Badge>
           </div>
-          <div
-            className={ui.tableWrap}
-            tabIndex={0}
-            role="region"
-            aria-label="Approved storefront configuration table"
-          >
-            <table className={ui.table}>
-              <tbody>
-                <tr>
-                  <th scope="row">Brand Identity</th>
-                  <td>
-                    {adminBrand.wordmark} — {adminBrand.descriptor}
-                  </td>
-                </tr>
-                <tr>
-                  <th scope="row">Primary Market</th>
-                  <td>{adminBrand.approvedMarket}</td>
-                </tr>
-                <tr>
-                  <th scope="row">Currency &amp; Storage</th>
-                  <td>{adminBrand.approvedCurrency} (integer paise precision)</td>
-                </tr>
-                <tr>
-                  <th scope="row">Guest Checkout</th>
-                  <td>
-                    <Badge tone="success">
-                      {adminBrand.guestCheckoutEnabled ? 'Enabled (Owner Approved)' : 'Disabled'}
-                    </Badge>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className={ui.panelBody}>
+            <dl className={ui.kvGrid} aria-label="Approved storefront configuration">
+              <div className={ui.kvItem}>
+                <dt className={ui.kvLabel}>Brand Identity</dt>
+                <dd className={ui.kvValue}>
+                  {adminBrand.wordmark} — {adminBrand.descriptor}
+                </dd>
+              </div>
+              <div className={ui.kvItem}>
+                <dt className={ui.kvLabel}>Primary Market</dt>
+                <dd className={ui.kvValue}>{adminBrand.approvedMarket}</dd>
+              </div>
+              <div className={ui.kvItem}>
+                <dt className={ui.kvLabel}>Currency &amp; Storage</dt>
+                <dd className={ui.kvValue}>
+                  {adminBrand.approvedCurrency} (integer paise precision)
+                </dd>
+              </div>
+              <div className={ui.kvItem}>
+                <dt className={ui.kvLabel}>Guest Checkout</dt>
+                <dd className={ui.kvValue}>
+                  <Badge tone="success">
+                    {adminBrand.guestCheckoutEnabled ? 'Enabled (Owner Approved)' : 'Disabled'}
+                  </Badge>
+                </dd>
+              </div>
+            </dl>
           </div>
         </section>
 

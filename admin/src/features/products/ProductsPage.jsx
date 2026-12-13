@@ -36,6 +36,7 @@ export default function ProductsPage() {
   const [collections, setCollections] = useState([]);
   const [notice, setNotice] = useState(null);
   const [archiveTarget, setArchiveTarget] = useState(null);
+  const [failedThumbUrls, setFailedThumbUrls] = useState(() => new Set());
 
   useEffect(() => {
     document.title = adminPageTitle('Products');
@@ -260,7 +261,7 @@ export default function ProductsPage() {
           </span>
         </div>
 
-        {loading ? <LoadingState label="Loading product catalogue…" /> : null}
+        {loading ? <LoadingState variant="table" label="Loading product catalogue…" /> : null}
         {!loading && error ? <ErrorState message={error} onRetry={loadProducts} /> : null}
         {!loading && !error && result.items.length === 0 ? (
           <EmptyState
@@ -309,18 +310,29 @@ export default function ProductsPage() {
                         <td>
                           <div className={ui.itemCell}>
                             <div className={ui.thumb} aria-hidden="true">
-                              {isSafeRenderableImageUrl(item.images?.[0]?.url) ? (
+                              {isSafeRenderableImageUrl(item.images?.[0]?.url) &&
+                              !failedThumbUrls.has(item.images[0].url) ? (
                                 <img
                                   src={item.images[0].url}
                                   alt=""
-                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  className={ui.thumbImg}
+                                  onError={() =>
+                                    setFailedThumbUrls((prev) => {
+                                      const next = new Set(prev);
+                                      next.add(item.images[0].url);
+                                      return next;
+                                    })
+                                  }
                                 />
                               ) : (
                                 item.categoryName?.slice(0, 1) || item.name?.slice(0, 1) || 'P'
                               )}
                             </div>
                             <div>
-                              <Link to={adminPath(`/products/${item.publicId}`)}>
+                              <Link
+                                to={adminPath(`/products/${item.publicId}`)}
+                                className={ui.inlineActionLink}
+                              >
                                 <strong>{item.name}</strong>
                               </Link>
                               <div className={ui.subtext}>
@@ -371,7 +383,7 @@ export default function ProductsPage() {
                           ) : (
                             <Link
                               to={adminPath(`/products/${item.publicId}/variants`)}
-                              className={ui.subtext}
+                              className={`${ui.subtext} ${ui.inlineActionLink}`}
                             >
                               Check variants
                             </Link>
