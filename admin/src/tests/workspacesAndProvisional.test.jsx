@@ -69,14 +69,35 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
     expect(screen.getByText('0 categories')).toBeInTheDocument();
   });
 
-  it('renders media library quality metadata without real uploads and keeps Phase 17/Settings safe', async () => {
+  it('opens media details without uploads and keeps unsupported settings read-only', async () => {
     const user = userEvent.setup();
-    renderRoute('/media');
+    renderRoute('/media', {
+      catalogueAdapter: {
+        listMedia: vi.fn().mockResolvedValue({
+          items: [
+            {
+              id: 'media-ring',
+              sourceId: 'ring',
+              sourceType: 'product',
+              productName: 'Fixture Ring',
+              filename: 'ring.webp',
+              url: 'https://res.cloudinary.com/example/image/upload/ring.webp',
+              alt: 'Fixture ring',
+              role: 'primary',
+            },
+          ],
+        }),
+      },
+    });
 
-    expect(await screen.findAllByText(/Mobile Only/i)).not.toHaveLength(0);
-    await user.click(screen.getAllByRole('button', { name: 'Inspect' })[0]);
+    expect(await screen.findByRole('heading', { name: 'Media Library' })).toBeInTheDocument();
+    await user.click((await screen.findAllByRole('button', { name: /Fullscreen preview of/ }))[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+    await user.click(screen.getByRole('button', { name: 'Fixture Ring', exact: true }));
+    expect(screen.getByRole('dialog', { name: 'Image details' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close dialog' }));
+    expect(screen.queryByRole('button', { name: /upload/i })).not.toBeInTheDocument();
 
     renderRoute('/orders');
     expect(
@@ -87,7 +108,10 @@ describe('inventory, taxonomy, media library, and provisional routes', () => {
     expect(await screen.findByText(/No Customer Records Exposed/i)).toBeInTheDocument();
 
     renderRoute('/settings');
-    expect(await screen.findByText(/INR \(integer paise precision\)/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Settings directory' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Store launch checklist' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'General', exact: true }));
+    expect(await screen.findByRole('heading', { name: 'General' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: /Save Settings/i })).not.toBeInTheDocument();
   });
 });

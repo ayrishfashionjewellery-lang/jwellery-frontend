@@ -1,296 +1,521 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Ellipsis,
+  Expand,
+  ImageOff,
+  LayoutGrid,
+  List,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
-import Badge from '../../components/ui/Badge.jsx';
-import { Modal } from '../../components/ui/Modal.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import PageHeader from '../../components/ui/PageHeader.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
-import ui from '../../styles/adminUi.module.css';
 import { isSafeRenderableImageUrl } from '../../utils/formatters.js';
 
-function formatBytes(bytes) {
-  if (!Number.isFinite(bytes)) return '—';
-  return `${Math.round(bytes / 1024)} KB`;
+import styles from './MediaLibraryPage.module.css';
+
+const pageSize = 12;
+const roles = ['primary', 'alternate', 'detail', 'scale', 'other'];
+const sources = { product: 'Product', category: 'Category', collection: 'Collection' };
+
+function roleLabel(role) {
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+function Overlay({ className, title, onClose, onKeyDown, children }) {
+  const dialog = useRef(null);
+  const titleId = useId();
+  useEffect(() => {
+    const element = dialog.current;
+    const trigger = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    if (typeof element.showModal === 'function') element.showModal();
+    else element.setAttribute('open', '');
+    element.querySelector('button')?.focus();
+    return () => {
+      element.close?.();
+      document.body.style.overflow = overflow;
+      if (trigger?.isConnected) trigger.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className={className}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onKeyDown={onKeyDown}
+    >
+      <header className={styles.overlayHeader}>
+        <h2 id={titleId}>{title}</h2>
+        <button
+          className={styles.iconButton}
+          type="button"
+          aria-label="Close dialog"
+          onClick={onClose}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
+
+function AssetMenu({ asset, canPreview, canPromote, onInspect, onPreview, onPromote }) {
+  const openAction = (event, action) => {
+    const menu = event.currentTarget.closest('details');
+    menu.open = false;
+    menu.querySelector('summary').focus();
+    action(asset);
+  };
+  return (
+    <details
+      className={styles.menu}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+          event.preventDefault();
+          event.currentTarget.open = false;
+          event.currentTarget.querySelector('summary').focus();
+        }
+      }}
+    >
+      <summary className={styles.iconButton} aria-label={`Actions for ${asset.productName}`}>
+        <Ellipsis size={18} aria-hidden="true" />
+      </summary>
+      <div className={styles.menuOptions}>
+        <button type="button" onClick={(event) => openAction(event, onInspect)}>
+          Inspect
+        </button>
+        {canPreview && (
+          <button type="button" onClick={(event) => openAction(event, onPreview)}>
+            Fullscreen preview
+          </button>
+        )}
+        {canPromote && (
+          <button type="button" onClick={(event) => openAction(event, onPromote)}>
+            Set as primary
+          </button>
+        )}
+      </div>
+    </details>
+  );
 }
 
 export default function MediaLibraryPage() {
   const adapter = useCatalogueAdapter();
   const adminPath = useAdminPath();
+  const load = useCallback((signal) => adapter.listMedia({}, { signal }), [adapter]);
+  const { data, loading, error, reload } = useAsyncResource(load);
   const [q, setQ] = useState('');
+  const [source, setSource] = useState('');
   const [role, setRole] = useState('');
-  const [provenance, setProvenance] = useState('');
+  const [view, setView] = useState('grid');
+  const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(() => new Set());
+  const [selected, setSelected] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [alt, setAlt] = useState('');
+  const [editRole, setEditRole] = useState('other');
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
-  const [selectedAsset, setSelectedAsset] = useState(null);
-  const [failedAssets, setFailedAssets] = useState(() => new Set());
 
   useEffect(() => {
     document.title = adminPageTitle('Media Library');
   }, []);
 
-  const fetchMedia = useCallback(
-    (signal) => adapter.listMedia({ q, role, provenance }, { signal }),
-    [adapter, q, role, provenance],
+  const assets = Array.isArray(data) ? data : (data?.items ?? []);
+  const search = q.trim().toLowerCase();
+  const filtered = assets.filter(
+    (asset) =>
+      (!source || asset.sourceType === source) &&
+      (!role || asset.role === role) &&
+      (!search ||
+        [asset.productName, asset.filename, asset.alt].some((text) =>
+          text?.toLowerCase().includes(search),
+        )),
   );
-  const { data: items, loading, error, reload: loadMedia } = useAsyncResource(fetchMedia, []);
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const current = Math.min(page, pages);
+  const visible = filtered.slice((current - 1) * pageSize, current * pageSize);
+  const canView = (asset) => isSafeRenderableImageUrl(asset.url) && !failed.has(asset.id);
+  const canEdit = (asset) =>
+    asset.recordStatus !== 'archived' && typeof adapter.updateMediaMetadata === 'function';
+  const canPromote = (asset) =>
+    asset.recordStatus !== 'archived' &&
+    asset.role !== 'primary' &&
+    typeof adapter.setPrimaryMedia === 'function' &&
+    (canEdit(asset) || asset.sourceType === 'product');
 
-  const handleSetPrimary = async (asset) => {
-    try {
-      const res = await adapter.setPrimaryMedia(adapter.isPreview ? asset.id : asset);
-      setNotice({
-        tone: res.isPreviewMutation ? 'warning' : 'success',
-        text: res.isPreviewMutation
-          ? `Preview Action: Marked "${asset.filename}" as primary preview selection for ${asset.productName}.`
-          : 'Primary image updated.',
-      });
-      loadMedia();
-    } catch (err) {
-      setNotice({ tone: 'error', text: err?.message || 'Unable to update primary image.' });
-    }
+  const failedImage = (asset) =>
+    setFailed((currentFailed) => new Set([...currentFailed, asset.id]));
+  const openPreview = (asset) => {
+    setZoomed(false);
+    setPreview(asset);
+  };
+  const inspect = (asset) => {
+    setSelected(asset);
+    setAlt(asset.alt || '');
+    setEditRole(asset.role || 'other');
+  };
+  const changeFilter = (setter) => (event) => {
+    setter(event.target.value);
+    setPage(1);
+  };
+  const closeInspector = () => {
+    if (!saving) setSelected(null);
   };
 
-  return (
-    <>
-      <PageHeader
-        eyebrow="CatalogueFields Image Manifest"
-        title="Media Library"
-        description="Isolated manifest preview workspace tracking image dimensions, quality thresholds, alternative text, and conceptual vs verified status."
+  async function save(asset, updates) {
+    if (saving) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      const result = updates
+        ? await adapter.updateMediaMetadata(asset, updates)
+        : await adapter.setPrimaryMedia(adapter.isPreview ? asset.id : asset);
+      if (selected?.id === asset.id && result?.media) inspect(result.media);
+      setNotice({
+        tone: 'success',
+        text: result?.isPreviewMutation
+          ? 'Preview updated.'
+          : updates
+            ? 'Image details saved.'
+            : 'Primary image updated.',
+      });
+      reload();
+    } catch (failure) {
+      setNotice({ tone: 'error', text: failure?.message || 'The image could not be updated.' });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const previewable = filtered.filter(canView);
+  const previewIndex = preview ? previewable.findIndex((asset) => asset.id === preview.id) : -1;
+  function stepPreview(offset) {
+    const asset = previewable[previewIndex + offset];
+    if (asset) openPreview(asset);
+  }
+
+  function image(asset) {
+    return canView(asset) ? (
+      <img
+        src={asset.url}
+        alt={asset.alt ?? ''}
+        loading="lazy"
+        decoding="async"
+        onError={() => failedImage(asset)}
       />
+    ) : (
+      <span className={styles.unavailable}>
+        <ImageOff size={18} aria-hidden="true" />
+        Preview unavailable
+      </span>
+    );
+  }
 
-      <NoticeBanner tone="info">
-        Cloud uploads (Cloudinary) are not integrated in Phase 18A, and staged campaign photography
-        is referenced only as manifest metadata rather than copied into live storefront assets.
-      </NoticeBanner>
-
-      {notice ? (
+  return (
+    <div className={styles.media}>
+      <header className={styles.pageHeader}>
+        <h1>Media Library</h1>
+        <p>Browse photography and manage image details.</p>
+      </header>
+      {notice && !selected && (
         <NoticeBanner tone={notice.tone} onDismiss={() => setNotice(null)}>
           {notice.text}
         </NoticeBanner>
-      ) : null}
-
-      <section className={ui.panel}>
-        <div className={ui.panelHead}>
-          <div className={ui.filterBar}>
+      )}
+      <section className={styles.workspace} aria-label="Asset Studio">
+        <div className={styles.toolbar}>
+          <label className={styles.search}>
+            <Search size={17} aria-hidden="true" />
+            <span className={styles.srOnly}>Search images</span>
             <input
               type="search"
-              className={ui.input}
-              aria-label="Search media assets"
-              placeholder="Search product, filename, alt text…"
+              placeholder="Search images"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={changeFilter(setQ)}
             />
-            <select
-              className={ui.select}
-              aria-label="Filter by image role"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-            >
-              <option value="">All Roles</option>
-              <option value="primary">primary</option>
-              <option value="alternate">alternate</option>
-              <option value="detail">detail</option>
-              <option value="scale">scale</option>
+          </label>
+          <label>
+            <span className={styles.srOnly}>Image source</span>
+            <select value={source} onChange={changeFilter(setSource)}>
+              <option value="">All sources</option>
+              {Object.entries(sources).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
             </select>
-            <select
-              className={ui.select}
-              aria-label="Filter by provenance"
-              value={provenance}
-              onChange={(e) => setProvenance(e.target.value)}
-            >
-              <option value="">All Provenance</option>
-              <option value="external_ref">Catalogue Media Ref</option>
-              <option value="conceptual">Conceptual Representation</option>
-              <option value="unverified_seed">Unverified Seed Asset</option>
+          </label>
+          <label>
+            <span className={styles.srOnly}>Image role</span>
+            <select value={role} onChange={changeFilter(setRole)}>
+              <option value="">All roles</option>
+              {roles.map((key) => (
+                <option key={key} value={key}>
+                  {roleLabel(key)}
+                </option>
+              ))}
             </select>
-            {q || role || provenance ? (
-              <button
-                type="button"
-                className={`${ui.btnSecondary} ${ui.btnSm}`}
-                onClick={() => {
-                  setQ('');
-                  setRole('');
-                  setProvenance('');
-                }}
-              >
-                Clear Filters
-              </button>
-            ) : null}
+          </label>
+          <div className={styles.views} aria-label="Gallery view">
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="Grid view"
+              aria-pressed={view === 'grid'}
+              onClick={() => setView('grid')}
+            >
+              <LayoutGrid size={17} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label="List view"
+              aria-pressed={view === 'list'}
+              onClick={() => setView('list')}
+            >
+              <List size={17} aria-hidden="true" />
+            </button>
           </div>
-          <span className={ui.subtext}>
-            <strong className="tabular">{items.length}</strong> asset entries
-          </span>
         </div>
 
-        {loading ? <LoadingState variant="cards" label="Loading media manifest…" /> : null}
-        {!loading && error ? <ErrorState message={error} onRetry={loadMedia} /> : null}
-        {!loading && !error && items.length === 0 ? (
+        {loading && <LoadingState label="Loading photography…" />}
+        {!loading && error && (
+          <ErrorState title="Could not load the media library" message={error} onRetry={reload} />
+        )}
+        {!loading && !error && !filtered.length && (
           <EmptyState
-            title="No media entries match filters"
-            action={
-              q || role || provenance ? (
-                <button
-                  type="button"
-                  className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  onClick={() => {
-                    setQ('');
-                    setRole('');
-                    setProvenance('');
-                  }}
-                >
-                  Clear Filters
-                </button>
-              ) : null
-            }
+            icon={ImageOff}
+            title={q || source || role ? 'No matching images' : 'No images yet'}
           />
-        ) : null}
-
-        {!loading && !error && items.length > 0 ? (
-          <div className={`${ui.panelBody} ${ui.mediaGrid}`}>
-            {items.map((item) => {
-              const showImage = isSafeRenderableImageUrl(item.url) && !failedAssets.has(item.id);
-              return (
-                <article key={item.id} className={ui.mediaCard}>
-                  <div className={ui.mediaPreview}>
-                    {showImage ? (
-                      <img
-                        src={item.url}
-                        alt={item.alt}
-                        className={ui.thumbImg}
-                        onError={() =>
-                          setFailedAssets((prev) => {
-                            const next = new Set(prev);
-                            next.add(item.id);
-                            return next;
-                          })
-                        }
-                      />
-                    ) : (
-                      <div className={ui.mediaFallback}>
-                        <ImageOff size={18} strokeWidth={1.5} aria-hidden="true" />
-                        <div
-                          style={{
-                            fontWeight: 600,
-                            fontSize: '0.8125rem',
-                            color: 'var(--color-charcoal)',
-                          }}
-                        >
-                          {item.dimensions || 'Preview unavailable'}
-                        </div>
-                        <div className={ui.subtext}>{item.filename}</div>
-                      </div>
-                    )}
-                  </div>
-                  <div className={ui.mediaBody}>
-                    <strong>{item.productName}</strong>
-                    <div className={ui.subtext}>
-                      {item.dimensions ? `${item.dimensions} · ` : ''}
-                      {item.fileSizeBytes ? `${formatBytes(item.fileSizeBytes)} · ` : ''}
-                      role: {item.role}
-                    </div>
-                    <div className={ui.badgeWrap}>
-                      {item.qualityStatus === 'zoom_ready' ? (
-                        <Badge tone="success">Desktop Zoom Ready</Badge>
-                      ) : item.qualityStatus === 'external_origin' ? (
-                        <Badge tone="info">HTTPS Ref</Badge>
-                      ) : (
-                        <Badge tone="warning">Mobile Only (&lt; 2000px)</Badge>
-                      )}
-                      <Badge tone={item.provenance === 'conceptual' ? 'info' : 'neutral'}>
-                        {item.provenance === 'conceptual'
-                          ? 'Conceptual Only'
-                          : item.provenance === 'external_ref'
-                            ? 'Catalogue Media Ref'
-                            : 'Unverified Seed'}
-                      </Badge>
-                      {item.isPrimaryForProduct ? <Badge tone="success">Primary</Badge> : null}
-                    </div>
-                    <p className={ui.subtext}>Alt: {item.alt}</p>
-                    <div className={`${ui.rowActions} ${ui.mediaActions}`}>
+        )}
+        {!loading && !error && filtered.length > 0 && (
+          <>
+            <div className={styles.results} aria-live="polite">
+              {filtered.length} {filtered.length === 1 ? 'image' : 'images'}
+              {data?.partial ? ' in the loaded catalogue' : ''}
+            </div>
+            <ul className={view === 'grid' ? styles.grid : styles.list}>
+              {visible.map((asset) => (
+                <li className={styles.card} key={asset.id}>
+                  <div className={styles.thumbnail}>
+                    {canView(asset) ? (
                       <button
                         type="button"
-                        className={`${ui.btnSecondary} ${ui.btnSm}`}
-                        onClick={() => setSelectedAsset(item)}
+                        aria-label={`Fullscreen preview of ${asset.productName}`}
+                        onClick={() => openPreview(asset)}
                       >
-                        Inspect
+                        {image(asset)}
                       </button>
-                      {!item.isPrimaryForProduct ? (
-                        <button
-                          type="button"
-                          className={`${ui.btnSecondary} ${ui.btnSm}`}
-                          onClick={() => handleSetPrimary(item)}
-                        >
-                          Set Primary
-                        </button>
-                      ) : null}
-                    </div>
+                    ) : (
+                      image(asset)
+                    )}
+                    {asset.role === 'primary' && <span className={styles.primary}>Primary</span>}
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : null}
+                  <div className={styles.cardBody}>
+                    <button
+                      className={styles.assetName}
+                      type="button"
+                      title={asset.productName}
+                      onClick={() => inspect(asset)}
+                    >
+                      {asset.productName}
+                    </button>
+                    <span className={styles.assetSource}>
+                      {sources[asset.sourceType] || 'Product'} · {roleLabel(asset.role || 'other')}
+                    </span>
+                  </div>
+                  <AssetMenu
+                    asset={asset}
+                    canPreview={canView(asset)}
+                    canPromote={!saving && canPromote(asset)}
+                    onInspect={inspect}
+                    onPreview={openPreview}
+                    onPromote={save}
+                  />
+                </li>
+              ))}
+            </ul>
+            {pages > 1 && (
+              <nav className={styles.pagination} aria-label="Gallery pages">
+                <span>
+                  Page {current} of {pages}
+                </span>
+                <button
+                  className={styles.iconButton}
+                  type="button"
+                  aria-label="Previous page"
+                  disabled={current === 1}
+                  onClick={() => setPage(current - 1)}
+                >
+                  <ChevronLeft size={17} aria-hidden="true" />
+                </button>
+                <button
+                  className={styles.iconButton}
+                  type="button"
+                  aria-label="Next page"
+                  disabled={current === pages}
+                  onClick={() => setPage(current + 1)}
+                >
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button>
+              </nav>
+            )}
+          </>
+        )}
+        {data?.partial && !loading && !error && (
+          <p className={styles.limit}>
+            Search covers the loaded catalogue. Additional records are available in their catalogue
+            pages.
+          </p>
+        )}
       </section>
 
-      <Modal
-        open={Boolean(selectedAsset)}
-        title={selectedAsset ? `Media Record: ${selectedAsset.productName}` : ''}
-        onClose={() => setSelectedAsset(null)}
-      >
-        {selectedAsset ? (
-          <div style={{ display: 'grid', gap: '0.65rem', fontSize: '0.8125rem' }}>
-            {isSafeRenderableImageUrl(selectedAsset.url) && !failedAssets.has(selectedAsset.id) ? (
-              <div
-                style={{
-                  maxHeight: '14rem',
-                  aspectRatio: '3 / 4',
-                  justifySelf: 'start',
-                  border: '1px solid var(--color-border-subtle)',
-                  overflow: 'hidden',
+      {selected && (
+        <Overlay title="Image details" className={styles.drawer} onClose={closeInspector}>
+          <div className={styles.drawerBody}>
+            <div className={styles.inspectorImage}>
+              {image(selected)}
+              {canView(selected) && (
+                <button
+                  className={styles.iconButton}
+                  type="button"
+                  aria-label="Open fullscreen preview"
+                  onClick={() => openPreview(selected)}
+                >
+                  <Expand size={17} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <h3>{selected.productName}</h3>
+            <p className={styles.filename}>{selected.filename}</p>
+            <Link
+              to={adminPath(
+                selected.sourceType === 'category'
+                  ? '/categories'
+                  : `/${selected.sourceType === 'collection' ? 'collections' : 'products'}/${encodeURIComponent(selected.sourceId || selected.productId)}`,
+              )}
+            >
+              Open {sources[selected.sourceType]?.toLowerCase() || 'product'}
+            </Link>
+            {notice && (
+              <NoticeBanner tone={notice.tone} onDismiss={() => setNotice(null)}>
+                {notice.text}
+              </NoticeBanner>
+            )}
+            {canEdit(selected) ? (
+              <form
+                className={styles.form}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (alt.trim()) save(selected, { alt: alt.trim(), role: editRole });
                 }}
               >
-                <img src={selectedAsset.url} alt={selectedAsset.alt} className={ui.thumbImg} />
-              </div>
-            ) : null}
-            <div>
-              <strong>Filename:</strong> <code>{selectedAsset.filename}</code>
-            </div>
-            {selectedAsset.url ? (
-              <div className={ui.kvValue}>
-                <strong>URL:</strong> <code>{selectedAsset.url}</code>
-              </div>
-            ) : null}
-            <div>
-              <strong>Dimensions:</strong> {selectedAsset.dimensions || 'External origin'}
-            </div>
-            <div>
-              <strong>Size:</strong> {formatBytes(selectedAsset.fileSizeBytes)}
-            </div>
-            <div>
-              <strong>Alt Text:</strong> {selectedAsset.alt}
-            </div>
-            {selectedAsset.productId ? (
-              <div>
-                <Link
-                  to={adminPath(`/products/${selectedAsset.productId}`)}
-                  className={ui.inlineActionLink}
-                >
-                  Open Associated Product
-                </Link>
-              </div>
-            ) : null}
-            {selectedAsset.notes ? (
-              <div>
-                <strong>Notes:</strong> {selectedAsset.notes}
-              </div>
-            ) : null}
+                <label>
+                  Alternative text
+                  <textarea
+                    value={alt}
+                    onChange={(event) => setAlt(event.target.value)}
+                    maxLength={250}
+                    rows={3}
+                    required
+                  />
+                </label>
+                <label>
+                  Image role
+                  <select value={editRole} onChange={(event) => setEditRole(event.target.value)}>
+                    {roles.map((key) => (
+                      <option key={key} value={key}>
+                        {roleLabel(key)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className={styles.save} type="submit" disabled={saving || !alt.trim()}>
+                  {saving ? 'Saving…' : 'Save image details'}
+                </button>
+              </form>
+            ) : (
+              <dl className={styles.readOnly}>
+                <dt>Alternative text</dt>
+                <dd>{selected.alt || 'Unavailable'}</dd>
+                <dt>Image role</dt>
+                <dd>{roleLabel(selected.role || 'other')}</dd>
+              </dl>
+            )}
           </div>
-        ) : null}
-      </Modal>
-    </>
+        </Overlay>
+      )}
+
+      {preview && (
+        <Overlay
+          title={preview.productName}
+          className={styles.lightbox}
+          onClose={() => setPreview(null)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft' && previewIndex > 0) stepPreview(-1);
+            if (event.key === 'ArrowRight' && previewIndex < previewable.length - 1) stepPreview(1);
+          }}
+        >
+          <div className={`${styles.previewStage} ${zoomed ? styles.zoomed : ''}`}>
+            {image(preview)}
+          </div>
+          <div className={styles.previewControls}>
+            <button
+              className={styles.iconButton}
+              type="button"
+              aria-label="Previous image"
+              disabled={previewIndex <= 0}
+              onClick={() => stepPreview(-1)}
+            >
+              <ChevronLeft size={19} aria-hidden="true" />
+            </button>
+            <button
+              className={styles.iconButton}
+              type="button"
+              aria-pressed={zoomed}
+              aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
+              onClick={() => setZoomed(!zoomed)}
+            >
+              {zoomed ? (
+                <ZoomOut size={19} aria-hidden="true" />
+              ) : (
+                <ZoomIn size={19} aria-hidden="true" />
+              )}
+            </button>
+            <button
+              className={styles.iconButton}
+              type="button"
+              aria-label="Next image"
+              disabled={previewIndex < 0 || previewIndex >= previewable.length - 1}
+              onClick={() => stepPreview(1)}
+            >
+              <ChevronRight size={19} aria-hidden="true" />
+            </button>
+          </div>
+        </Overlay>
+      )}
+    </div>
   );
 }

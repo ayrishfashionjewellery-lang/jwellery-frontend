@@ -52,10 +52,11 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
     const img = await screen.findByAltText('Broken preview');
     fireEvent.error(img);
 
-    expect(await screen.findByText('broken.webp')).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText('Filter by provenance'), 'external_ref');
-    await user.click(screen.getByRole('button', { name: 'Clear Filters' }));
-    expect(screen.getByLabelText('Filter by provenance')).toHaveValue('');
+    expect(await screen.findByText('Preview unavailable')).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Image role'), 'scale');
+    expect(screen.getByRole('heading', { name: 'No matching images' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Image role'), '');
+    expect(screen.getByRole('button', { name: 'Solitaire Ring' })).toBeInTheDocument();
   });
 
   it('displays loaded inventory summary counts strictly from returned items', async () => {

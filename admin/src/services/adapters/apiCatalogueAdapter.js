@@ -241,7 +241,7 @@ function sanitizeProductBody(input, { isNew, existingProduct } = {}) {
 async function fetchAllAdminPages(
   apiClient,
   basePath,
-  { signal, status, maxPages = 6, complete = false } = {},
+  { signal, status, maxPages = 6, complete = false, validate = complete } = {},
 ) {
   const items = [];
   let page = 1;
@@ -252,7 +252,7 @@ async function fetchAllAdminPages(
     if (status) sp.set('status', status);
     const res = await apiClient.get(`${basePath}?${sp.toString()}`, { signal });
     if (
-      complete &&
+      validate &&
       (!Array.isArray(res?.data?.items) || !Number.isSafeInteger(res?.meta?.totalItems))
     ) {
       throw new Error('The catalogue response is incomplete. Try again.');
@@ -276,6 +276,52 @@ async function fetchAllAdminPages(
  * Connects exclusively to verified `/api/v1/admin/*` and public `/api/v1/*` Phase 16
  * endpoints, contains zero mock fixture imports, and preserves fail-closed behaviour.
  */
+const mediaPaths = { product: 'products', category: 'categories', collection: 'collections' };
+const mediaRoles = new Set(['primary', 'alternate', 'detail', 'scale', 'other']);
+
+async function updateMediaReference(apiClient, asset, { alt, role } = {}) {
+  const sourceType = asset?.sourceType;
+  const recordId = asset?.sourceId || asset?.productId;
+  if (!Object.hasOwn(mediaPaths, sourceType) || !recordId || !asset?.url) {
+    throw new Error('Select an image on a catalogue record.');
+  }
+  const endpoint = `/admin/${mediaPaths[sourceType]}/${encodeURIComponent(recordId)}`;
+  const response = await apiClient.get(endpoint);
+  const record = response.data?.[sourceType];
+  if (record?.status === 'archived') throw new Error('Archived galleries are read-only.');
+  const images = record?.images;
+  if (!Array.isArray(images)) throw new Error('The current gallery is unavailable.');
+  const matches = images.filter((image) => image.url === asset.url);
+  if (matches.length !== 1) {
+    throw new Error(
+      matches.length
+        ? 'This image appears more than once. Open the catalogue record to review its gallery.'
+        : 'This image is no longer linked to the record.',
+    );
+  }
+  const image = matches[0];
+  const nextAlt = (alt ?? image.alt ?? '').trim();
+  const nextRole = role ?? image.role ?? 'other';
+  if (!nextAlt || nextAlt.length > 250 || !mediaRoles.has(nextRole)) {
+    throw new Error('Enter alternative text of 1–250 characters and a valid image role.');
+  }
+  const updated = {
+    ...asset,
+    alt: nextAlt,
+    role: nextRole,
+    isPrimaryForProduct: nextRole === 'primary',
+  };
+  if (nextAlt !== image.alt || nextRole !== (image.role || 'other')) {
+    const nextImages = images.map(({ url, alt, role }) => {
+      if (url === asset.url) return { url, alt: nextAlt, role: nextRole };
+      const next = nextRole === 'primary' && role === 'primary' ? 'alternate' : role;
+      return { url, alt, ...(next ? { role: next } : {}) };
+    });
+    await apiClient.patch(endpoint, { images: nextImages });
+  }
+  return { media: updated, isPreviewMutation: false };
+}
+
 export function createApiCatalogueAdapter(apiClient) {
   if (!apiClient) {
     throw new Error('createApiCatalogueAdapter requires an initialized apiClient');
@@ -1024,107 +1070,59 @@ export function createApiCatalogueAdapter(apiClient) {
     },
 
     async listMedia({ q = '', role = '' } = {}, { signal } = {}) {
-      const [prodsRes, catsRes, colsRes] = await Promise.all([
-        fetchAllAdminPages(apiClient, '/admin/products', { signal, maxPages: 3 }),
-        fetchAllAdminPages(apiClient, '/admin/categories', { signal, maxPages: 2 }),
-        fetchAllAdminPages(apiClient, '/admin/collections', { signal, maxPages: 2 }),
-      ]);
-
-      const entries = [];
-      for (const p of prodsRes.items) {
-        const imgs = Array.isArray(p.images) ? p.images : [];
-        imgs.forEach((img, idx) => {
-          entries.push({
-            id: `prod-${p.id}-${idx}`,
-            sourceType: 'product',
-            productId: p.id,
-            productName: p.name,
-            filename: img.url.split('/').pop() || img.url,
-            url: img.url,
-            alt: img.alt,
-            role: img.role || 'other',
-            provenance: 'external_ref',
-            qualityStatus: 'external_origin',
-            isPrimaryForProduct: idx === 0 || img.role === 'primary',
-          });
-        });
-      }
-      for (const c of catsRes.items) {
-        const imgs = Array.isArray(c.images) ? c.images : [];
-        imgs.forEach((img, idx) => {
-          entries.push({
-            id: `cat-${c.slug}-${idx}`,
-            sourceType: 'category',
-            productId: c.slug,
-            productName: `Category: ${c.name}`,
-            filename: img.url.split('/').pop() || img.url,
-            url: img.url,
-            alt: img.alt,
-            role: img.role || 'primary',
-            provenance: 'external_ref',
-            qualityStatus: 'external_origin',
-            isPrimaryForProduct: idx === 0 || img.role === 'primary',
-          });
-        });
-      }
-      for (const col of colsRes.items) {
-        const imgs = Array.isArray(col.images) ? col.images : [];
-        imgs.forEach((img, idx) => {
-          entries.push({
-            id: `col-${col.slug}-${idx}`,
-            sourceType: 'collection',
-            productId: col.slug,
-            productName: `Collection: ${col.name}`,
-            filename: img.url.split('/').pop() || img.url,
-            url: img.url,
-            alt: img.alt,
-            role: img.role || 'primary',
-            provenance: 'external_ref',
-            qualityStatus: 'external_origin',
-            isPrimaryForProduct: idx === 0 || img.role === 'primary',
-          });
-        });
-      }
-
-      const query = String(q).trim().toLowerCase();
-      return entries.filter((item) => {
-        if (role && item.role !== role) return false;
-        if (
-          query &&
-          !`${item.productName} ${item.filename} ${item.alt}`.toLowerCase().includes(query)
-        ) {
-          return false;
-        }
-        return true;
-      });
+      const sources = [
+        { sourceType: 'product', path: '/admin/products', maxPages: 10 },
+        { sourceType: 'category', path: '/admin/categories', maxPages: 4 },
+        { sourceType: 'collection', path: '/admin/collections', maxPages: 4 },
+      ];
+      const results = await Promise.all(
+        sources.map(async ({ sourceType, path, maxPages }) => ({
+          sourceType,
+          ...(await fetchAllAdminPages(apiClient, path, { signal, maxPages, validate: true })),
+        })),
+      );
+      const search = q.trim().toLowerCase();
+      const items = results
+        .flatMap(({ sourceType, items: rows }) =>
+          rows.flatMap((row) => {
+            const id = sourceType === 'product' ? row.id : row.slug;
+            return (row.images || []).map((image, index) => ({
+              id: `${sourceType}-${id}-${index}`,
+              sourceType,
+              sourceId: id,
+              productId: id,
+              productName: row.name,
+              recordStatus: row.status,
+              filename: image.url.split('/').pop() || image.url,
+              url: image.url,
+              alt: image.alt,
+              role: image.role || 'other',
+              isPrimaryForProduct: image.role === 'primary',
+            }));
+          }),
+        )
+        .filter(
+          (asset) =>
+            (!role || asset.role === role) &&
+            (!search ||
+              [asset.filename, asset.productName, asset.alt].some((value) =>
+                value?.toLowerCase().includes(search),
+              )),
+        );
+      return {
+        items,
+        partial: results.some(
+          (result) => result.meta.hasNextPage || result.items.length !== result.meta.totalItems,
+        ),
+      };
     },
 
-    async setPrimaryMedia(asset) {
-      if (!asset || asset.sourceType !== 'product' || !asset.productId || !asset.url) {
-        throw new ApiClientError({
-          message: 'Primary image selection is supported directly for product image entries.',
-          status: 400,
-          code: ERROR_CODES.VALIDATION_ERROR,
-        });
-      }
-      const prodRes = await apiClient.get(`/admin/products/${encodeURIComponent(asset.productId)}`);
-      const currentImages = prodRes?.data?.product?.images || [];
-      const reordered = [];
-      for (const img of currentImages) {
-        if (img.url === asset.url && !reordered.some((x) => x.url === img.url)) {
-          reordered.unshift({ url: img.url, alt: img.alt, role: 'primary' });
-        } else {
-          reordered.push({
-            url: img.url,
-            alt: img.alt,
-            role: img.role === 'primary' ? 'alternate' : img.role || 'alternate',
-          });
-        }
-      }
-      await apiClient.patch(`/admin/products/${encodeURIComponent(asset.productId)}`, {
-        images: reordered,
-      });
-      return { media: asset, isPreviewMutation: false };
+    updateMediaMetadata(asset, value) {
+      return updateMediaReference(apiClient, asset, value);
+    },
+
+    setPrimaryMedia(asset) {
+      return updateMediaReference(apiClient, asset, { role: 'primary' });
     },
   };
 }
