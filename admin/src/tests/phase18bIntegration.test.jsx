@@ -216,25 +216,26 @@ describe('Phase 18B UI integration behaviors', () => {
       isPreview: false,
       getDashboardSummary: vi.fn().mockResolvedValue({
         isPreview: false,
-        totalProducts: 4,
-        activeProducts: 2,
-        draftProducts: 1,
-        archivedProducts: 1,
-        verifiedSpecsCount: null,
-        totalVariants: 6,
-        lowStockVariantsCount: 1,
-        outOfStockOrMissingCount: 2,
-        categoriesCount: 3,
-        collectionsCount: 2,
-        attentionProducts: [],
-        recentActivity: [],
+        products: { total: 4, active: 2, draft: 1, archived: 1 },
+        taxonomy: { categories: 3, collections: 2 },
+        customers: { total: 5 },
+        orders: { available: false, scope: 'sandbox', total: null, pending: null, recent: null },
+        inventory: {
+          lowStockVariants: 1,
+          outOfStockVariants: 2,
+          uninitializedVariants: 0,
+          lowStockThreshold: 3,
+        },
+        attention: [],
+        sales: { available: false, reason: 'COMMERCIAL_PURCHASING_DISABLED' },
       }),
     };
 
     renderRoute('/', { catalogueAdapter: apiOverviewAdapter });
-    expect(await screen.findByText('3 cats · 2 cols')).toBeInTheDocument();
-    expect(screen.getByText('2 zero/missing · 1 low stock')).toBeInTheDocument();
-    expect(screen.getByText('Order & payment ledger deferred to Phase 17')).toBeInTheDocument();
+    expect(await screen.findByText(/2 active · 1 draft · 1 archived/i)).toBeInTheDocument();
+    expect(screen.getByText(/3 categories · 2 collections/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 out of stock · 0 uninitialized/i)).toBeInTheDocument();
+    expect(screen.getAllByText('Order storage not initialized').length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/Admin inventory APIs pending/i)).not.toBeInTheDocument();
   });
 });

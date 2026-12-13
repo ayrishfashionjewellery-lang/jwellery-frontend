@@ -94,6 +94,8 @@ function normalizeInventoryRow(row) {
           ? row.availableStock + (row.reservedStock || 0)
           : 0,
     stockStatus: initialized ? row.stockStatus || deriveStockStatus(row) : 'missing',
+    saleEnabled: row?.saleEnabled === true,
+    variantStatus: row?.variantStatus ?? row?.status ?? null,
     updatedAt: row.updatedAt || null,
     lastAdjustment: row.lastAdjustment || null,
   };
@@ -270,77 +272,59 @@ export function createApiCatalogueAdapter(apiClient) {
     isPreview: false,
 
     async getDashboardSummary({ signal } = {}) {
-      const [allProdsRes, activeRes, draftRes, archivedRes, catsRes, colsRes, invRes] =
-        await Promise.all([
-          apiClient.get('/admin/products?page=1&pageSize=8', { signal }),
-          apiClient.get('/admin/products?page=1&pageSize=1&status=active', { signal }),
-          apiClient.get('/admin/products?page=1&pageSize=1&status=draft', { signal }),
-          apiClient.get('/admin/products?page=1&pageSize=1&status=archived', { signal }),
-          apiClient.get('/admin/categories?page=1&pageSize=48', { signal }),
-          apiClient.get('/admin/collections?page=1&pageSize=48', { signal }),
-          apiClient.get('/admin/inventory?page=1&pageSize=48', { signal }),
-        ]);
+      const res = await apiClient.get('/admin/dashboard/summary', { signal });
+      const raw = res?.data?.summary;
+      if (!raw || typeof raw !== 'object') {
+        throw new ApiClientError({
+          message: 'Dashboard summary payload was missing or malformed.',
+          status: 502,
+          code: ERROR_CODES.INVALID_RESPONSE,
+        });
+      }
 
-      const firstPageProducts = (allProdsRes?.data?.items || []).map(normalizeProductRow);
-      const firstPageInventory = (invRes?.data?.items || []).map(normalizeInventoryRow);
-      const invComplete = !invRes?.meta?.hasNextPage;
-
-      const draftAttention = firstPageProducts
-        .filter((p) => p.status === 'draft' || !p.images?.length)
-        .slice(0, 5)
-        .map((p) => ({
-          ...p,
-          complianceNote: !p.images?.length
-            ? 'Missing primary image reference'
-            : 'Draft — review variants & publish when ready',
-        }));
-
-      const recentActivity = firstPageInventory
-        .filter((row) => row.lastAdjustment)
-        .sort(
-          (a, b) =>
-            new Date(b.lastAdjustment.at || 0).getTime() -
-            new Date(a.lastAdjustment.at || 0).getTime(),
-        )
-        .slice(0, 5)
-        .map((row) => ({
-          id: `${row.variantId}-${row.lastAdjustment.at || 'last'}`,
-          sku: row.variantId,
-          delta:
-            row.lastAdjustment.delta > 0
-              ? `+${row.lastAdjustment.delta}`
-              : String(row.lastAdjustment.delta),
-          reason: row.lastAdjustment.reason,
-          timestamp: row.lastAdjustment.at || row.updatedAt || 'Recorded',
-        }));
-
-      const firstMediaCount = firstPageProducts.reduce(
-        (acc, p) => acc + (Array.isArray(p.images) ? p.images.length : 0),
-        0,
-      );
+      const safeCount = (val) => (Number.isSafeInteger(val) && val >= 0 ? val : null);
+      const ordersAvailable = raw.orders?.available === true;
 
       return {
         isPreview: false,
-        totalProducts: allProdsRes?.meta?.totalItems ?? firstPageProducts.length,
-        activeProducts: activeRes?.meta?.totalItems ?? 0,
-        draftProducts: draftRes?.meta?.totalItems ?? 0,
-        archivedProducts: archivedRes?.meta?.totalItems ?? 0,
-        verifiedSpecsCount: null,
-        totalVariants: invRes?.meta?.totalItems ?? firstPageInventory.length,
-        lowStockVariantsCount: invComplete
-          ? firstPageInventory.filter(
-              (row) => row.initialized && row.availableStock > 0 && row.availableStock <= 3,
-            ).length
-          : null,
-        outOfStockOrMissingCount: invComplete
-          ? firstPageInventory.filter((row) => !row.initialized || row.availableStock === 0).length
-          : null,
-        mediaCount: !allProdsRes?.meta?.hasNextPage ? firstMediaCount : null,
-        zoomReadyCount: null,
-        categoriesCount: catsRes?.meta?.totalItems ?? catsRes?.data?.items?.length ?? 0,
-        collectionsCount: colsRes?.meta?.totalItems ?? colsRes?.data?.items?.length ?? 0,
-        attentionProducts: draftAttention,
-        recentActivity,
+        products: {
+          total: safeCount(raw.products?.total),
+          active: safeCount(raw.products?.active),
+          draft: safeCount(raw.products?.draft),
+          archived: safeCount(raw.products?.archived),
+        },
+        taxonomy: {
+          categories: safeCount(raw.taxonomy?.categories),
+          collections: safeCount(raw.taxonomy?.collections),
+        },
+        customers: {
+          total: safeCount(raw.customers?.total),
+        },
+        orders: {
+          available: ordersAvailable,
+          scope: raw.orders?.scope || 'sandbox',
+          total: ordersAvailable ? safeCount(raw.orders?.total) : null,
+          pending: ordersAvailable ? safeCount(raw.orders?.pending) : null,
+          recent: ordersAvailable && Array.isArray(raw.orders?.recent) ? raw.orders.recent : null,
+        },
+        inventory: {
+          lowStockVariants: safeCount(raw.inventory?.lowStockVariants),
+          outOfStockVariants: safeCount(raw.inventory?.outOfStockVariants),
+          uninitializedVariants: safeCount(raw.inventory?.uninitializedVariants),
+          lowStockThreshold: safeCount(raw.inventory?.lowStockThreshold) ?? 3,
+        },
+        attention: Array.isArray(raw.attention)
+          ? raw.attention.map((item) => ({
+              publicId: item.publicId,
+              name: item.name,
+              status: item.status,
+              reason: item.reason,
+            }))
+          : [],
+        sales: {
+          available: raw.sales?.available === true,
+          reason: raw.sales?.reason || null,
+        },
       };
     },
 

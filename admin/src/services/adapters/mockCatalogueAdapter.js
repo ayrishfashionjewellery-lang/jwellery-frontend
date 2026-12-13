@@ -80,30 +80,71 @@ export function createMockCatalogueAdapter() {
     isPreview: true,
 
     async getDashboardSummary() {
-      const summaries = products.map((p) =>
-        computeProductSummary(p, variants, inventory, categories),
+      const rootCategories = categories.filter((c) => !c.parentId);
+      const activeProductIds = new Set(
+        products.filter((p) => p.status === 'active').map((p) => p.publicId),
       );
+      const activeVariantsOfActiveProducts = variants.filter(
+        (v) => v.status === 'active' && activeProductIds.has(v.productId),
+      );
+      let lowStockVariants = 0;
+      let outOfStockVariants = 0;
+      let uninitializedVariants = 0;
+
+      for (const v of activeVariantsOfActiveProducts) {
+        const inv = inventory.find((i) => i.variantId === v.publicId);
+        if (!inv) uninitializedVariants += 1;
+        else if (inv.availableStock === 0) outOfStockVariants += 1;
+        else if (inv.availableStock <= 3) lowStockVariants += 1;
+      }
+
+      const attention = products
+        .filter(
+          (p) =>
+            p.status === 'draft' ||
+            (p.status === 'active' && !(p.images || []).some((img) => img.role === 'primary')),
+        )
+        .slice(0, 5)
+        .map((p) => ({
+          publicId: p.publicId,
+          name: p.name,
+          status: p.status,
+          reason: p.status === 'draft' ? 'DRAFT' : 'MISSING_PRIMARY_IMAGE',
+        }));
+
       return {
         isPreview: true,
-        totalProducts: products.length,
-        activeProducts: products.filter((p) => p.status === 'active').length,
-        draftProducts: products.filter((p) => p.status === 'draft').length,
-        archivedProducts: products.filter((p) => p.status === 'archived').length,
-        verifiedSpecsCount: products.filter((p) => p.verifiedSpec).length,
-        totalVariants: variants.length,
-        lowStockVariantsCount: inventory.filter(
-          (i) => i.availableStock > 0 && i.availableStock <= 3,
-        ).length,
-        outOfStockOrMissingCount: variants.filter((v) => {
-          const row = inventory.find((i) => i.variantId === v.publicId);
-          return !row || row.availableStock === 0;
-        }).length,
-        mediaCount: media.length,
-        zoomReadyCount: media.filter((m) => m.qualityStatus === 'zoom_ready').length,
-        attentionProducts: summaries
-          .filter((s) => !s.verifiedSpec || s.availableTotal === 0)
-          .slice(0, 5),
-        recentActivity: inventoryHistory.slice(0, 4),
+        products: {
+          total: products.length,
+          active: products.filter((p) => p.status === 'active').length,
+          draft: products.filter((p) => p.status === 'draft').length,
+          archived: products.filter((p) => p.status === 'archived').length,
+        },
+        taxonomy: {
+          categories: rootCategories.length,
+          collections: collections.length,
+        },
+        customers: {
+          total: null,
+        },
+        orders: {
+          available: false,
+          scope: 'sandbox',
+          total: null,
+          pending: null,
+          recent: null,
+        },
+        inventory: {
+          lowStockVariants,
+          outOfStockVariants,
+          uninitializedVariants,
+          lowStockThreshold: 3,
+        },
+        attention,
+        sales: {
+          available: false,
+          reason: 'LOCAL_PREVIEW_MODE',
+        },
       };
     },
 

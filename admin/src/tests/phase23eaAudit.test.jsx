@@ -114,9 +114,9 @@ describe('Phase 23E-A Admin UI, Responsive & Accessibility refinements', () => {
     const user = userEvent.setup();
     renderRoute('/');
 
-    const quickNav = await screen.findByRole('navigation', { name: 'Quick operational actions' });
+    const quickNav = await screen.findByRole('navigation', { name: 'Quick actions' });
     expect(quickNav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Manage Inventory' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Update stock' })).toBeInTheDocument();
 
     const menuBtn = screen.getByRole('button', { name: 'Open navigation menu' });
     await user.click(menuBtn);

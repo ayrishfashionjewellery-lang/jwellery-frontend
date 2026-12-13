@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { Boxes, FolderTree, Package, Plus, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router';
 
 import Badge from '../../components/ui/Badge.jsx';
@@ -7,214 +8,400 @@ import PageHeader from '../../components/ui/PageHeader.jsx';
 import { ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
-import { useBackendStatus } from '../../hooks/useBackendStatus.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
-import { useOrdersAdapter } from '../../hooks/useOrdersAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
+import { isValidOrderUuid } from '../../services/adapters/ordersAdapter.js';
 import ui from '../../styles/adminUi.module.css';
 
-const PROBE_LABELS = { checking: 'Checking…', up: 'Available', down: 'Unavailable' };
+import styles from './OverviewPage.module.css';
+
+const ORDER_STATE_LABELS = {
+  awaiting_payment: 'Awaiting Payment',
+  confirmed: 'Confirmed',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+};
+
+const ORDER_STATE_TONE = {
+  awaiting_payment: 'warning',
+  confirmed: 'success',
+  cancelled: 'error',
+  expired: 'neutral',
+};
+
+const ATTENTION_META = {
+  DRAFT: { label: 'Draft', tone: 'info' },
+  MISSING_PRIMARY_IMAGE: { label: 'Missing primary image', tone: 'warning' },
+};
+
+function formatShortDate(iso) {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+    });
+  } catch {
+    return '—';
+  }
+}
+
+function isCount(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
 
 export default function OverviewPage() {
   const adapter = useCatalogueAdapter();
-  const ordersAdapter = useOrdersAdapter();
-  const backendStatus = useBackendStatus();
   const adminPath = useAdminPath();
 
   useEffect(() => {
-    document.title = adminPageTitle('Overview');
+    document.title = adminPageTitle('Dashboard');
   }, []);
 
   const fetchSummary = useCallback((signal) => adapter.getDashboardSummary({ signal }), [adapter]);
   const { data: summary, loading, error, reload: loadSummary } = useAsyncResource(fetchSummary);
 
-  const fetchOrderSummary = useCallback(
-    async (signal) => {
-      try {
-        return await ordersAdapter.getOrderSummaryCounts({ signal });
-      } catch (err) {
-        if (err?.name === 'AbortError') throw err;
-        return { available: false, totalOrders: null };
-      }
-    },
-    [ordersAdapter],
-  );
-  const { data: orderSummary } = useAsyncResource(fetchOrderSummary, null);
+  const products = summary?.products;
+  const taxonomy = summary?.taxonomy;
+  const customers = summary?.customers;
+  const orders = summary?.orders;
+  const inventory = summary?.inventory;
+  const attention = summary?.attention || [];
+  const sales = summary?.sales;
+
+  const isSandboxOrders = orders?.scope === 'sandbox';
+  const ordersAvailable = orders?.available === true;
+  const recentOrders = Array.isArray(orders?.recent) ? orders.recent : [];
 
   return (
     <>
       <PageHeader
-        eyebrow="Operations Workspace"
-        title="AYRA Catalogue & Operations Overview"
-        description={
-          adapter.isPreview
-            ? 'Development preview summary using local sample fixtures. Live metrics awaiting Phase 16/17 APIs remain clearly unavailable.'
-            : 'Live API overview reading Phase 14 system probes and Phase 16 catalogue projections.'
-        }
+        title="Dashboard"
+        description="Storefront catalogue, inventory, and customer summary for AYRA."
         actions={
-          <Link to={adminPath('/products')} className={ui.btnSecondary}>
-            Browse Products
-          </Link>
+          <button type="button" className={ui.btnSecondary} onClick={loadSummary}>
+            <RefreshCw size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
         }
       />
 
       {adapter.isPreview ? (
-        <NoticeBanner tone="warning" title="Development Preview Dataset">
-          Counts below reflect local sample fixtures, not live MongoDB orders, customer records, or
-          verified stock balances.
+        <NoticeBanner tone="warning" title="Local Preview Mode">
+          Showing sample local store data for review. Changes here are not saved to the live store.
         </NoticeBanner>
       ) : null}
 
-      {loading ? <LoadingState variant="overview" label="Loading overview…" /> : null}
+      {loading ? <LoadingState variant="overview" label="Loading dashboard…" /> : null}
       {!loading && error ? <ErrorState message={error} onRetry={loadSummary} /> : null}
 
       {!loading && !error && summary ? (
         <>
-          <nav className={ui.quickActions} aria-label="Quick operational actions">
-            <Link to={adminPath('/products/new')} className={ui.btn}>
-              Create Product
+          <nav className={styles.quickGrid} aria-label="Quick actions">
+            <Link
+              to={adminPath('/products/new')}
+              className={`${styles.quickAction} ${styles.quickActionPrimary}`}
+            >
+              <span className={styles.quickIcon} aria-hidden="true">
+                <Plus size={14} strokeWidth={1.8} />
+              </span>
+              <span>Add product</span>
             </Link>
-            <Link to={adminPath('/inventory')} className={ui.btnSecondary}>
-              Manage Inventory
+            <Link to={adminPath('/orders')} className={styles.quickAction}>
+              <span className={styles.quickIcon} aria-hidden="true">
+                <Package size={14} strokeWidth={1.6} />
+              </span>
+              <span>Manage orders</span>
             </Link>
-            <Link to={adminPath('/orders')} className={ui.btnSecondary}>
-              Monitor Orders
+            <Link to={adminPath('/inventory')} className={styles.quickAction}>
+              <span className={styles.quickIcon} aria-hidden="true">
+                <Boxes size={14} strokeWidth={1.6} />
+              </span>
+              <span>Update stock</span>
             </Link>
-            <Link to={adminPath('/reconciliation')} className={ui.btnSecondary}>
-              Reconciliation
-            </Link>
-            <Link to={adminPath('/media')} className={ui.btnSecondary}>
-              Media Library
+            <Link to={adminPath('/categories')} className={styles.quickAction}>
+              <span className={styles.quickIcon} aria-hidden="true">
+                <FolderTree size={14} strokeWidth={1.6} />
+              </span>
+              <span>Manage categories</span>
             </Link>
           </nav>
 
-          <section className={ui.strip} aria-label="Catalogue and system metrics">
-            <div className={ui.stripItem}>
-              <div className={ui.stripLabel}>Catalogue Products</div>
-              <div className={ui.stripValue}>{summary.totalProducts}</div>
-              <div className={ui.stripNote}>
-                {summary.draftProducts !== null
-                  ? `${summary.activeProducts} active · ${summary.draftProducts} draft · ${summary.archivedProducts} archived`
-                  : `${summary.activeProducts} returned in public listing`}
-              </div>
+          <section className={styles.kpiGrid} aria-label="Store metrics">
+            <Link to={adminPath('/products')} className={styles.kpiCard}>
+              <span className={styles.kpiLabel}>Total Products</span>
+              {isCount(products?.total) ? (
+                <>
+                  <span className={styles.kpiValue}>{products.total}</span>
+                  <span className={styles.kpiNote}>
+                    {isCount(products?.active) ? `${products.active} active` : '— active'}
+                    {isCount(products?.draft) ? ` · ${products.draft} draft` : ''}
+                    {isCount(products?.archived) ? ` · ${products.archived} archived` : ''}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Product summary unavailable</span>
+                </>
+              )}
+            </Link>
+
+            <Link to={adminPath('/categories')} className={styles.kpiCard}>
+              <span className={styles.kpiLabel}>Categories &amp; Collections</span>
+              {isCount(taxonomy?.categories) && isCount(taxonomy?.collections) ? (
+                <>
+                  <span className={styles.kpiValue}>
+                    {taxonomy.categories} / {taxonomy.collections}
+                  </span>
+                  <span className={styles.kpiNote}>
+                    {taxonomy.categories} categories · {taxonomy.collections} collections
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Taxonomy summary unavailable</span>
+                </>
+              )}
+            </Link>
+
+            <div className={styles.kpiCard}>
+              <span className={styles.kpiLabel}>Customers</span>
+              {isCount(customers?.total) ? (
+                <>
+                  <span className={styles.kpiValue}>{customers.total}</span>
+                  <span className={styles.kpiNote}>Registered customer accounts</span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Customer count unavailable</span>
+                </>
+              )}
             </div>
 
-            <div className={ui.stripItem}>
-              <div className={ui.stripLabel}>
-                {summary.verifiedSpecsCount !== null
-                  ? 'Verified Material Specs'
-                  : 'Taxonomy Coverage'}
-              </div>
-              <div className={ui.stripValue}>
-                {summary.verifiedSpecsCount !== null
-                  ? `${summary.verifiedSpecsCount} / ${summary.totalProducts}`
-                  : `${summary.categoriesCount ?? 0} cats · ${summary.collectionsCount ?? 0} cols`}
-              </div>
-              <div className={ui.stripNote}>
-                {summary.verifiedSpecsCount !== null
-                  ? 'Supplier material verification required before launch'
-                  : 'Specifications verified per piece inside Product Editor'}
-              </div>
-            </div>
+            <Link to={adminPath('/inventory')} className={styles.kpiCard}>
+              <span className={styles.kpiLabel}>Low-Stock Variants</span>
+              {isCount(inventory?.lowStockVariants) ? (
+                <>
+                  <span className={styles.kpiValue}>{inventory.lowStockVariants}</span>
+                  <span className={styles.kpiNote}>
+                    {isCount(inventory?.outOfStockVariants)
+                      ? `${inventory.outOfStockVariants} out of stock`
+                      : '— out of stock'}
+                    {isCount(inventory?.uninitializedVariants)
+                      ? ` · ${inventory.uninitializedVariants} uninitialized`
+                      : ''}
+                    {isCount(inventory?.lowStockThreshold)
+                      ? ` (≤ ${inventory.lowStockThreshold})`
+                      : ''}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Variant stock summary unavailable</span>
+                </>
+              )}
+            </Link>
 
-            <div className={ui.stripItem}>
-              <div className={ui.stripLabel}>Inventory Attention</div>
-              <div className={ui.stripValue}>
-                {summary.outOfStockOrMissingCount !== null
-                  ? summary.outOfStockOrMissingCount + summary.lowStockVariantsCount
-                  : summary.totalVariants !== null
-                    ? `${summary.totalVariants} SKUs`
-                    : 'Unavailable'}
+            <Link to={adminPath('/orders')} className={styles.kpiCard}>
+              <div className={styles.kpiHeader}>
+                <span className={styles.kpiLabel}>
+                  {isSandboxOrders ? 'Sandbox Orders' : 'Total Orders'}
+                </span>
+                {isSandboxOrders ? <Badge tone="neutral">Test Only</Badge> : null}
               </div>
-              <div className={ui.stripNote}>
-                {summary.outOfStockOrMissingCount !== null
-                  ? `${summary.outOfStockOrMissingCount} zero/missing · ${summary.lowStockVariantsCount} low stock`
-                  : 'Inspect full stock matrix inside Inventory'}
-              </div>
-            </div>
+              {ordersAvailable && isCount(orders?.total) ? (
+                <>
+                  <span className={styles.kpiValue}>{orders.total}</span>
+                  <span className={styles.kpiNote}>
+                    {isSandboxOrders ? 'Non-commercial sandbox records' : 'All recorded orders'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Order storage not initialized</span>
+                </>
+              )}
+            </Link>
 
-            <div className={ui.stripItem}>
-              <div className={ui.stripLabel}>Orders &amp; Monitoring (Phase 17)</div>
-              <div className={ui.stripValue}>
-                {orderSummary?.available ? orderSummary.totalOrders : 'Unavailable'}
+            <Link to={adminPath('/orders')} className={styles.kpiCard}>
+              <div className={styles.kpiHeader}>
+                <span className={styles.kpiLabel}>
+                  {isSandboxOrders ? 'Pending Sandbox Orders' : 'Pending Orders'}
+                </span>
+                {isSandboxOrders ? <Badge tone="neutral">Test Only</Badge> : null}
               </div>
-              <div className={ui.stripNote}>
-                {orderSummary?.available ? (
-                  <>
-                    {orderSummary.awaitingPaymentCount} awaiting payment ·{' '}
-                    {orderSummary.reconciliationCount} recon ·{' '}
-                    <Link to={adminPath('/orders')} className={ui.inlineActionLink}>
-                      Inspect orders
-                    </Link>
-                  </>
-                ) : (
-                  'Order & payment ledger deferred to Phase 17'
-                )}
+              {ordersAvailable && isCount(orders?.pending) ? (
+                <>
+                  <span className={styles.kpiValue}>{orders.pending}</span>
+                  <span className={styles.kpiNote}>Awaiting payment</span>
+                </>
+              ) : (
+                <>
+                  <span className={styles.kpiUnavailable}>Unavailable</span>
+                  <span className={styles.kpiNoteMuted}>Order storage not initialized</span>
+                </>
+              )}
+            </Link>
+          </section>
+
+          <section className={ui.panel} aria-labelledby="sales-heading">
+            <div className={ui.panelHead}>
+              <h2 id="sales-heading" className={ui.panelTitle}>
+                Sales Overview
+              </h2>
+              <Badge tone="neutral">
+                {sales?.available ? 'Live Commercial' : 'Commercial Purchasing Disabled'}
+              </Badge>
+            </div>
+            <div className={ui.panelBody}>
+              <div className={styles.unavailableBox}>
+                <strong className={styles.unavailableTitle}>Sales data unavailable</strong>
+                <p className={styles.unavailableCopy}>
+                  Commercial purchasing is currently disabled. Live sales and revenue totals are not
+                  active.
+                </p>
               </div>
             </div>
           </section>
 
           <div className={ui.split2}>
+            <section className={ui.panel} aria-labelledby="recent-orders-heading">
+              <div className={ui.panelHead}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <h2 id="recent-orders-heading" className={ui.panelTitle}>
+                    {isSandboxOrders ? 'Recent Sandbox Orders' : 'Recent Orders'}
+                  </h2>
+                  {isSandboxOrders ? <Badge tone="neutral">Sandbox Only</Badge> : null}
+                </div>
+                <Link to={adminPath('/orders')} className={ui.inlineActionLink}>
+                  View all orders
+                </Link>
+              </div>
+              {ordersAvailable ? (
+                recentOrders.length > 0 ? (
+                  <div
+                    className={ui.tableWrap}
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Recent sandbox orders table"
+                  >
+                    <table className={ui.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Order</th>
+                          <th scope="col">Placed</th>
+                          <th scope="col">Order Status</th>
+                          <th scope="col">Payment</th>
+                          <th scope="col">Fulfilment</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recentOrders.map((order) => (
+                          <tr key={order.id}>
+                            <td>
+                              {isValidOrderUuid(order.id) ? (
+                                <Link
+                                  to={adminPath(`/orders/${order.id}`)}
+                                  className={ui.inlineActionLink}
+                                >
+                                  #{String(order.id).slice(0, 8)}
+                                </Link>
+                              ) : (
+                                <code>{order.id}</code>
+                              )}
+                            </td>
+                            <td className={ui.subtext}>{formatShortDate(order.placedAt)}</td>
+                            <td>
+                              <Badge tone={ORDER_STATE_TONE[order.orderState] || 'neutral'}>
+                                {ORDER_STATE_LABELS[order.orderState] || order.orderState}
+                              </Badge>
+                            </td>
+                            <td className={ui.subtext}>{order.paymentState || '—'}</td>
+                            <td className={ui.subtext}>{order.fulfilmentState || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className={ui.panelBody}>
+                    <p className={ui.subtext}>
+                      {isSandboxOrders
+                        ? 'No sandbox orders recorded yet.'
+                        : 'No orders have been placed yet.'}
+                    </p>
+                  </div>
+                )
+              ) : (
+                <div className={ui.panelBody}>
+                  <div className={styles.unavailableBox}>
+                    <strong className={styles.unavailableTitle}>Recent orders unavailable</strong>
+                    <p className={styles.unavailableCopy}>
+                      Order storage is not initialized on this environment.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+
             <section className={ui.panel} aria-labelledby="attention-heading">
               <div className={ui.panelHead}>
                 <h2 id="attention-heading" className={ui.panelTitle}>
-                  Catalogue Attention &amp; Shortcuts
+                  Products Requiring Attention
                 </h2>
-                <Badge tone="neutral">{adapter.isPreview ? 'Sample Queue' : 'API Queue'}</Badge>
+                <Link to={adminPath('/products')} className={ui.inlineActionLink}>
+                  Browse products
+                </Link>
               </div>
               <div
                 className={ui.tableWrap}
                 tabIndex={0}
                 role="region"
-                aria-label="Catalogue attention and shortcuts table"
+                aria-label="Products requiring attention table"
               >
                 <table className={ui.table}>
                   <thead>
                     <tr>
                       <th scope="col">Product</th>
-                      <th scope="col">Compliance / Stock Note</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Shortcut</th>
+                      <th scope="col">Reason</th>
+                      <th scope="col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {summary.attentionProducts.length ? (
-                      summary.attentionProducts.map((item) => (
-                        <tr key={item.publicId}>
-                          <td>
-                            <strong>{item.name}</strong>
-                            <div className={ui.subtext}>
-                              <code>{item.publicId}</code>
-                            </div>
-                          </td>
-                          <td>{item.complianceNote || 'Needs material verification'}</td>
-                          <td>
-                            <Badge
-                              tone={
-                                item.status === 'active'
-                                  ? 'success'
-                                  : item.status === 'draft'
-                                    ? 'info'
-                                    : 'error'
-                              }
-                            >
-                              {item.status}
-                            </Badge>
-                          </td>
-                          <td>
-                            <Link
-                              to={adminPath(`/products/${item.publicId}`)}
-                              className={`${ui.btnSecondary} ${ui.btnSm}`}
-                            >
-                              Open Editor
-                            </Link>
-                          </td>
-                        </tr>
-                      ))
+                    {attention.length ? (
+                      attention.map((item) => {
+                        const meta = ATTENTION_META[item.reason] || {
+                          label: item.status || 'Needs review',
+                          tone: 'warning',
+                        };
+                        return (
+                          <tr key={item.publicId}>
+                            <td>
+                              <strong>{item.name}</strong>
+                            </td>
+                            <td>
+                              <Badge tone={meta.tone}>{meta.label}</Badge>
+                            </td>
+                            <td>
+                              <Link
+                                to={adminPath(`/products/${item.publicId}`)}
+                                className={`${ui.btnSecondary} ${ui.btnSm}`}
+                              >
+                                Review
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
-                        <td colSpan={4} className={ui.subtext}>
-                          No immediate draft or missing-image alerts on the current page.
+                        <td colSpan={3} className={ui.subtext}>
+                          No draft products or missing primary images require attention.
                         </td>
                       </tr>
                     )}
@@ -222,80 +409,6 @@ export default function OverviewPage() {
                 </table>
               </div>
             </section>
-
-            <div>
-              <section className={ui.panel} aria-labelledby="probes-heading">
-                <div className={ui.panelHead}>
-                  <h2 id="probes-heading" className={ui.panelTitle}>
-                    Runtime Probes &amp; Boundaries
-                  </h2>
-                </div>
-                <div className={`${ui.panelBody} ${ui.probeList}`}>
-                  <div className={ui.probeRow}>
-                    <code>GET /api/v1/health</code>
-                    <Badge
-                      tone={
-                        backendStatus.api === 'up'
-                          ? 'success'
-                          : backendStatus.api === 'checking'
-                            ? 'info'
-                            : 'warning'
-                      }
-                    >
-                      {PROBE_LABELS[backendStatus.api]}
-                    </Badge>
-                  </div>
-                  <div className={ui.probeRow}>
-                    <code>GET /api/v1/ready</code>
-                    <Badge
-                      tone={
-                        backendStatus.database === 'up'
-                          ? 'success'
-                          : backendStatus.database === 'checking'
-                            ? 'info'
-                            : 'warning'
-                      }
-                    >
-                      {PROBE_LABELS[backendStatus.database]}
-                    </Badge>
-                  </div>
-                  <div className={ui.probeRow}>
-                    <span>Order Monitoring (Read-Only)</span>
-                    <Badge tone={orderSummary?.available ? 'success' : 'neutral'}>
-                      {orderSummary?.available ? 'Available' : 'Unavailable'}
-                    </Badge>
-                  </div>
-                  <div className={ui.probeRow}>
-                    <span>Commercial Payments &amp; Shipping</span>
-                    <Badge tone="warning">Blocked</Badge>
-                  </div>
-                </div>
-              </section>
-
-              <section className={ui.panel} aria-labelledby="activity-heading">
-                <div className={ui.panelHead}>
-                  <h2 id="activity-heading" className={ui.panelTitle}>
-                    Recent Admin Activity
-                  </h2>
-                </div>
-                <div className={`${ui.panelBody} ${ui.probeList}`}>
-                  {summary.recentActivity.length ? (
-                    summary.recentActivity.map((entry) => (
-                      <div key={entry.id} className={ui.subtext}>
-                        <strong>{entry.sku}</strong> · {entry.delta} ({entry.reason}) —{' '}
-                        {entry.timestamp}
-                      </div>
-                    ))
-                  ) : (
-                    <p className={ui.subtext}>
-                      {adapter.isPreview
-                        ? 'Preview activity entries update on local actions.'
-                        : 'No recorded inventory adjustments found yet; full order & operational audit streams belong to Phase 17.'}
-                    </p>
-                  )}
-                </div>
-              </section>
-            </div>
           </div>
         </>
       ) : null}

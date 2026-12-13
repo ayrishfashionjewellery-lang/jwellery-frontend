@@ -298,7 +298,12 @@ export default function InventoryPage() {
               <NoticeBanner tone="info" onDismiss={() => setLookupResult(null)}>
                 Variant <code>{lookupResult.row.variantId}</code>: {lookupResult.row.availableStock}{' '}
                 available, {lookupResult.row.reservedStock} reserved ({lookupResult.row.stockStatus}
-                {lookupResult.row.initialized ? '' : ', uninitialized'}).
+                {lookupResult.row.initialized ? '' : ', uninitialized'} ·{' '}
+                {lookupResult.row.saleEnabled ? 'sale enabled' : 'sale disabled'}
+                {lookupResult.row.variantStatus
+                  ? ` · status: ${lookupResult.row.variantStatus}`
+                  : ''}
+                ).
               </NoticeBanner>
             ) : (
               <NoticeBanner tone="warning" onDismiss={() => setLookupResult(null)}>
@@ -373,14 +378,14 @@ export default function InventoryPage() {
                       <td>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
                           <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
-                          {row.variantStatus &&
-                          (!row.saleEnabled || row.variantStatus !== 'active') ? (
-                            <Badge tone="warning">
-                              {row.variantStatus !== 'active'
-                                ? `Variant: ${row.variantStatus}`
-                                : 'Disabled (saleEnabled: false)'}
+                          {row.variantStatus !== null && row.variantStatus !== undefined ? (
+                            <Badge tone={row.variantStatus === 'active' ? 'neutral' : 'warning'}>
+                              {`Variant: ${row.variantStatus}`}
                             </Badge>
                           ) : null}
+                          <Badge tone={row.saleEnabled ? 'success' : 'warning'}>
+                            {row.saleEnabled ? 'Sale enabled' : 'Sale disabled'}
+                          </Badge>
                         </div>
                       </td>
                       <td>

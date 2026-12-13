@@ -26,6 +26,7 @@ const CustomerDetailPage = lazy(() =>
   })),
 );
 const SettingsPage = lazy(() => import('../features/provisional/SettingsPage.jsx'));
+const SystemHealthPage = lazy(() => import('../features/system/SystemHealthPage.jsx'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
 function withSuspense(node) {
@@ -68,6 +69,7 @@ export function createAdminRoutes({ relative = false } = {}) {
             { path: 'customers', element: withSuspense(<CustomersPage />) },
             { path: 'customers/:id', element: withSuspense(<CustomerDetailPage />) },
             { path: 'settings', element: withSuspense(<SettingsPage />) },
+            { path: 'system', element: withSuspense(<SystemHealthPage />) },
             // Legacy Phase 18A/18B deep-link aliases preserved cleanly
             { path: 'catalog/products', element: withSuspense(<ProductsPage />) },
             { path: 'catalog/products/new', element: withSuspense(<ProductEditorPage />) },
