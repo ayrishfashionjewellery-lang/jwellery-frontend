@@ -11,7 +11,7 @@ describe('ADM-01 Admin Layout & Dashboard redesign', () => {
     const user = userEvent.setup();
     renderRoute('/');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(
       screen.queryByText(/Phase 14|Phase 16|Phase 17|API Adapter Mode/i),
     ).not.toBeInTheDocument();
@@ -69,15 +69,15 @@ describe('ADM-01 Admin Layout & Dashboard redesign', () => {
 
     expect(await screen.findByText('24')).toBeInTheDocument();
     expect(screen.getByText('24 active · 0 draft · 0 archived')).toBeInTheDocument();
-    expect(screen.getByText('4 / 4')).toBeInTheDocument();
-    expect(screen.getByText('4 categories · 4 collections')).toBeInTheDocument();
+    expect(screen.getAllByText('4')).toHaveLength(2);
+    expect(screen.getByText('Primary groups')).toBeInTheDocument();
+    expect(screen.getByText('Curated edits')).toBeInTheDocument();
     expect(screen.getByText('0')).toBeInTheDocument();
     expect(screen.getByText('Registered customer accounts')).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
-    expect(screen.getByText('1 out of stock · 0 uninitialized (≤ 3)')).toBeInTheDocument();
+    expect(screen.getByText('2 low · 1 out · 0 unset (≤ 3)')).toBeInTheDocument();
 
     // Orders unavailable -> explicitly render Unavailable instead of 0
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Unavailable')).toBeInTheDocument();
     expect(screen.getByText('Sales data unavailable')).toBeInTheDocument();
     expect(screen.getByText('Recent orders unavailable')).toBeInTheDocument();
   });

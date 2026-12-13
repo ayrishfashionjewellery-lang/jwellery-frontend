@@ -347,10 +347,8 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     renderRoute('/', { catalogueAdapter });
 
     expect(await screen.findByText('Sandbox Orders')).toBeInTheDocument();
-    expect(screen.getByText('Pending Sandbox Orders')).toBeInTheDocument();
     expect(screen.getByText('14')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
-    expect(screen.getByText('Non-commercial sandbox records')).toBeInTheDocument();
+    expect(screen.getByText('5 awaiting payment · Non-commercial sandbox')).toBeInTheDocument();
     expect(screen.getByText('Recent Sandbox Orders')).toBeInTheDocument();
     expect(screen.getByText(`#${ORDER_ID_1.slice(0, 8)}`)).toBeInTheDocument();
   });
