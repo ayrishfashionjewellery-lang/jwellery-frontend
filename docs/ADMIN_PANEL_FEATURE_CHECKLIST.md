@@ -145,7 +145,8 @@ Legend: ✅ verified · ⚠️ partial / coverage gap · ⛔ intentionally restr
 | Backend unit 204/204 | ✅ |
 | Admin unit 81/81 | ✅ |
 | Shared 14/15 (1 skip) | ✅ |
-| Live Mongo / storefront / unified build / axe matrix | ⚠️ re-run before FULLY_VERIFIED |
+| Live Mongo 116/116 | ✅ |
+| Storefront / unified build / axe matrix | ⚠️ re-run before FULLY_VERIFIED |
 
 ---
 

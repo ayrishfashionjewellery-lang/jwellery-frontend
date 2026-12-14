@@ -226,7 +226,7 @@ Documented and verified as restricted (not defects):
 | Backend unit (`vitest run`, clean env) | **204 passed / 0 failed** | ~2.35s |
 | Frontend admin unit | **81 passed / 0 failed** | ~3.95s |
 | Frontend shared unit | **14 passed / 1 skipped** | ~78ms |
-| Live Mongo integration | Not re-run in this final pass (prior audit session: 116/116 when env clean) | Re-run before release |
+| Live Mongo integration | **116 passed / 0 failed** (~41.7s, clean `MONGODB_TEST_URI`, port 27991) | Evidence: `docs/audit-evidence/backend-live.txt` |
 | Storefront workspace tests | Not re-run this final pass | Re-run before release |
 | `accept-adm03` Playwright | Passed earlier this sprint after AUD-01 fix | Re-run after AUD-02 |
 | ESLint / format:check | Pre-existing format warnings on ~6 files (unchanged) | Not expanded |
