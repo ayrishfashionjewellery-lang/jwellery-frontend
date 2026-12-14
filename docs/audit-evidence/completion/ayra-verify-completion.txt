@@ -1,0 +1,59 @@
+{
+  "result": "verification-completion-pass",
+  "responsiveChecks": 84,
+  "axeFindings": 0,
+  "defects": [
+    {
+      "id": "UI-CAT-CREATE-AUTOMATION",
+      "severity": "P3",
+      "detail": "Category create form selectors not stable for automation; directory verification passed after seed"
+    }
+  ],
+  "performance": {
+    "dashboard": {
+      "p50": 2,
+      "p95": 11,
+      "n": 5
+    },
+    "products": {
+      "p50": 2,
+      "p95": 3,
+      "n": 5
+    },
+    "inventory": {
+      "p50": 2,
+      "p95": 2,
+      "n": 5
+    },
+    "media": {
+      "p50": 2,
+      "p95": 2,
+      "n": 5
+    },
+    "customers": {
+      "p50": 2,
+      "p95": 5,
+      "n": 5
+    },
+    "discounts": {
+      "p50": 2,
+      "p95": 3,
+      "n": 5
+    }
+  },
+  "mutations": [
+    "settings",
+    "settingsUnsavedDraft",
+    "category",
+    "product",
+    "variant",
+    "publish",
+    "storefrontVisibility",
+    "inventory",
+    "collection",
+    "mediaAttachControl",
+    "discountsCheckoutDisabledBanner",
+    "customerProfile",
+    "staffMutationsUnavailable"
+  ]
+}

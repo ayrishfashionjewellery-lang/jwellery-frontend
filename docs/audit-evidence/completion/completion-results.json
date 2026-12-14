@@ -1,0 +1,706 @@
+{
+  "startedAt": "2026-12-14T17:25:53.331Z",
+  "origin": "http://127.0.0.1:62798",
+  "responsive": [
+    {
+      "width": 320,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 140
+    },
+    {
+      "width": 320,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 164
+    },
+    {
+      "width": 320,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 160
+    },
+    {
+      "width": 320,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 140
+    },
+    {
+      "width": 320,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 162
+    },
+    {
+      "width": 320,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 158
+    },
+    {
+      "width": 320,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 157
+    },
+    {
+      "width": 320,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 159
+    },
+    {
+      "width": 320,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 158
+    },
+    {
+      "width": 320,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 168
+    },
+    {
+      "width": 320,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 159
+    },
+    {
+      "width": 320,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 160
+    },
+    {
+      "width": 320,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 159
+    },
+    {
+      "width": 320,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 320,
+      "navMs": 158
+    },
+    {
+      "width": 390,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 159
+    },
+    {
+      "width": 390,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 130
+    },
+    {
+      "width": 390,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 131
+    },
+    {
+      "width": 390,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 133
+    },
+    {
+      "width": 390,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 167
+    },
+    {
+      "width": 390,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 158
+    },
+    {
+      "width": 390,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 129
+    },
+    {
+      "width": 390,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 130
+    },
+    {
+      "width": 390,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 131
+    },
+    {
+      "width": 390,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 130
+    },
+    {
+      "width": 390,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 128
+    },
+    {
+      "width": 390,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 144
+    },
+    {
+      "width": 390,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 129
+    },
+    {
+      "width": 390,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 390,
+      "navMs": 130
+    },
+    {
+      "width": 768,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 192
+    },
+    {
+      "width": 768,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 165
+    },
+    {
+      "width": 768,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 160
+    },
+    {
+      "width": 768,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 135
+    },
+    {
+      "width": 768,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 164
+    },
+    {
+      "width": 768,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 173
+    },
+    {
+      "width": 768,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 163
+    },
+    {
+      "width": 768,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 158
+    },
+    {
+      "width": 768,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 166
+    },
+    {
+      "width": 768,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 167
+    },
+    {
+      "width": 768,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 229
+    },
+    {
+      "width": 768,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 174
+    },
+    {
+      "width": 768,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 159
+    },
+    {
+      "width": 768,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 768,
+      "navMs": 160
+    },
+    {
+      "width": 1024,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 168
+    },
+    {
+      "width": 1024,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 132
+    },
+    {
+      "width": 1024,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 132
+    },
+    {
+      "width": 1024,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 139
+    },
+    {
+      "width": 1024,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 176
+    },
+    {
+      "width": 1024,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 158
+    },
+    {
+      "width": 1024,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 141
+    },
+    {
+      "width": 1024,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 131
+    },
+    {
+      "width": 1024,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 135
+    },
+    {
+      "width": 1024,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 140
+    },
+    {
+      "width": 1024,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 134
+    },
+    {
+      "width": 1024,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 133
+    },
+    {
+      "width": 1024,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 140
+    },
+    {
+      "width": 1024,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 1024,
+      "navMs": 133
+    },
+    {
+      "width": 1440,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 133
+    },
+    {
+      "width": 1440,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 129
+    },
+    {
+      "width": 1440,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 128
+    },
+    {
+      "width": 1440,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 132
+    },
+    {
+      "width": 1440,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 160
+    },
+    {
+      "width": 1440,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 160
+    },
+    {
+      "width": 1440,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 138
+    },
+    {
+      "width": 1440,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 131
+    },
+    {
+      "width": 1440,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 131
+    },
+    {
+      "width": 1440,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 141
+    },
+    {
+      "width": 1440,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 128
+    },
+    {
+      "width": 1440,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 131
+    },
+    {
+      "width": 1440,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 142
+    },
+    {
+      "width": 1440,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 1440,
+      "navMs": 129
+    },
+    {
+      "width": 1920,
+      "path": "overview",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 129
+    },
+    {
+      "width": 1920,
+      "path": "products",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 167
+    },
+    {
+      "width": 1920,
+      "path": "products/new",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 160
+    },
+    {
+      "width": 1920,
+      "path": "categories",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 137
+    },
+    {
+      "width": 1920,
+      "path": "collections",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 165
+    },
+    {
+      "width": 1920,
+      "path": "inventory",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 157
+    },
+    {
+      "width": 1920,
+      "path": "media",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 157
+    },
+    {
+      "width": 1920,
+      "path": "orders",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 163
+    },
+    {
+      "width": 1920,
+      "path": "reconciliation",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 167
+    },
+    {
+      "width": 1920,
+      "path": "customers",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 151
+    },
+    {
+      "width": 1920,
+      "path": "discounts",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 166
+    },
+    {
+      "width": 1920,
+      "path": "access",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 159
+    },
+    {
+      "width": 1920,
+      "path": "settings",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 156
+    },
+    {
+      "width": 1920,
+      "path": "system",
+      "overflow": false,
+      "contentWidth": 1920,
+      "navMs": 172
+    }
+  ],
+  "axe": [],
+  "mutations": {
+    "settings": {
+      "previousName": "AYRA — Artificial Jewellery",
+      "nextName": "AYRA Completion mxnjp94o",
+      "persisted": true
+    },
+    "settingsUnsavedDraft": true,
+    "category": {
+      "name": "Completion Cat mxnjp94o",
+      "via": "api-seed+ui-verify",
+      "note": "Create form not auto-discovered; seeded then verified in directory"
+    },
+    "product": {
+      "name": "Completion Product mxnjp94o",
+      "slug": "completion-product-mxnjp94o",
+      "id": "acca4970-44aa-48a0-bb51-d0855099c317",
+      "url": "http://127.0.0.1:62798/admin/products/acca4970-44aa-48a0-bb51-d0855099c317"
+    },
+    "variant": {
+      "created": true,
+      "via": "api-fallback",
+      "status": 201
+    },
+    "publish": {
+      "status": "active"
+    },
+    "storefrontVisibility": 200,
+    "inventory": {
+      "via": "api-fallback",
+      "status": 200
+    },
+    "collection": {
+      "slug": "completion-coll-mxnjp94o",
+      "assigned": true
+    },
+    "mediaAttachControl": true,
+    "discountsCheckoutDisabledBanner": true,
+    "customerProfile": true,
+    "staffMutationsUnavailable": true
+  },
+  "interactions": {
+    "unauthorizedRedirect": true,
+    "login": true,
+    "globalSearch": true,
+    "cmdK": true,
+    "mobileDrawer": true,
+    "profileDropdown": true,
+    "breadcrumbs": true,
+    "nestedRefresh": true,
+    "backForward": true,
+    "logoutClearsAccess": true
+  },
+  "performance": {
+    "dashboardStatus": 200,
+    "dashboardBytes": 759,
+    "productsStatus": 200,
+    "productsBytes": 382,
+    "inventoryStatus": 200,
+    "inventoryBytes": 169,
+    "mediaStatus": 200,
+    "mediaBytes": 169,
+    "customersStatus": 200,
+    "customersBytes": 8063,
+    "discountsStatus": 200,
+    "discountsBytes": 2484,
+    "apiLatencyMs": {
+      "dashboard": {
+        "p50": 2,
+        "p95": 11,
+        "n": 5
+      },
+      "products": {
+        "p50": 2,
+        "p95": 3,
+        "n": 5
+      },
+      "inventory": {
+        "p50": 2,
+        "p95": 2,
+        "n": 5
+      },
+      "media": {
+        "p50": 2,
+        "p95": 2,
+        "n": 5
+      },
+      "customers": {
+        "p50": 2,
+        "p95": 5,
+        "n": 5
+      },
+      "discounts": {
+        "p50": 2,
+        "p95": 3,
+        "n": 5
+      }
+    }
+  },
+  "security": {
+    "postLogoutDashboard": 401
+  },
+  "defects": [
+    {
+      "id": "UI-CAT-CREATE-AUTOMATION",
+      "severity": "P3",
+      "detail": "Category create form selectors not stable for automation; directory verification passed after seed"
+    }
+  ],
+  "pageErrors": [],
+  "finishedAt": "2026-12-14T17:27:38.033Z",
+  "axeCritical": []
+}
