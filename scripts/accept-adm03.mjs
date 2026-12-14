@@ -261,6 +261,31 @@ try {
   await button('Enable', fixedRow).click();
   await expect(fixedRow.getByText('Scheduled', { exact: true })).toBeVisible();
 
+  // Verify uncapped percentage discount + clearing caps & optional usage limits via UI edit
+  const uncappedCode = 'ACCEPT-OPEN-' + suffix;
+  await create.click();
+  await expect(heading('Create Discount')).toBeVisible();
+  await page.locator('#disc-name').fill('Acceptance Uncapped Percentage');
+  await page.locator('#disc-code').fill(uncappedCode);
+  await page.locator('#disc-amount').fill('15');
+  await page.locator('#disc-cap').fill('40');
+  await page.locator('#disc-total-limit').fill('25');
+  await page.locator('#disc-start').fill('2026-01-01T09:00');
+  await button('Create discount').click();
+  await expect(heading('Acceptance Uncapped Percentage')).toBeVisible();
+  const uncappedId = new URL(page.url()).pathname.split('/').at(-1);
+  await page.locator('#disc-cap').fill('');
+  await page.locator('#disc-total-limit').fill('');
+  await button('Save changes').click();
+  await expect(
+    page.getByText('Saved promotion ' + uncappedCode + '.', { exact: true }),
+  ).toBeVisible();
+  const clearedDiscount = (await json(discounts + '/' + uncappedId)).data.discount;
+  assert.deepEqual(
+    [clearedDiscount.discountValue, clearedDiscount.maxDiscountPaise, clearedDiscount.usageLimits],
+    [15, null, { totalLimit: null, perCustomerLimit: null }],
+  );
+
   await goto('access');
   await expect(heading('Staff & Access')).toBeVisible();
   await expect(page.getByText('Legacy administrator', { exact: true }).first()).toBeVisible();
@@ -336,6 +361,24 @@ try {
         });
     }
   }
+  // Verify ADM-01 and ADM-02 workspaces remain unaffected in live authenticated session
+  for (const [admPath, admTitle, expectedText] of [
+    ['', 'Overview', null],
+    ['products', 'Product studio', 'Acceptance Ring'],
+    ['categories', 'Categories', 'Acceptance Rings'],
+    ['collections', 'Collections', 'Acceptance Edit'],
+    ['inventory', 'Inventory.', null],
+    ['media', 'Media Library', null],
+    ['orders', 'Orders.', null],
+    ['settings', 'Settings', null],
+  ]) {
+    await goto(admPath);
+    await expect(heading(admTitle)).toBeVisible();
+    if (expectedText) {
+      await expect(page.getByText(expectedText, { exact: true }).first()).toBeVisible();
+    }
+  }
+
   const settings = (await json('/admin/settings')).data.settings;
   assert.deepEqual(
     [
@@ -354,6 +397,7 @@ try {
   await writeFile(join(evidence, 'acceptance-results.json'), JSON.stringify(result, null, 2));
   assert.deepEqual(errors, []);
   assert.deepEqual(failures, []);
+  assert.deepEqual(violations, []);
   process.stdout.write(
     JSON.stringify({
       axeViolations: violations.map((v) => [v.key, v.id, v.nodes.length]),

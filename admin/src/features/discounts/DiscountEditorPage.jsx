@@ -101,6 +101,8 @@ export default function DiscountEditorPage() {
     ? canManage
     : business.capabilities?.discountsWrite !== false;
 
+  const targetKey = isNew ? 'new' : String(discountId);
+  const [loadedKey, setLoadedKey] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(directorySupported);
@@ -214,6 +216,7 @@ export default function DiscountEditorPage() {
           );
         }
         setDirty(false);
+        setLoadedKey(targetKey);
       } catch (err) {
         if (!signal?.aborted) {
           setLoadError(err?.message || 'Unable to load promotion.');
@@ -222,7 +225,7 @@ export default function DiscountEditorPage() {
         if (!signal?.aborted) setLoading(false);
       }
     },
-    [business, catalogue, directorySupported, discountId, isNew],
+    [business, catalogue, directorySupported, discountId, isNew, targetKey],
   );
 
   useEffect(() => {
@@ -497,7 +500,7 @@ export default function DiscountEditorPage() {
     );
   }
 
-  if (loading) {
+  if (loading || (directorySupported && loadedKey !== targetKey && !loadError)) {
     return (
       <div className={styles.studioRoot}>
         <LoadingState label="Loading promotion editor…" rows={6} />

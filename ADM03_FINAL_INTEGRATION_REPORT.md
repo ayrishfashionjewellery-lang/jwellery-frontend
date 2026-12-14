@@ -58,9 +58,23 @@ The backend contract contains the proposed capability matrix and commercial prev
 
 ## Verified integration acceptance
 
-Executed after resolving a Mongoose schema validation bug in backend `src/models/AdminBusiness.js` (allowing `null` on `maxDiscountPaise` and `usageLimits` for fixed-amount and unlimited promotions), adding regression coverage in `src/tests/live/adminBusiness.live.test.js`, updating `scripts/accept-adm03.mjs` to match the rendered `Access History` tab label, and setting `RATE_LIMIT_MAX=2000` in the isolated `scripts/preview-adm03.mjs` harness:
+### Root causes resolved
 
-- **Backend unit & contract suite (`npm test`, `npm run lint`)**: 15 files (200 tests) passed, 0 ESLint errors (2 pre-existing warnings in `scripts/update-product-media.mjs`).
-- **Backend live disposable MongoDB suite (`npm run test:db`)**: 12 files (115 tests) passed against an ephemeral loopback replica set (`ayra_adm03_live_verify_test`), including indexed directory checks (`2,502` customers, `20` keys / `20` docs examined, `3 ms`).
-- **Full-stack Playwright + API acceptance (`scripts/accept-adm03.mjs`)**: Passed end-to-end against fresh isolated `preview-adm03.mjs` (`0` browser console/page errors, `0` unexpected HTTP failures, `0` Axe accessibility violations across `wcag2a`/`wcag2aa`/`wcag21aa`, `0` horizontal overflow across `320px`, `390px`, `768px`, `1440px`, and `1920px`).
-- **Frontend workspace tests, lint, Prettier & unified production build**: Passed across `@jewellery/shared`, `@jewellery/client`, and `@jewellery/admin`, with synthetic ADM-03 fixtures excluded from `client/dist/` and `admin/dist/`.
+1. **Backend Promotion schema validator (`src/models/AdminBusiness.js`)**: `integer` rejected `null` for `maxDiscountPaise`, `usageLimits.totalLimit`, and `usageLimits.perCustomerLimit` during fixed-amount or unlimited promotion saves (`HTTP 500 ValidationError`), and did not set `cast: false` or `min: 1` to match `positiveMoney`/`integerLimit` in `src/validation/adminBusiness.js`. Replaced with strict `nullableInteger(1)` (`cast: false`, `min: 1`, `default: null`, allowing `null`/`undefined`/safe integers while rejecting `0`, negatives, decimals, `NaN`, unsafe integers, and coercible strings/booleans/objects). Added unit tests in `src/tests/adminBusinessSchema.test.js` and live tests in `src/tests/live/adminBusiness.live.test.js`.
+2. **Discount editor post-create navigation race (`admin/src/features/discounts/DiscountEditorPage.jsx`)**: Switching from `new` to the newly created promotion URL left stale `loadedKey` unguarded while `getDiscount` loaded in-flight, allowing immediate edits (such as clearing caps or usage limits) to be overwritten when the fetch completed. Added a `loadedKey !== targetKey` loading guard so form state always settles against the persisted server record before edits.
+3. **Acceptance locator & preview burst ceiling (`scripts/accept-adm03.mjs`, `scripts/preview-adm03.mjs`)**: Updated the audit tab locator to `/Access History/`, expanded `accept-adm03.mjs` to test uncapped percentage edits, clearing caps/limits, and live ADM-01/ADM-02 routes, and set `RATE_LIMIT_MAX=2000` in the isolated dev preview harness (production rate limits unchanged).
+
+### Final post-edit test & acceptance counts
+
+- **Backend unit & contract suite (`npm test`, `npm run lint`)**: `16` files (`203` tests) passed, `0` failures, `0` skipped; `0` ESLint errors (`2` pre-existing warnings in `scripts/update-product-media.mjs`).
+- **Backend live disposable MongoDB suite (`npm run test:db`)**: `12` files (`115` tests) passed against ephemeral loopback replica set `ayra_adm03_live_verify_test`, including indexed directory checks (`2,502` customers, `20` keys / `20` docs examined, `3 ms`).
+- **Full-stack Playwright + API acceptance (`scripts/accept-adm03.mjs`)**: Passed end-to-end against fresh isolated `preview-adm03.mjs` (`0` browser console/page errors, `0` unexpected HTTP failures, `0` Axe violations across `wcag2a`/`wcag2aa`/`wcag21aa`, `0` horizontal overflow across `320px`, `390px`, `768px`, `1440px`, `1920px`, and live `Overview`, `Products`, `Categories`, `Collections`, `Inventory`, `Media Library`, `Orders`, and `Settings` regression routes verified).
+- **Frontend workspace tests, lint, Prettier & unified production build**:
+  - `@jewellery/shared`: `2` passed, `1` skipped file (`apiContractParity.test.js`); `14` passed, `1` skipped (`15` tests).
+  - `@jewellery/client`: `36` files (`402` tests) passed.
+  - `@jewellery/admin`: `15` files (`80` tests) passed.
+  - `npm run lint`, Prettier `--check`, `npm run build:admin`, and `npm run build:unified` passed with zero ADM-03 fixtures in `client/dist/` or `admin/dist/`.
+
+### Verdict
+
+**PASS (Isolated Full-Stack ADM-03 Integration)** — Production deployment and `ayra_production` remain intentionally gated on owner approvals, additive index migration review, and separate checkout/staff RBAC activation.
