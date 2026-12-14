@@ -242,7 +242,7 @@ Zero automatic retries.
 
 ## 17. Screenshots / evidence index
 
-- Module screenshots: `docs/audit-evidence/screenshots/01–12-*.png`
+- Module screenshots: `docs/audit-evidence/screenshots/01–12-*.png` (customers shot is disposable synthetic evidence only; production PII screenshots removed before publish)
 - Responsive samples: `docs/audit-evidence/*-390.png`, `*-1440.png`, `completion/responsive/`
 - Workflows: `workflows-api.json`, `completion/completion-results.json`, `completion/accept-adm03/`
 - Inventory: `ADMIN_SURFACE_INVENTORY.md`
@@ -251,11 +251,12 @@ Zero automatic retries.
 
 ## 18. Local checkpoint commits
 
-| Commit                      | Summary                                                                      |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `46aa645`                   | Initial audit docs + preview media/lifecycle flags                           |
-| `d4cc917`                   | Live 116/116 + surface inventory                                             |
-| _(pending this completion)_ | Harness isolation/rate limits, accept fixes, completion verifier, final docs |
+| Commit            | Summary                                                                       |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `46aa645`         | Initial audit docs + preview media/lifecycle flags                            |
+| `d4cc917`         | Live 116/116 + surface inventory                                              |
+| `7ecf9ec`         | Completion verifier, isolation/rate-limit safeguards, FULLY_VERIFIED evidence |
+| _(scrub/publish)_ | PII screenshot scrub + tracker update before merge                            |
 
 Backend remains `0220141` with no code changes.
 
