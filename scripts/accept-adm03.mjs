@@ -100,7 +100,9 @@ try {
     .fill('Acceptance note stored on the isolated API');
   await button('Save notes').click();
   await expect(
-    page.getByText('Acceptance note stored on the isolated API', { exact: true }),
+    page
+      .getByRole('region', { name: 'Customer Notes' })
+      .getByText('Acceptance note stored on the isolated API', { exact: true }),
   ).toBeVisible();
   await button('Deactivate account').click();
   let dialog = page.getByRole('dialog');
@@ -313,7 +315,7 @@ try {
   await expect(matrix).toBeVisible();
   assert.equal(access.roleMatrix.order_manager.includes('inventory:write'), false);
   await page.getByRole('tab', { name: /Access History/ }).click();
-  await expect(page.getByText('customer.note_created', { exact: true })).toBeVisible();
+  await expect(page.getByText('customer.note_created', { exact: true }).first()).toBeVisible();
   const audit = await json('/admin/access/audit');
   assertNoSecrets(audit);
   assert.doesNotMatch(

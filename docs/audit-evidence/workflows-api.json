@@ -59,8 +59,6 @@
   "dashboard": {
     "path": "/admin/dashboard/summary",
     "status": 200,
-    "keys": [
-      "summary"
-    ]
+    "keys": ["summary"]
   }
 }

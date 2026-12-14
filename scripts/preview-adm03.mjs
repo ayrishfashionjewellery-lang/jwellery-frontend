@@ -24,6 +24,43 @@ const { mongo } = requireBackend('mongoose');
 const loopback = '127.0.0.1';
 const databaseName = 'ayra_adm03_preview_test';
 const username = 'adm03.preview';
+const forbiddenDatabaseNames = new Set([
+  'ayra_production',
+  'production',
+  'prod',
+  'jewellery_production',
+  'jwellery_production',
+]);
+const forbiddenHostFragments = [
+  'vercel.app',
+  'mongodb.net',
+  'atlas',
+  'amazonaws.com',
+  'ayra_production',
+];
+
+function assertDisposableTarget(label, value) {
+  const normalized = String(value || '').toLowerCase();
+  if (!normalized) throw new Error(label + ' is required for disposable preview');
+  if (forbiddenDatabaseNames.has(normalized)) {
+    throw new Error(label + ' rejects production database name: ' + value);
+  }
+  for (const fragment of forbiddenHostFragments) {
+    if (normalized.includes(fragment)) {
+      throw new Error(label + ' rejects production/remote target containing "' + fragment + '"');
+    }
+  }
+}
+
+assertDisposableTarget('preview database', databaseName);
+for (const [label, value] of [
+  ['MONGODB_URI override', process.env.MONGODB_URI],
+  ['MONGODB_DB_NAME override', process.env.MONGODB_DB_NAME],
+  ['API_PROXY_TARGET override', process.env.API_PROXY_TARGET],
+  ['VITE_API_BASE_URL override', process.env.VITE_API_BASE_URL],
+]) {
+  if (value) assertDisposableTarget(label, value);
+}
 
 function localPort() {
   return new Promise((resolvePort, reject) => {
@@ -63,6 +100,8 @@ const frontPort = await localPort();
 const origin = 'http://' + loopback + ':' + frontPort;
 const endpoint = loopback + ':' + mongoPort;
 const uri = 'mongodb://' + endpoint + '/' + databaseName;
+assertDisposableTarget('preview MongoDB URI', uri);
+assertDisposableTarget('preview origin', origin);
 const cleanEnv = { PATH: process.env.PATH, TMPDIR: scratch };
 const backendEnv = {
   ...cleanEnv,
@@ -78,7 +117,10 @@ const backendEnv = {
   // Disposable preview only: exercise gated ADM-03 write paths that stay off in production.
   ADM03_CUSTOMER_LIFECYCLE_ENABLED: 'true',
   ADM03_CUSTOMER_NOTES_ENABLED: 'true',
-  RATE_LIMIT_MAX: process.env.PREVIEW_RATE_LIMIT_MAX || '2000',
+  RATE_LIMIT_MAX: process.env.PREVIEW_RATE_LIMIT_MAX || '20000',
+  // Disposable preview only: raise auth throttle for dense browser matrices (production stays default).
+  AUTH_RATE_LIMIT_MAX: process.env.PREVIEW_AUTH_RATE_LIMIT_MAX || '100',
+  AUTH_RATE_LIMIT_WINDOW_MS: process.env.PREVIEW_AUTH_RATE_LIMIT_WINDOW_MS || '60000',
   LOG_LEVEL: 'warn',
 };
 const customerLogin = {
