@@ -1,0 +1,66 @@
+# AYRA ADM-03 full-stack acceptance
+
+## Local integration scope
+
+Frontend branch `feat/ayra-adm03-frontend-integration` is based on production `adb697c` and prepared checkpoint `8199d30`. Backend branch `feat/ayra-adm03-backend` is based on production `931b49f` and the verified sanitizer checkpoint `19a82d0`. The API implementation stayed at that backend checkpoint. No production connection, mutation, deployment, push or merge was performed.
+
+| Workspace      | Actual isolated API integration                                                                                                                                                                                   | Gated or unavailable                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customers      | Directory, server summaries, literal search, account/date filters, sorting and paging, profile, bounded sandbox order history, append-only notes and account status changes with a reason and status precondition | Saved addresses, live spending, live order metrics, returning-customer definition and suspension changes                                                |
+| Discounts      | Directory, real catalogue and customer selectors, percentage and fixed coupons, money and usage limits, UTC schedule, revisioned edit, enable, disable and archive, duplicate-code and conflict errors            | Checkout application and redemption, first-order eligibility, stacking, commercial approval                                                             |
+| Staff & Access | Directory, server-provided proposed roles and permission matrix, paged audit history, capability discovery on authenticated administrator requests                                                                | Active staff RBAC, invitations, assignments, account changes and staff-session revocation. Staff writes return 503, protecting the active legacy owner. |
+
+The real frontend adapter uses the same-origin admin API client and honors backend capability responses. Production navigation and API wiring remain off. Explicit local fixture mode is available separately. The ADM-02 Media Library source and its existing regression remain unchanged.
+
+## Authenticated local preview
+
+From this frontend checkout with Node 24, installed dependencies and a local `mongod`:
+
+```sh
+node scripts/preview-adm03.mjs \
+  /Users/venkatesh/.codex/worktrees/ayra-adm03-backend/backend \
+  /Users/venkatesh/.cache/mongodb-binaries/mongod-arm64-darwin-8.2.6
+```
+
+Open the loopback URL printed at startup and use the temporary login JSON. The default starts real API mode and seeds 27 synthetic customers, catalogue selectors and a sandbox order in a fresh disposable replica set. Append `--fixtures` for the earlier fixture-only business preview. The launcher removes its temporary data and credentials on shutdown. Use a fresh instance before the acceptance command:
+
+```sh
+node scripts/accept-adm03.mjs /path/to/preview-login.json /path/to/evidence
+```
+
+## Production release plan
+
+1. Obtain owner approval for the latest local checkpoints, index migration, customer-note retention and access, and the enabled management scope. Leave saved addresses gated until the owner defines privacy policy and audited access. Define which live financial events count toward spend, including refunds. Approve pricing bases, caps, rounding, limits, expiry, stacking and first-order rules before any future checkout work.
+2. Review exact existing index names, key order and options for the `ayra_production` database and take document counts. Inspect duplicate canonical coupon codes and public IDs if ADM-03 collections already exist. Stage the additive changes, confirm the plan is idempotent, and obtain explicit production migration approval. There is no required record backfill or replacement index. Abort on a namespace, definition, name or duplicate conflict.
+3. Use the existing backend environment and production database settings. ADM-03 adds no provider credentials or production environment variables. Retain `MONGODB_URI` and the resolved database name `ayra_production`, existing exact `CLIENT_ORIGIN` and `ADMIN_ORIGIN`, and existing Firebase configuration. Keep purchasing, checkout discounts, COD and Cloudinary uploads disabled. `VITE_ADM03_DATA_MODE` only selects local development behavior.
+4. After migration approval and verification, deploy backend first and verify exact commit, health, readiness, administrator and customer session isolation, new authenticated read routes, capability flags, and existing ADM-02 operations. Use read-only smoke against production records.
+5. Keep ADM-03 navigation off in frontend production. Activation needs a separate reviewed capability gate and approval after backend and owner checks. For any approved rollout, deploy the unified frontend after the backend gate passes. Verify the commit, authorised navigation, real metrics and unavailable states, fixture exclusion, catalogue and Media Library regressions, and console and network health. Unapproved features must never be enabled by client flags.
+6. If the frontend fails, restore unified frontend `adb697c`. If backend rollback is also required, restore `931b49f` after the frontend. Preserve all additive indexes and audit or notes records. Disabled customers stay disabled with sessions revoked. Any reinstatement is a separate approved operator action.
+
+### Additive migration inventory
+
+The local `scripts/prepare-adm03-test-storage.mjs` is restricted to loopback test databases. The following inventory is for a separately reviewed production migration. Apply only missing compatible definitions, then recheck definitions and exact document counts.
+
+| Collection          | Ordered key                                                 | Name or options                                           |
+| ------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| users               | `{role:1,createdAt:-1,publicId:-1}`                         | `adm03_customer_registration`                             |
+| users               | `{role:1,status:1,createdAt:-1,publicId:-1}`                | `adm03_customer_status_registration`                      |
+| users               | `{role:1,fullName:1,publicId:1}`                            | `adm03_customer_name`                                     |
+| promotions          | `{publicId:1}`                                              | unique, `publicId_1`                                      |
+| promotions          | `{code:1}`                                                  | unique, `adm03_coupon_code`                               |
+| promotions          | `{createdAt:-1,publicId:-1}`                                | `createdAt_-1_publicId_-1`                                |
+| promotions          | `{startsAt:1,publicId:1}`                                   | `startsAt_1_publicId_1`                                   |
+| adminbusinessevents | `{publicId:1}`                                              | unique, `publicId_1`                                      |
+| adminbusinessevents | `{domain:1,resourceId:1,action:1,createdAt:-1,publicId:-1}` | `domain_1_resourceId_1_action_1_createdAt_-1_publicId_-1` |
+| adminbusinessevents | `{createdAt:-1,publicId:-1}`                                | `createdAt_-1_publicId_-1`                                |
+
+The backend contract contains the proposed capability matrix and commercial preview semantics. Approve the staff identity source, invites, MFA, scope, and audit retention before any staff activation. A separate backend release must implement shared transactional owner protection and staff revocation before allowing staff security-sensitive changes.
+
+## Verified integration acceptance
+
+Executed after resolving a Mongoose schema validation bug in backend `src/models/AdminBusiness.js` (allowing `null` on `maxDiscountPaise` and `usageLimits` for fixed-amount and unlimited promotions), adding regression coverage in `src/tests/live/adminBusiness.live.test.js`, updating `scripts/accept-adm03.mjs` to match the rendered `Access History` tab label, and setting `RATE_LIMIT_MAX=2000` in the isolated `scripts/preview-adm03.mjs` harness:
+
+- **Backend unit & contract suite (`npm test`, `npm run lint`)**: 15 files (200 tests) passed, 0 ESLint errors (2 pre-existing warnings in `scripts/update-product-media.mjs`).
+- **Backend live disposable MongoDB suite (`npm run test:db`)**: 12 files (115 tests) passed against an ephemeral loopback replica set (`ayra_adm03_live_verify_test`), including indexed directory checks (`2,502` customers, `20` keys / `20` docs examined, `3 ms`).
+- **Full-stack Playwright + API acceptance (`scripts/accept-adm03.mjs`)**: Passed end-to-end against fresh isolated `preview-adm03.mjs` (`0` browser console/page errors, `0` unexpected HTTP failures, `0` Axe accessibility violations across `wcag2a`/`wcag2aa`/`wcag21aa`, `0` horizontal overflow across `320px`, `390px`, `768px`, `1440px`, and `1920px`).
+- **Frontend workspace tests, lint, Prettier & unified production build**: Passed across `@jewellery/shared`, `@jewellery/client`, and `@jewellery/admin`, with synthetic ADM-03 fixtures excluded from `client/dist/` and `admin/dist/`.

@@ -11,7 +11,11 @@ import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import ui from '../../styles/adminUi.module.css';
-import { formatInrFromPaise, paiseToRupeesInput, rupeesToPaise } from '../../utils/formatters.js';
+import {
+  formatExactInrFromPaise,
+  paiseToRupeesInput,
+  rupeesToPaise,
+} from '../../utils/formatters.js';
 
 import styles from './DiscountsStudio.module.css';
 
@@ -47,12 +51,12 @@ function buildSummarySentence(form) {
     valueText = `${valueNum}% off`;
     const capPaise = rupeesToPaise(form.maxDiscountRupees);
     if (capPaise !== null && capPaise > 0) {
-      valueText += ` (capped at ${formatInrFromPaise(capPaise)})`;
+      valueText += ` (capped at ${formatExactInrFromPaise(capPaise)})`;
     }
   } else if (form.discountType === 'fixed') {
     const fixedPaise = rupeesToPaise(form.valueInput);
     if (fixedPaise !== null && fixedPaise > 0) {
-      valueText = `${formatInrFromPaise(fixedPaise)} off`;
+      valueText = `${formatExactInrFromPaise(fixedPaise)} off`;
     }
   }
 
@@ -70,7 +74,9 @@ function buildSummarySentence(form) {
 
   const minPaise = rupeesToPaise(form.minOrderRupees);
   const minClause =
-    minPaise !== null && minPaise > 0 ? ` on orders above ${formatInrFromPaise(minPaise)}` : '';
+    minPaise !== null && minPaise > 0
+      ? ` on orders above ${formatExactInrFromPaise(minPaise)}`
+      : '';
   const totalLimit = form.usageLimit ? `${form.usageLimit} total uses` : 'unlimited total uses';
   const perCustomer = form.perCustomerLimit ? `, ${form.perCustomerLimit} per customer` : '';
 
@@ -86,7 +92,14 @@ export default function DiscountEditorPage() {
   const navigate = useNavigate();
 
   const directorySupported = business.capabilities?.discountsDirectory !== false;
-  const writeSupported = business.capabilities?.discountsWrite !== false;
+  const [canManage, setCanManage] = useState(false);
+  const [revision, setRevision] = useState(null);
+  const [originalSchedule, setOriginalSchedule] = useState(null);
+  const [pickerPaging, setPickerPaging] = useState({});
+  const [pickerBusy, setPickerBusy] = useState(false);
+  const writeSupported = business.isIntegrated
+    ? canManage
+    : business.capabilities?.discountsWrite !== false;
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [dirty, setDirty] = useState(false);
@@ -114,7 +127,8 @@ export default function DiscountEditorPage() {
     async (signal) => {
       if (!directorySupported) return;
       try {
-        const [prodsRes, catsRes, colsRes, custsRes, existingRes] = await Promise.all([
+        setLoadError('');
+        const [prodsRes, catsRes, colsRes, custsRes, existingRes, permission] = await Promise.all([
           catalogue
             .listProducts?.({ page: 1, pageSize: 48 }, { signal })
             .catch(() => ({ items: [] })),
@@ -122,14 +136,17 @@ export default function DiscountEditorPage() {
           catalogue.listCollections?.({}, { signal }).catch(() => []),
           business.capabilities?.customersDirectory !== false
             ? business
-                .listCustomers?.({ page: 1, pageSize: 25 }, { signal })
+                .listCustomers?.({ page: 1, pageSize: 25, sort: 'name', dir: 'asc' }, { signal })
                 .catch(() => ({ items: [] }))
             : Promise.resolve({ items: [] }),
           isNew ? Promise.resolve(null) : business.getDiscount(discountId, { signal }),
+          business.isIntegrated ? business.listDiscounts({ pageSize: 1 }, { signal }) : null,
         ]);
 
         if (signal?.aborted) return;
 
+        setCanManage(permission?.capabilities?.management === true);
+        setPickerPaging({ products: prodsRes?.meta, customers: custsRes?.meta });
         setCatalogOptions({
           products: (prodsRes?.items || []).filter((p) => p.status !== 'archived'),
           categories: (Array.isArray(catsRes) ? catsRes : []).filter(
@@ -144,6 +161,8 @@ export default function DiscountEditorPage() {
         if (existingRes?.discount) {
           const d = existingRes.discount;
           setExistingStatus(d.status || 'disabled');
+          setRevision(d.revision ?? null);
+          setOriginalSchedule({ startsAt: d.startsAt, endsAt: d.endsAt });
           setForm({
             name: d.name || '',
             code: d.code || '',
@@ -174,11 +193,25 @@ export default function DiscountEditorPage() {
                 ? String(d.perCustomerLimit)
                 : '',
             startsAt: d.startsAt ? String(d.startsAt).slice(0, 16) : EMPTY_FORM.startsAt,
-            endsAt: d.endsAt ? String(d.endsAt).slice(0, 16) : EMPTY_FORM.endsAt,
+            endsAt: d.endsAt
+              ? String(d.endsAt).slice(0, 16)
+              : business.isIntegrated
+                ? ''
+                : EMPTY_FORM.endsAt,
             enabled: d.enabled !== false,
           });
         } else {
-          setForm(EMPTY_FORM);
+          setOriginalSchedule(null);
+          setForm(
+            business.isIntegrated
+              ? {
+                  ...EMPTY_FORM,
+                  startsAt: new Date().toISOString().slice(0, 16),
+                  endsAt: '',
+                  enabled: false,
+                }
+              : EMPTY_FORM,
+          );
         }
         setDirty(false);
       } catch (err) {
@@ -232,6 +265,56 @@ export default function DiscountEditorPage() {
     setDirty(true);
   };
 
+  const loadPickerPage = async (kind, page) => {
+    setPickerBusy(true);
+    try {
+      const result =
+        kind === 'products'
+          ? await catalogue.listProducts({ page, pageSize: 48 })
+          : await business.listCustomers({ page, pageSize: 25, sort: 'name', dir: 'asc' });
+      const items =
+        kind === 'products'
+          ? result.items.filter((item) => item.status !== 'archived')
+          : result.items;
+      setCatalogOptions((current) => ({ ...current, [kind]: items }));
+      setPickerPaging((current) => ({ ...current, [kind]: result.meta }));
+    } catch (err) {
+      setNotice({ tone: 'error', text: err?.message || 'Unable to load eligibility options.' });
+    } finally {
+      setPickerBusy(false);
+    }
+  };
+
+  const pickerControls = (kind) => {
+    const meta = pickerPaging[kind];
+    if (!business.isIntegrated || !meta || meta.totalPages < 2) return null;
+    return (
+      <div className={styles.field}>
+        <div>
+          Page {meta.page} of {meta.totalPages}
+        </div>
+        <div>
+          <button
+            type="button"
+            className={ui.btnSecondary}
+            disabled={pickerBusy || meta.page <= 1}
+            onClick={() => loadPickerPage(kind, meta.page - 1)}
+          >
+            Previous {kind}
+          </button>{' '}
+          <button
+            type="button"
+            className={ui.btnSecondary}
+            disabled={pickerBusy || !meta.hasNextPage}
+            onClick={() => loadPickerPage(kind, meta.page + 1)}
+          >
+            Next {kind}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const validate = () => {
     const next = {};
     if (!form.name.trim()) next.name = 'Promotion name is required.';
@@ -241,7 +324,12 @@ export default function DiscountEditorPage() {
     }
     if (form.discountType === 'percentage') {
       const pct = Number(form.valueInput);
-      if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      if (
+        !Number.isFinite(pct) ||
+        pct < 1 ||
+        pct > 100 ||
+        !/^\d+(?:\.\d{1,2})?$/.test(form.valueInput)
+      ) {
         next.valueInput = 'Percentage must be between 1 and 100.';
       }
       if (form.maxDiscountRupees.trim()) {
@@ -252,7 +340,7 @@ export default function DiscountEditorPage() {
       }
     } else {
       const fixed = rupeesToPaise(form.valueInput);
-      if (fixed === null || fixed <= 0) {
+      if (fixed === null || fixed < 100) {
         next.valueInput = 'Fixed discount must be a valid positive INR amount.';
       }
     }
@@ -287,7 +375,8 @@ export default function DiscountEditorPage() {
     const startMs = Date.parse(form.startsAt);
     const endMs = Date.parse(form.endsAt);
     if (!Number.isFinite(startMs)) next.startsAt = 'Valid start date and time is required.';
-    if (!Number.isFinite(endMs)) next.endsAt = 'Valid end date and time is required.';
+    if ((!business.isIntegrated || form.endsAt) && !Number.isFinite(endMs))
+      next.endsAt = 'Valid end date and time is required.';
     if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
       next.endsAt = 'End date must be after start date.';
     }
@@ -330,11 +419,17 @@ export default function DiscountEditorPage() {
           form.customerEligibility === 'selected_customers' ? form.selectedCustomerIds : [],
         usageLimit: form.usageLimit.trim() ? Number(form.usageLimit) : null,
         perCustomerLimit: form.perCustomerLimit.trim() ? Number(form.perCustomerLimit) : null,
-        startsAt: form.startsAt,
-        endsAt: form.endsAt,
+        startsAt:
+          business.isIntegrated && originalSchedule?.startsAt?.slice(0, 16) === form.startsAt
+            ? originalSchedule.startsAt
+            : form.startsAt,
+        endsAt:
+          business.isIntegrated && originalSchedule?.endsAt?.slice(0, 16) === form.endsAt
+            ? originalSchedule.endsAt
+            : form.endsAt,
         enabled: form.enabled,
       };
-      const res = await business.saveDiscount(payload, { isNew, existingId: discountId });
+      const res = await business.saveDiscount(payload, { isNew, existingId: discountId, revision });
       setDirty(false);
       if (isNew && res?.discount?.id) {
         bypassBlockerRef.current = true;
@@ -343,6 +438,9 @@ export default function DiscountEditorPage() {
         });
       } else {
         setExistingStatus(res?.discount?.status || existingStatus);
+        setRevision(res?.discount?.revision ?? revision);
+        if (res?.discount)
+          setOriginalSchedule({ startsAt: res.discount.startsAt, endsAt: res.discount.endsAt });
         setNotice({
           tone: res?.isPreviewMutation ? 'warning' : 'success',
           text: res?.isPreviewMutation
@@ -362,7 +460,7 @@ export default function DiscountEditorPage() {
     if (!writeSupported || isNew || saving) return;
     setSaving(true);
     try {
-      const res = await business.archiveDiscount(discountId);
+      const res = await business.archiveDiscount(discountId, revision);
       setExistingStatus('archived');
       setDirty(false);
       setNotice({
@@ -582,7 +680,7 @@ export default function DiscountEditorPage() {
                     type="number"
                     min="1"
                     max={form.discountType === 'percentage' ? '100' : undefined}
-                    step="1"
+                    step="0.01"
                     className={`${ui.input} ${errors.valueInput ? ui.inputError : ''}`}
                     value={form.valueInput}
                     readOnly={isArchived}
@@ -599,7 +697,8 @@ export default function DiscountEditorPage() {
                     <input
                       id="disc-cap"
                       type="number"
-                      min="1"
+                      min="0.01"
+                      step="0.01"
                       className={`${ui.input} ${errors.maxDiscountRupees ? ui.inputError : ''}`}
                       value={form.maxDiscountRupees}
                       readOnly={isArchived}
@@ -618,6 +717,7 @@ export default function DiscountEditorPage() {
                     id="disc-min"
                     type="number"
                     min="0"
+                    step="0.01"
                     className={`${ui.input} ${errors.minOrderRupees ? ui.inputError : ''}`}
                     value={form.minOrderRupees}
                     readOnly={isArchived}
@@ -654,6 +754,7 @@ export default function DiscountEditorPage() {
 
               {form.applicabilityScope === 'products' ? (
                 <div className={styles.pickerBox} role="group" aria-label="Select products">
+                  {pickerControls('products')}
                   {catalogOptions.products.map((p) => {
                     const pid = p.publicId || p.id;
                     return (
@@ -725,7 +826,7 @@ export default function DiscountEditorPage() {
                 >
                   <option value="all">All eligible customers</option>
                   <option value="selected_customers">Selected customers</option>
-                  <option value="first_order">
+                  <option value="first_order" disabled={business.isIntegrated}>
                     First-order customers (subject to backend support)
                   </option>
                 </select>
@@ -733,6 +834,7 @@ export default function DiscountEditorPage() {
 
               {form.customerEligibility === 'selected_customers' ? (
                 <div className={styles.pickerBox} role="group" aria-label="Select customers">
+                  {pickerControls('customers')}
                   {catalogOptions.customers.map((c) => (
                     <label className={styles.pickerOption} key={c.id}>
                       <input
@@ -804,7 +906,9 @@ export default function DiscountEditorPage() {
             <div className={styles.panelBody}>
               <div className={styles.fieldGrid2}>
                 <div className={styles.field}>
-                  <label htmlFor="disc-start">Start date and time *</label>
+                  <label htmlFor="disc-start">
+                    Start date and time {business.isIntegrated ? '(UTC)' : '*'}{' '}
+                  </label>
                   <input
                     id="disc-start"
                     type="datetime-local"
@@ -818,7 +922,9 @@ export default function DiscountEditorPage() {
                   ) : null}
                 </div>
                 <div className={styles.field}>
-                  <label htmlFor="disc-end">End date and time *</label>
+                  <label htmlFor="disc-end">
+                    End date and time {business.isIntegrated ? '(UTC, optional)' : '*'}{' '}
+                  </label>
                   <input
                     id="disc-end"
                     type="datetime-local"
@@ -834,11 +940,16 @@ export default function DiscountEditorPage() {
               </div>
               <div className={styles.field}>
                 <label htmlFor="disc-status-toggle">Promotion status</label>
+                {business.isIntegrated ? (
+                  <p className={styles.subMeta}>
+                    Change status from the discounts list after saving.
+                  </p>
+                ) : null}
                 <select
                   id="disc-status-toggle"
                   className={ui.select}
                   value={form.enabled ? 'enabled' : 'disabled'}
-                  disabled={isArchived}
+                  disabled={isArchived || business.isIntegrated}
                   onChange={(e) => updateField('enabled', e.target.value === 'enabled')}
                 >
                   <option value="enabled">Enabled (active during schedule)</option>

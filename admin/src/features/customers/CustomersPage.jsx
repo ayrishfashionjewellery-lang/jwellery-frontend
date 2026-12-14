@@ -21,7 +21,7 @@ import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import { initialsForName } from '../../services/adapters/adm03Roles.js';
 import ui from '../../styles/adminUi.module.css';
-import { formatInrFromPaise } from '../../utils/formatters.js';
+import { formatExactInrFromPaise } from '../../utils/formatters.js';
 
 import styles from './CustomersStudio.module.css';
 
@@ -57,7 +57,7 @@ export default function CustomersPage() {
   const [dateWindow, setDateWindow] = useState('');
   const [registeredFrom, setRegisteredFrom] = useState('');
   const [registeredTo, setRegisteredTo] = useState('');
-  const [sort, setSort] = useState('spent');
+  const [sort, setSort] = useState(business.isIntegrated ? 'registered' : 'spent');
   const [dir, setDir] = useState('desc');
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState(null);
@@ -165,7 +165,10 @@ export default function CustomersPage() {
     {
       label: 'Returning customers',
       value: renderMetricValue(summary?.returningCustomers),
-      meta: unavailable ? 'Backend endpoint pending' : '2 or more orders',
+      meta:
+        (summary?.returningCustomers ?? null) === null
+          ? 'Live commerce data unavailable'
+          : '2 or more orders',
       icon: Repeat,
     },
   ];
@@ -290,8 +293,12 @@ export default function CustomersPage() {
                 setPage(1);
               }}
             >
-              <option value="spent:desc">Highest spend</option>
-              <option value="orders:desc">Most orders</option>
+              <option value="spent:desc" disabled={business.isIntegrated}>
+                Highest spend
+              </option>
+              <option value="orders:desc" disabled={business.isIntegrated}>
+                Most orders
+              </option>
               <option value="registered:desc">Newest registered</option>
               <option value="registered:asc">Oldest registered</option>
               <option value="name:asc">Name (A–Z)</option>
@@ -401,6 +408,7 @@ export default function CustomersPage() {
                       <button
                         type="button"
                         className={styles.sortBtn}
+                        disabled={business.isIntegrated}
                         onClick={() => toggleSort('orders')}
                       >
                         <span>Orders</span>
@@ -411,6 +419,7 @@ export default function CustomersPage() {
                       <button
                         type="button"
                         className={styles.sortBtn}
+                        disabled={business.isIntegrated}
                         onClick={() => toggleSort('spent')}
                       >
                         <span>Total spending</span>
@@ -485,7 +494,7 @@ export default function CustomersPage() {
                         </td>
                         <td className={styles.tabular}>
                           {Number.isSafeInteger(customer.totalSpentPaise)
-                            ? formatInrFromPaise(customer.totalSpentPaise)
+                            ? formatExactInrFromPaise(customer.totalSpentPaise)
                             : 'Unavailable'}
                         </td>
                         <td>
@@ -551,7 +560,7 @@ export default function CustomersPage() {
                         <span>Spent</span>
                         <strong>
                           {Number.isSafeInteger(customer.totalSpentPaise)
-                            ? formatInrFromPaise(customer.totalSpentPaise)
+                            ? formatExactInrFromPaise(customer.totalSpentPaise)
                             : 'Unavailable'}
                         </strong>
                       </div>
@@ -591,7 +600,7 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  disabled={!meta.hasNextPage && meta.page >= meta.totalPages}
+                  disabled={!meta.hasNextPage}
                   onClick={() => setPage((p) => p + 1)}
                 >
                   <span>Next</span>

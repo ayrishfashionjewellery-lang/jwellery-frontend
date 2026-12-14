@@ -20,7 +20,7 @@ import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import ui from '../../styles/adminUi.module.css';
-import { formatInrFromPaise } from '../../utils/formatters.js';
+import { formatExactInrFromPaise } from '../../utils/formatters.js';
 
 import styles from './DiscountsStudio.module.css';
 
@@ -51,23 +51,22 @@ function renderMetric(val) {
 function formatDiscountValue(item) {
   if (item.discountType === 'percentage') {
     const cap = Number.isSafeInteger(item.maxDiscountPaise)
-      ? ` · cap ${formatInrFromPaise(item.maxDiscountPaise)}`
+      ? ` · cap ${formatExactInrFromPaise(item.maxDiscountPaise)}`
       : '';
     return `${item.discountValue}% off${cap}`;
   }
-  return `${formatInrFromPaise(item.discountValue)} off`;
+  return `${formatExactInrFromPaise(item.discountValue)} off`;
 }
 
 export default function DiscountsPage() {
   const business = useBusinessAdapter();
   const adminPath = useAdminPath();
   const directorySupported = business.capabilities?.discountsDirectory !== false;
-  const writeSupported = business.capabilities?.discountsWrite !== false;
 
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [discountType, setDiscountType] = useState('');
-  const [sort, setSort] = useState('updated');
+  const [sort, setSort] = useState(business.isIntegrated ? 'created' : 'updated');
   const [page, setPage] = useState(1);
   const [notice, setNotice] = useState(null);
   const [busyId, setBusyId] = useState('');
@@ -91,6 +90,9 @@ export default function DiscountsPage() {
   );
 
   const { data, loading, error, reload } = useAsyncResource(fetchDiscounts);
+  const writeSupported = business.isIntegrated
+    ? data?.capabilities?.management === true
+    : business.capabilities?.discountsWrite !== false;
   const unavailable = !directorySupported || Boolean(data?.unavailable);
   const summary = unavailable ? null : data?.summary || null;
   const items = unavailable ? [] : data?.items || [];
@@ -117,7 +119,7 @@ export default function DiscountsPage() {
     setNotice(null);
     try {
       const nextEnabled = item.status === 'disabled';
-      const res = await business.toggleDiscountEnabled(item.id, nextEnabled);
+      const res = await business.toggleDiscountEnabled(item.id, nextEnabled, item.revision);
       setNotice({
         tone: res?.isPreviewMutation ? 'warning' : 'success',
         text: res?.isPreviewMutation
@@ -126,6 +128,7 @@ export default function DiscountsPage() {
       });
       reload();
     } catch (err) {
+      if (err?.status === 409) reload();
       setNotice({ tone: 'error', text: err?.message || 'Unable to update promotion status.' });
     } finally {
       setBusyId('');
@@ -134,10 +137,10 @@ export default function DiscountsPage() {
 
   const handleConfirmArchive = async () => {
     if (!archiveTarget || !writeSupported || busyId) return;
-    setBusyId(archiveTarget.id);
+    setBusyId(archiveTarget.id, archiveTarget.revision);
     setNotice(null);
     try {
-      const res = await business.archiveDiscount(archiveTarget.id);
+      const res = await business.archiveDiscount(archiveTarget.id, archiveTarget.revision);
       setNotice({
         tone: res?.isPreviewMutation ? 'warning' : 'success',
         text: res?.isPreviewMutation
@@ -147,6 +150,7 @@ export default function DiscountsPage() {
       setArchiveTarget(null);
       reload();
     } catch (err) {
+      if (err?.status === 409) reload();
       setNotice({ tone: 'error', text: err?.message || 'Unable to archive promotion.' });
       setArchiveTarget(null);
     } finally {
@@ -158,7 +162,7 @@ export default function DiscountsPage() {
     {
       label: 'Total promotions',
       value: renderMetric(summary?.totalPromotions),
-      meta: unavailable ? 'Backend endpoint pending' : 'Non-archived rules',
+      meta: unavailable ? 'Backend endpoint pending' : 'All recorded rules',
       icon: Tag,
     },
     {
@@ -212,7 +216,7 @@ export default function DiscountsPage() {
       <NoticeBanner tone="info" title="Proposed Capability — Inactive in Checkout">
         {business.isPreview
           ? 'Preview mode uses local synthetic rules only. Coupon rules remain inactive in storefront checkout until backend discount contracts are approved.'
-          : 'Discount rules and checkout redemption remain unavailable until backend promotion APIs are approved and connected.'}
+          : 'Promotion management is separate from checkout. Checkout discounts and redemption remain disabled.'}
       </NoticeBanner>
 
       {notice ? (
@@ -304,10 +308,16 @@ export default function DiscountsPage() {
                 setPage(1);
               }}
             >
-              <option value="updated">Recently updated</option>
+              <option value={business.isIntegrated ? 'created' : 'updated'}>
+                {business.isIntegrated ? 'Newest created' : 'Recently updated'}
+              </option>
               <option value="code">Code (A–Z)</option>
-              <option value="usage">Most redeemed</option>
-              <option value="expiry">Expiring soon</option>
+              <option value="usage" disabled={business.isIntegrated}>
+                Most redeemed
+              </option>
+              <option value={business.isIntegrated ? 'startsAt' : 'expiry'}>
+                {business.isIntegrated ? 'Earliest start' : 'Expiring soon'}
+              </option>
             </select>
           </label>
 
@@ -395,11 +405,11 @@ export default function DiscountsPage() {
                         <td className={styles.tabular}>{formatDiscountValue(item)}</td>
                         <td className={styles.tabular}>
                           {item.minOrderPaise > 0
-                            ? formatInrFromPaise(item.minOrderPaise)
+                            ? formatExactInrFromPaise(item.minOrderPaise)
                             : 'No minimum'}
                         </td>
                         <td className={styles.tabular}>
-                          {item.usageCount ?? 0} /{' '}
+                          {item.usageCount ?? (business.isIntegrated ? 'Unavailable' : 0)} /{' '}
                           {Number.isSafeInteger(item.usageLimit) ? item.usageLimit : 'Unlimited'}
                         </td>
                         <td className={styles.tabular}>
@@ -475,14 +485,16 @@ export default function DiscountsPage() {
                       <div>
                         <span>Usage / Limit</span>
                         <strong>
-                          {item.usageCount ?? 0} /{' '}
+                          {item.usageCount ?? (business.isIntegrated ? 'Unavailable' : 0)} /{' '}
                           {Number.isSafeInteger(item.usageLimit) ? item.usageLimit : 'Unlimited'}
                         </strong>
                       </div>
                       <div>
                         <span>Min order</span>
                         <strong>
-                          {item.minOrderPaise > 0 ? formatInrFromPaise(item.minOrderPaise) : 'None'}
+                          {item.minOrderPaise > 0
+                            ? formatExactInrFromPaise(item.minOrderPaise)
+                            : 'None'}
                         </strong>
                       </div>
                       <div>
@@ -527,7 +539,7 @@ export default function DiscountsPage() {
                 <button
                   type="button"
                   className={`${ui.btnSecondary} ${ui.btnSm}`}
-                  disabled={!meta.hasNextPage && meta.page >= meta.totalPages}
+                  disabled={!meta.hasNextPage}
                   onClick={() => setPage((p) => p + 1)}
                 >
                   <span>Next</span>

@@ -1,5 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -8,11 +8,12 @@ import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [backendPath, mongodPath] = process.argv.slice(2);
+const [backendPath, mongodPath, mode] = process.argv.slice(2);
 if (!backendPath || !mongodPath) {
   console.error('Usage: node scripts/preview-adm03.mjs <ADM-03 backend checkout> <mongod binary>');
   process.exit(2);
 }
+const fixtureMode = mode === '--fixtures';
 const backend = resolve(backendPath);
 const mongod = resolve(mongodPath);
 const frontend = fileURLToPath(new URL('../', import.meta.url));
@@ -72,7 +73,12 @@ const backendEnv = {
   CLIENT_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
   AYRA_CLOUDINARY_UPLOADS_ENABLED: 'false',
+  RATE_LIMIT_MAX: '2000',
   LOG_LEVEL: 'warn',
+};
+const customerLogin = {
+  email: 'acceptance-customer@example.test',
+  password: 'ADM03-customer-' + randomBytes(12).toString('hex'),
 };
 let database;
 let apiServer;
@@ -157,6 +163,91 @@ try {
   const logger = createLogger(config);
   database = createDatabase({ ...config.database, logger });
   await database.connect();
+  if (!fixtureMode) {
+    const [
+      { User },
+      { Category },
+      { Collection },
+      { Product },
+      { CommerceOrder },
+      { hashPassword },
+    ] = await Promise.all([
+      backendImport('src/models/User.js'),
+      backendImport('src/models/Category.js'),
+      backendImport('src/models/Collection.js'),
+      backendImport('src/models/Product.js'),
+      backendImport('src/models/CommerceOrder.js'),
+      backendImport('src/services/auth/password.js'),
+    ]);
+    const now = new Date();
+    const passwordHash = await hashPassword(customerLogin.password);
+    const [customer] = await User.insertMany([
+      {
+        publicId: 'adm03-acceptance-customer',
+        fullName: 'Acceptance Customer',
+        email: customerLogin.email,
+        mobile: '+919876543210',
+        emailVerifiedAt: now,
+        passwordHash,
+      },
+      ...Array.from({ length: 26 }, (_, i) => ({
+        publicId: 'adm03-directory-' + i,
+        fullName: 'Directory Customer ' + String(i + 1).padStart(2, '0'),
+        email: 'directory-' + i + '@example.test',
+        passwordHash,
+        status: i === 0 ? 'disabled' : 'active',
+        emailVerifiedAt: now,
+      })),
+    ]);
+    const category = await Category.create({
+      slug: 'acceptance-rings',
+      name: 'Acceptance Rings',
+      status: 'active',
+    });
+    const collection = await Collection.create({
+      slug: 'acceptance-edit',
+      name: 'Acceptance Edit',
+      status: 'active',
+    });
+    await Product.create({
+      publicId: 'adm03-acceptance-ring',
+      slug: 'adm03-acceptance-ring',
+      name: 'Acceptance Ring',
+      description: 'Synthetic catalogue record',
+      categoryId: category._id,
+      collectionIds: [collection._id],
+      status: 'active',
+    });
+    await CommerceOrder.create({
+      publicId: randomUUID(),
+      quoteId: randomUUID(),
+      customerId: customer._id,
+      ownerKey: 'acceptance',
+      requestKey: randomUUID(),
+      contact: { fullName: customer.fullName, email: customer.email, mobile: customer.mobile },
+      deliveryAddress: {
+        line1: 'Synthetic Lane',
+        city: 'Mumbai',
+        state: 'Maharashtra',
+        pinCode: '400001',
+        country: 'IN',
+      },
+      totals: {
+        merchandiseSubtotalPaise: 25000,
+        discountPaise: 0,
+        shippingPaise: 0,
+        taxPaise: 0,
+        payablePaise: 25000,
+        currency: 'INR',
+      },
+      lines: [],
+      sandbox: true,
+      placedAt: now,
+      orderState: 'confirmed',
+      paymentState: 'paid',
+      reservation: { id: randomUUID(), state: 'released', expiresAt: now, changedAt: now },
+    });
+  }
   const [catalogueWrites, commerceWrites] = await Promise.all([
     checkCatalogueWriteStorage(),
     checkCommerceStorage(),
@@ -190,7 +281,7 @@ try {
         API_PROXY_TARGET: api,
         VITE_API_BASE_URL: '/api/v1',
         VITE_ADMIN_DATA_MODE: 'api',
-        VITE_ADM03_DATA_MODE: 'preview',
+        VITE_ADM03_DATA_MODE: fixtureMode ? 'preview' : 'integration',
       },
       stdio: 'inherit',
     },
@@ -203,9 +294,17 @@ try {
   });
   const signInUrl = origin + '/admin/login';
   const credentials = join(scratch, 'preview-login.json');
-  await writeFile(credentials, JSON.stringify({ signInUrl, username, password }, null, 2), {
-    mode: 0o600,
-  });
+  await writeFile(
+    credentials,
+    JSON.stringify(
+      { signInUrl, username, password, ...(!fixtureMode ? { customerLogin } : {}) },
+      null,
+      2,
+    ),
+    {
+      mode: 0o600,
+    },
+  );
   process.stdout.write(
     'ADM-03 preview: ' + signInUrl + '\nLocal credentials: ' + credentials + '\n',
   );

@@ -67,7 +67,7 @@ export function DataAdapterProvider({
   const businessAdapter = useMemo(() => {
     if (customBusinessAdapter) return customBusinessAdapter;
     if (needsDevBusiness) return devBusinessAdapter;
-    return createAdm03ApiAdapter();
+    return createAdm03ApiAdapter(env.allowDevBusinessIntegration ? apiClient : undefined);
   }, [customBusinessAdapter, needsDevBusiness, devBusinessAdapter]);
 
   if (!adapter || (needsDevBusiness && !businessAdapter)) {

@@ -16,6 +16,7 @@ import { ConfirmDialog, Modal } from '../../components/ui/Modal.jsx';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
+import { useAuth } from '../../hooks/useAuth.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
 import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import {
@@ -55,6 +56,9 @@ const INVITE_BADGE = {
 
 export default function AccessPage() {
   const business = useBusinessAdapter();
+  const { administrator } = useAuth();
+  const [staffPage, setStaffPage] = useState(1);
+  const [auditPage, setAuditPage] = useState(1);
   const directorySupported = business.capabilities?.staffDirectory !== false;
   const mutationsSupported = Boolean(business.capabilities?.staffMutations);
 
@@ -80,9 +84,14 @@ export default function AccessPage() {
       if (!directorySupported) {
         return { unavailable: true, staff: [], invitations: [], audit: [] };
       }
-      return business.listAccessData({ signal });
+      return business.listAccessData({
+        signal,
+        operatorId: administrator?.id,
+        staffPage,
+        auditPage,
+      });
     },
-    [business, directorySupported],
+    [business, directorySupported, administrator?.id, staffPage, auditPage],
   );
 
   const { data, loading, error, reload } = useAsyncResource(loadAccess);
@@ -90,6 +99,16 @@ export default function AccessPage() {
   const staff = unavailable ? [] : data?.staff || [];
   const invitations = unavailable ? [] : data?.invitations || [];
   const audit = unavailable ? [] : data?.audit || [];
+  const roles = business.isIntegrated
+    ? (data?.roles ?? []).map((id) => ({
+        id,
+        label: getProposedRoleLabel(id),
+      }))
+    : PROPOSED_ROLES;
+  const roleLabel = (id) =>
+    id === 'legacy_admin' ? 'Legacy administrator' : getProposedRoleLabel(id);
+  const pageMeta = tab === 'directory' ? data?.staffMeta : tab === 'audit' ? data?.auditMeta : null;
+  const movePage = tab === 'directory' ? setStaffPage : setAuditPage;
 
   const handleInviteSubmit = async (event) => {
     event.preventDefault();
@@ -302,7 +321,7 @@ export default function AccessPage() {
                               </div>
                             </div>
                           </td>
-                          <td>{getProposedRoleLabel(member.role)}</td>
+                          <td>{roleLabel(member.role)}</td>
                           <td>
                             <Badge tone={stBadge.tone}>{stBadge.label}</Badge>
                           </td>
@@ -376,9 +395,7 @@ export default function AccessPage() {
                           <div>
                             <strong>{member.fullName}</strong>
                             <div className={styles.subMeta}>{member.identifier}</div>
-                            <div className={styles.subMeta}>
-                              {getProposedRoleLabel(member.role)}
-                            </div>
+                            <div className={styles.subMeta}>{roleLabel(member.role)}</div>
                           </div>
                         </div>
                         <Badge tone={stBadge.tone}>{stBadge.label}</Badge>
@@ -411,7 +428,7 @@ export default function AccessPage() {
             <Badge tone="info">Proposed for owner approval</Badge>
           </div>
           <div className={styles.roleCards}>
-            {PROPOSED_ROLES.map((role) => (
+            {roles.map((role) => (
               <div className={styles.roleCard} key={role.id}>
                 <strong>{role.label}</strong>
                 <p>{role.summary}</p>
@@ -428,7 +445,7 @@ export default function AccessPage() {
               <thead>
                 <tr>
                   <th scope="col">Capability</th>
-                  {PROPOSED_ROLES.map((role) => (
+                  {roles.map((role) => (
                     <th scope="col" key={role.id}>
                       {role.label}
                     </th>
@@ -441,8 +458,15 @@ export default function AccessPage() {
                     <td>
                       <strong>{cap.label}</strong>
                     </td>
-                    {PROPOSED_ROLES.map((role) => {
-                      const level = PROPOSED_ROLE_MATRIX[role.id]?.[cap.id] || 'none';
+                    {roles.map((role) => {
+                      const permissions = data?.roleMatrix?.[role.id] ?? [];
+                      const level = business.isIntegrated
+                        ? permissions.includes(cap.id + ':write')
+                          ? 'manage'
+                          : permissions.includes(cap.id + ':read')
+                            ? 'view'
+                            : 'none'
+                        : PROPOSED_ROLE_MATRIX[role.id]?.[cap.id] || 'none';
                       return (
                         <td key={role.id}>
                           {level === 'manage' ? (
@@ -489,8 +513,12 @@ export default function AccessPage() {
           ) : invitations.length === 0 ? (
             <EmptyState
               icon={Mail}
-              title="No pending invitations"
-              description="New staff invitations will appear here until accepted or revoked."
+              title={business.isIntegrated ? 'Invitations unavailable' : 'No pending invitations'}
+              description={
+                business.isIntegrated
+                  ? 'Staff invitations require an approved identity policy.'
+                  : 'New staff invitations will appear here until accepted or revoked.'
+              }
             />
           ) : (
             <div className={styles.tableWrap}>
@@ -609,6 +637,27 @@ export default function AccessPage() {
         </section>
       ) : null}
 
+      {pageMeta?.totalPages > 1 ? (
+        <nav aria-label="Access result pages">
+          <button
+            type="button"
+            className={ui.btnSecondary}
+            disabled={pageMeta.page <= 1}
+            onClick={() => movePage(pageMeta.page - 1)}
+          >
+            Previous page
+          </button>{' '}
+          Page {pageMeta.page} of {pageMeta.totalPages}{' '}
+          <button
+            type="button"
+            className={ui.btnSecondary}
+            disabled={!pageMeta.hasNextPage}
+            onClick={() => movePage(pageMeta.page + 1)}
+          >
+            Next page
+          </button>
+        </nav>
+      ) : null}
       <Modal
         open={inviteOpen}
         title="Invite staff member"

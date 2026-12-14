@@ -12,7 +12,7 @@ import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useAdminPath } from '../../routes/adminPaths.js';
 import { initialsForName, sanitizeCustomerRecord } from '../../services/adapters/adm03Roles.js';
 import ui from '../../styles/adminUi.module.css';
-import { formatInrFromPaise } from '../../utils/formatters.js';
+import { formatExactInrFromPaise } from '../../utils/formatters.js';
 
 import styles from './CustomersStudio.module.css';
 
@@ -40,11 +40,10 @@ export default function CustomerDetailPage() {
   const adminPath = useAdminPath();
 
   const directorySupported = business.capabilities?.customersDirectory !== false;
-  const lifecycleSupported = Boolean(business.capabilities?.customerAccountLifecycle);
-  const notesSupported = Boolean(business.capabilities?.customerNotes);
 
   const [notice, setNotice] = useState(null);
   const [notesDraft, setNotesDraft] = useState(null);
+  const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null);
 
@@ -59,15 +58,22 @@ export default function CustomerDetailPage() {
       return {
         unavailable: false,
         customer: sanitizeCustomerRecord(res?.customer || res),
+        capabilities: res?.capabilities,
       };
     },
     [business, directorySupported, targetId],
   );
 
-  const { data, loading, error, reload, setData } = useAsyncResource(loadCustomer);
+  const { data, loading, error, reload } = useAsyncResource(loadCustomer);
   const unavailable = !directorySupported || Boolean(data?.unavailable);
   const customer = unavailable ? null : data?.customer;
-  const notesValue = notesDraft !== null ? notesDraft : customer?.notes || '';
+  const lifecycleSupported = business.isIntegrated
+    ? data?.capabilities?.lifecycleSupported === true && customer?.status !== 'suspended'
+    : Boolean(business.capabilities?.customerAccountLifecycle);
+  const notesSupported = business.isIntegrated
+    ? data?.capabilities?.notesSupported === true
+    : Boolean(business.capabilities?.customerNotes);
+  const notesValue = notesDraft ?? (typeof customer?.notes === 'string' ? customer.notes : '');
 
   const handleCopy = async (value, label) => {
     if (!value) return;
@@ -85,11 +91,9 @@ export default function CustomerDetailPage() {
     setSaving(true);
     setNotice(null);
     try {
-      const res = await business.updateCustomerAccount(customer.id, { notes: notesValue });
-      if (res?.customer) {
-        setData({ unavailable: false, customer: sanitizeCustomerRecord(res.customer) });
-        setNotesDraft(null);
-      }
+      await business.updateCustomerAccount(customer.id, { notes: notesValue });
+      setNotesDraft(null);
+      reload();
       setNotice({ tone: 'success', text: 'Customer notes updated.' });
     } catch (err) {
       setNotice({ tone: 'error', text: err?.message || 'Unable to save customer notes.' });
@@ -100,15 +104,16 @@ export default function CustomerDetailPage() {
 
   const handleApplyStatus = async () => {
     if (!lifecycleSupported || !confirmAction || !customer || saving) return;
+    if (business.isIntegrated && reason.trim().length < 5) return;
     setSaving(true);
     setNotice(null);
     try {
-      const res = await business.updateCustomerAccount(customer.id, {
+      await business.updateCustomerAccount(customer.id, {
         status: confirmAction.nextStatus,
+        reason: reason.trim(),
+        expectedStatus: customer.status,
       });
-      if (res?.customer) {
-        setData({ unavailable: false, customer: sanitizeCustomerRecord(res.customer) });
-      }
+      reload();
       setNotice({
         tone: 'success',
         text: `Customer account status changed to ${confirmAction.nextStatus}.`,
@@ -117,6 +122,7 @@ export default function CustomerDetailPage() {
       setNotice({ tone: 'error', text: err?.message || 'Unable to update account status.' });
     } finally {
       setConfirmAction(null);
+      setReason('');
       setSaving(false);
     }
   };
@@ -287,7 +293,11 @@ export default function CustomerDetailPage() {
                 <div className={styles.dlItem}>
                   <dt>Last order</dt>
                   <dd>
-                    {customer.lastOrderAt ? formatDateTime(customer.lastOrderAt) : 'None yet'}
+                    {customer.lastOrderAt
+                      ? formatDateTime(customer.lastOrderAt)
+                      : business.isIntegrated
+                        ? 'Unavailable'
+                        : 'None yet'}
                   </dd>
                 </div>
               </dl>
@@ -335,13 +345,19 @@ export default function CustomerDetailPage() {
                           </Link>
                         </td>
                         <td className={styles.tabular}>{formatDateTime(ord.placedAt)}</td>
-                        <td>{ord.itemsSummary || `${ord.itemCount || 0} items`}</td>
+                        <td>
+                          {ord.itemsSummary ||
+                            (Number.isInteger(ord.itemCount)
+                              ? `${ord.itemCount} items`
+                              : 'Unavailable')}
+                        </td>
                         <td>
                           <Badge tone="neutral">{ord.orderState || 'recorded'}</Badge>
+                          {ord.sandbox ? <Badge tone="neutral">Sandbox</Badge> : null}
                         </td>
                         <td className={styles.tabular}>
                           {Number.isSafeInteger(ord.totalPaise)
-                            ? formatInrFromPaise(ord.totalPaise)
+                            ? formatExactInrFromPaise(ord.totalPaise)
                             : 'Unavailable'}
                         </td>
                       </tr>
@@ -363,13 +379,15 @@ export default function CustomerDetailPage() {
                 <div className={styles.dlItem}>
                   <dt>Total spending</dt>
                   <dd className={styles.tabular}>
-                    {spentPaise !== null ? formatInrFromPaise(spentPaise) : 'Unavailable'}
+                    {spentPaise !== null ? formatExactInrFromPaise(spentPaise) : 'Unavailable'}
                   </dd>
                 </div>
                 <div className={styles.dlItem}>
                   <dt>Average order value</dt>
                   <dd className={styles.tabular}>
-                    {avgOrderPaise !== null ? formatInrFromPaise(avgOrderPaise) : 'Unavailable'}
+                    {avgOrderPaise !== null
+                      ? formatExactInrFromPaise(avgOrderPaise)
+                      : 'Unavailable'}
                   </dd>
                 </div>
               </dl>
@@ -383,7 +401,11 @@ export default function CustomerDetailPage() {
             </div>
             <div className={styles.panelBody}>
               {addresses.length === 0 ? (
-                <p className={styles.subMeta}>No saved delivery addresses recorded.</p>
+                <p className={styles.subMeta}>
+                  {customer.addresses === null
+                    ? 'Saved addresses are unavailable.'
+                    : 'No saved delivery addresses recorded.'}
+                </p>
               ) : (
                 <div className={styles.addressList}>
                   {addresses.map((addr) => (
@@ -414,6 +436,17 @@ export default function CustomerDetailPage() {
               {!notesSupported ? <Badge tone="neutral">Unavailable</Badge> : null}
             </div>
             <form className={styles.panelBody} onSubmit={handleSaveNotes}>
+              {Array.isArray(customer.notes) && customer.notes.length > 0 ? (
+                <ul>
+                  {customer.notes.map((note) => (
+                    <li key={note.id}>
+                      <strong>{note.authorName ?? 'Administrator'}</strong> ·{' '}
+                      {formatDateTime(note.createdAt)}
+                      <p className={styles.subMeta}>{note.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {!notesSupported ? (
                 <p className={styles.subMeta}>
                   <LockKeyhole size={13} aria-hidden="true" /> Note editing is unavailable until the
@@ -436,7 +469,9 @@ export default function CustomerDetailPage() {
                 <button
                   type="submit"
                   className={ui.btnSecondary}
-                  disabled={!notesSupported || saving}
+                  disabled={
+                    !notesSupported || saving || (business.isIntegrated && !notesValue.trim())
+                  }
                 >
                   Save notes
                 </button>
@@ -502,10 +537,32 @@ export default function CustomerDetailPage() {
       <ConfirmDialog
         open={Boolean(confirmAction)}
         title={confirmAction?.title || ''}
-        message={confirmAction?.message || ''}
+        message={
+          business.isIntegrated && confirmAction ? (
+            <>
+              {confirmAction.message}{' '}
+              <label>
+                Reason{' '}
+                <input
+                  className={ui.input}
+                  value={reason}
+                  minLength={5}
+                  maxLength={240}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+            </>
+          ) : (
+            confirmAction?.message || ''
+          )
+        }
         confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
         confirmTone={confirmAction?.tone || 'primary'}
-        onCancel={() => setConfirmAction(null)}
+        onCancel={() => {
+          setConfirmAction(null);
+          setReason('');
+        }}
+        confirmDisabled={saving || (business.isIntegrated && reason.trim().length < 5)}
         onConfirm={handleApplyStatus}
       />
     </div>

@@ -223,7 +223,28 @@ export default function AdminLayout() {
   const { administrator, logout } = useAuth();
   const adapter = useCatalogueAdapter();
   const businessAdapter = useBusinessAdapter();
-  const navFeatures = resolveNavFeatures(businessAdapter);
+  const [liveNavigation, setLiveNavigation] = useState(null);
+  useEffect(() => {
+    if (
+      !import.meta.env.DEV ||
+      import.meta.env.PROD ||
+      !businessAdapter.isIntegrated ||
+      !administrator?.id
+    )
+      return undefined;
+    const controller = new AbortController();
+    businessAdapter.discoverNavigation({ signal: controller.signal }).then((features) => {
+      if (!controller.signal.aborted) setLiveNavigation({ features, id: administrator.id });
+    });
+    return () => controller.abort();
+  }, [businessAdapter, administrator?.id]);
+  const navFeatures =
+    import.meta.env.DEV &&
+    !import.meta.env.PROD &&
+    businessAdapter.isIntegrated &&
+    liveNavigation?.id === administrator?.id
+      ? (liveNavigation?.features ?? {})
+      : resolveNavFeatures(businessAdapter);
   const visibleNavGroups = NAV_GROUPS.map((group) => ({
     ...group,
     items: group.items.filter((item) => !item.feature || navFeatures[item.feature]),
