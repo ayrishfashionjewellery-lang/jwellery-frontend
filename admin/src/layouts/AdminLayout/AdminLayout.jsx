@@ -225,25 +225,31 @@ export default function AdminLayout() {
   const businessAdapter = useBusinessAdapter();
   const [liveNavigation, setLiveNavigation] = useState(null);
   useEffect(() => {
-    if (
-      !import.meta.env.DEV ||
-      import.meta.env.PROD ||
-      !businessAdapter.isIntegrated ||
-      !administrator?.id
-    )
+    if (!businessAdapter.isIntegrated || !administrator?.id) {
+      Promise.resolve().then(() => setLiveNavigation((prev) => (prev ? null : prev)));
       return undefined;
+    }
     const controller = new AbortController();
-    businessAdapter.discoverNavigation({ signal: controller.signal }).then((features) => {
-      if (!controller.signal.aborted) setLiveNavigation({ features, id: administrator.id });
-    });
+    businessAdapter
+      .discoverNavigation({ signal: controller.signal })
+      .then((features) => {
+        if (!controller.signal.aborted) {
+          setLiveNavigation({ features, id: administrator.id });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLiveNavigation({ features: {}, id: administrator.id });
+        }
+      });
     return () => controller.abort();
   }, [businessAdapter, administrator?.id]);
-  const navFeatures =
-    import.meta.env.DEV &&
-    !import.meta.env.PROD &&
-    businessAdapter.isIntegrated &&
-    liveNavigation?.id === administrator?.id
-      ? (liveNavigation?.features ?? {})
+  const navFeatures = !administrator?.id
+    ? { customers: false, discounts: false, access: false }
+    : businessAdapter.isIntegrated
+      ? liveNavigation?.id === administrator.id
+        ? (liveNavigation?.features ?? {})
+        : { customers: false, discounts: false, access: false }
       : resolveNavFeatures(businessAdapter);
   const visibleNavGroups = NAV_GROUPS.map((group) => ({
     ...group,
@@ -463,6 +469,7 @@ export default function AdminLayout() {
 
   const handleLogout = async () => {
     setProfileOpen(false);
+    setLiveNavigation(null);
     await logout();
     navigate(adminPath('/login'), { replace: true });
   };

@@ -1,8 +1,14 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveAdminEnv } from '../config/env.js';
+import { AuthProvider } from '../context/AuthContext.jsx';
+import { DataAdapterProvider } from '../context/DataAdapterContext.jsx';
+import { AdminBasePathContext } from '../routes/adminPaths.js';
+import { routes as adminRoutes } from '../routes/routes.jsx';
+import { apiClient } from '../services/apiClient.js';
 import { createAdm03ApiAdapter } from '../services/adapters/adm03ApiAdapter.js';
 import { createAdm03PreviewAdapter } from '../services/adapters/adm03PreviewAdapter.js';
 import {
@@ -10,10 +16,11 @@ import {
   PROPOSED_ROLES,
   sanitizeCustomerRecord,
 } from '../services/adapters/adm03Roles.js';
-import { renderRoute } from './renderWithRouter.jsx';
+import { DEFAULT_TEST_ADMIN, renderRoute } from './renderWithRouter.jsx';
 
 describe('ADM-03 Business Management workspaces', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
 
@@ -199,5 +206,114 @@ describe('ADM-03 Business Management workspaces', () => {
     await expect(apiAdapter.listCustomers()).rejects.toMatchObject({ status: 503 });
     await expect(apiAdapter.listDiscounts()).rejects.toMatchObject({ status: 503 });
     await expect(apiAdapter.listAccessData()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('wires production API integration to live capability discovery, fails closed when unavailable, and clears on logout', async () => {
+    const user = userEvent.setup();
+    vi.stubEnv('DEV', false);
+    vi.stubEnv('PROD', true);
+    vi.stubEnv('VITE_ADM03_DATA_MODE', 'preview');
+
+    const getSpy = vi.spyOn(apiClient, 'get').mockImplementation(async (path) => {
+      if (path.startsWith('/admin/customers')) {
+        return { data: { capabilities: { customersDirectory: true } }, meta: { total: 0 } };
+      }
+      if (path.startsWith('/admin/discounts')) {
+        return {
+          data: {
+            summary: { total: 0, active: 0, scheduled: 0, expired: 0 },
+            items: [],
+            capabilities: { management: true },
+          },
+          meta: { page: 1, pageSize: 10, totalItems: 0, totalPages: 1, hasNextPage: false },
+        };
+      }
+      if (path.startsWith('/admin/access')) {
+        return { data: { capabilities: { staffDirectory: false } }, meta: { total: 0 } };
+      }
+      if (path.startsWith('/admin/products')) {
+        return { data: { items: [] }, meta: { total: 0 } };
+      }
+      if (path.startsWith('/admin/categories') || path.startsWith('/admin/collections')) {
+        return { data: { items: [] } };
+      }
+      if (path.startsWith('/admin/overview') || path.startsWith('/admin/dashboard')) {
+        return { data: {} };
+      }
+      return { data: {} };
+    });
+
+    const authAdapter = {
+      getSession: vi.fn().mockResolvedValue({ administrator: DEFAULT_TEST_ADMIN }),
+      login: vi.fn(),
+      logout: vi.fn().mockResolvedValue({ ok: true }),
+    };
+
+    const router = createMemoryRouter(adminRoutes, { initialEntries: ['/'] });
+    const rendered = render(
+      <AuthProvider initialSession={DEFAULT_TEST_ADMIN} adapter={authAdapter}>
+        <DataAdapterProvider>
+          <AdminBasePathContext.Provider value="">
+            <RouterProvider router={router} />
+          </AdminBasePathContext.Provider>
+        </DataAdapterProvider>
+      </AuthProvider>,
+    );
+
+    const nav = await screen.findByRole('navigation', { name: 'Workspace sections' });
+    await waitFor(() => {
+      expect(within(nav).getByRole('link', { name: 'Customers' })).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Discounts' })).toBeInTheDocument();
+    });
+    expect(within(nav).queryByRole('link', { name: 'Staff & Access' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Products' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Media' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+
+    const discoveryCallsBefore = getSpy.mock.calls.filter(([p]) =>
+      String(p).includes('/admin/customers'),
+    ).length;
+    await user.click(within(nav).getByRole('link', { name: 'Discounts' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Discounts & Coupons' }),
+    ).toBeInTheDocument();
+    const discoveryCallsAfter = getSpy.mock.calls.filter(([p]) =>
+      String(p).includes('/admin/customers'),
+    ).length;
+    expect(discoveryCallsAfter).toBe(discoveryCallsBefore);
+
+    await user.click(screen.getByRole('button', { name: /profile menu/i }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
+    await waitFor(() => {
+      expect(authAdapter.logout).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole('navigation', { name: 'Workspace sections' }),
+      ).not.toBeInTheDocument();
+    });
+    rendered.unmount();
+
+    const failingClient = {
+      get: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error('Service unavailable'), { status: 503 })),
+      post: vi.fn(),
+      patch: vi.fn(),
+      request: vi.fn(),
+    };
+    const partialRender = renderRoute('/', {
+      businessAdapter: createAdm03ApiAdapter(failingClient),
+      catalogueAdapter: { isPreview: false },
+    });
+    const safeNav = await screen.findByRole('navigation', { name: 'Workspace sections' });
+    await waitFor(() => {
+      expect(failingClient.get).toHaveBeenCalled();
+    });
+    expect(within(safeNav).queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
+    expect(within(safeNav).queryByRole('link', { name: 'Discounts' })).not.toBeInTheDocument();
+    expect(within(safeNav).queryByRole('link', { name: 'Staff & Access' })).not.toBeInTheDocument();
+    expect(within(safeNav).getByRole('link', { name: 'Overview' })).toBeInTheDocument();
+    expect(within(safeNav).getByRole('link', { name: 'Products' })).toBeInTheDocument();
+    expect(within(safeNav).getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    partialRender.unmount();
   });
 });
