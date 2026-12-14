@@ -1,0 +1,16 @@
+
+> @jewellery/admin@0.0.0 test
+> vitest run --run
+
+
+ RUN  v5.1.2 /Users/venkatesh/.codex/worktrees/ayra-admin-panel-audit-frontend/frontend/admin
+
+
+ Test Files  15 passed (15)
+      Tests  81 passed (81)
+   Start at  22:25:42
+   Duration  3.95s (tests 65%, environment 18%, import 10%, setup 4%, transform 2%)
+
+    Isolate  15 workers spawned · ~424ms startup each (spawn + environment, per file)
+             at least ~282ms faster with isolate: false — reuses workers across files instead of one per file
+

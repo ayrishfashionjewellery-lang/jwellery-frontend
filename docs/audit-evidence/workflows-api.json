@@ -1,0 +1,66 @@
+{
+  "suffix": "267314",
+  "origin": "http://127.0.0.1:53924",
+  "A": {
+    "publish": "active",
+    "storefront": 200,
+    "note": "variant must be activated before publish"
+  },
+  "B": {
+    "adjust": true,
+    "available": {
+      "variantId": "714f3cd7-7bcf-49da-9e2e-05bbdf5e176c",
+      "productId": "de4955ed-2ae2-4200-b449-2b9ce9a6e2f7",
+      "initialized": true,
+      "availableStock": 5,
+      "reservedStock": 0,
+      "totalStock": 5,
+      "stockStatus": "in_stock",
+      "updatedAt": "2026-12-14T16:55:14.522Z",
+      "lastAdjustment": {
+        "delta": 5,
+        "reason": "audit restock seed",
+        "actorId": "09e4d2eb-5f32-4480-a420-486aeed52a4b",
+        "at": "2026-12-14T16:55:14.522Z"
+      }
+    },
+    "neg": "STOCK_CONFLICT",
+    "idempotent": true
+  },
+  "C": {
+    "meta_ok": true,
+    "unlink_result": 200
+  },
+  "D": {
+    "assign": true,
+    "storefront": 200
+  },
+  "E": {
+    "notes": true,
+    "lifecycle": "disabled_then_restored",
+    "addresses": 404
+  },
+  "F": {
+    "edit": true,
+    "disable": true,
+    "archive": true,
+    "checkout": 404
+  },
+  "G": {
+    "update": true,
+    "conflict": "SETTINGS_CONFLICT",
+    "displayName": "AYRA Audit Workflow G"
+  },
+  "auth": {
+    "bad": "INVALID_CREDENTIALS",
+    "escalate": "UNAUTHENTICATED",
+    "staffInvite": "SERVICE_UNAVAILABLE"
+  },
+  "dashboard": {
+    "path": "/admin/dashboard/summary",
+    "status": 200,
+    "keys": [
+      "summary"
+    ]
+  }
+}

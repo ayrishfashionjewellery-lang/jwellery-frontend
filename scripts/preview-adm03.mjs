@@ -73,6 +73,11 @@ const backendEnv = {
   CLIENT_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
   AYRA_CLOUDINARY_UPLOADS_ENABLED: 'false',
+  // Disposable preview only: allow URL attach against a known HTTPS origin (uploads stay off).
+  CATALOGUE_MEDIA_ORIGINS: 'https://res.cloudinary.com',
+  // Disposable preview only: exercise gated ADM-03 write paths that stay off in production.
+  ADM03_CUSTOMER_LIFECYCLE_ENABLED: 'true',
+  ADM03_CUSTOMER_NOTES_ENABLED: 'true',
   RATE_LIMIT_MAX: process.env.PREVIEW_RATE_LIMIT_MAX || '2000',
   LOG_LEVEL: 'warn',
 };

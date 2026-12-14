@@ -1,0 +1,12 @@
+{
+  "browserErrors": [],
+  "unexpectedHttpFailures": [],
+  "axeViolations": [],
+  "viewports": [
+    320,
+    390,
+    768,
+    1440,
+    1920
+  ]
+}
