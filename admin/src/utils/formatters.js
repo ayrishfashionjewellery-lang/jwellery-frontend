@@ -15,6 +15,14 @@ export function formatInrFromPaise(paise) {
   return `₹${rupees.toLocaleString('en-IN')}`;
 }
 
+/** Formats INR paise without discarding fractional rupees. */
+export function formatExactInrFromPaise(paise) {
+  if (!Number.isSafeInteger(paise) || paise < 0) return '—';
+  const whole = Math.floor(paise / 100).toLocaleString('en-IN');
+  const fraction = paise % 100;
+  return '₹' + whole + (fraction ? '.' + String(fraction).padStart(2, '0') : '');
+}
+
 /**
  * Formats a product variant range (`₹X` or `₹Min – ₹Max`) from integer paise bounds.
  */

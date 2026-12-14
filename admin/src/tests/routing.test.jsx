@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createAdm03ApiAdapter } from '../services/adapters/adm03ApiAdapter.js';
 import * as systemService from '../services/systemService.js';
 
 import { renderRoute } from './renderWithRouter.jsx';
@@ -13,7 +14,7 @@ beforeEach(() => {
 
 describe('admin shell and routing', () => {
   it('renders the Overview workspace and navigation shell when authenticated', async () => {
-    renderRoute('/');
+    renderRoute('/', { businessAdapter: createAdm03ApiAdapter() });
 
     expect(
       await screen.findByRole('heading', {
@@ -31,6 +32,7 @@ describe('admin shell and routing', () => {
     // Unsupported routes stay hidden from primary navigation until ready
     expect(screen.queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Discounts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Staff & Access' })).not.toBeInTheDocument();
 
     // Diagnostics relocated to Advanced -> System Health
     renderRoute('/system');
@@ -63,9 +65,7 @@ describe('admin shell and routing', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');
     });
-    expect(
-      await screen.findByRole('button', { name: 'Log in' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Log in' })).toBeInTheDocument();
   });
 
   it('shows the not-found state for unknown authenticated routes and links home', async () => {

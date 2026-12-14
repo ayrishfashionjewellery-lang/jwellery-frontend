@@ -19,6 +19,9 @@ export function resolveAdminEnv(metaEnv = import.meta.env) {
     isProduction,
     dataMode,
     allowDevPreview: isDevelopment && dataMode === 'preview',
+    allowDevBusinessIntegration: isDevelopment && metaEnv?.VITE_ADM03_DATA_MODE === 'integration',
+    allowDevBusinessPreview:
+      isDevelopment && (dataMode === 'preview' || metaEnv?.VITE_ADM03_DATA_MODE === 'preview'),
   });
 }
 
