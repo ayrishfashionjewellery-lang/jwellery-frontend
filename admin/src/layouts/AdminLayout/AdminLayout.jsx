@@ -37,15 +37,9 @@ import styles from './AdminLayout.module.css';
 
 const SIDEBAR_STORAGE_KEY = 'ayra:admin:sidebar-collapsed';
 
-/**
- * Progressive feature flags: ADM-03 modules remain hidden from production navigation until their
- * backend endpoints, RBAC policies, and commercial rules are approved and implemented. They are
- * enabled in local preview/test sessions or when explicitly opted in with VITE_ENABLE_ADM03_NAV.
- */
 function resolveNavFeatures(businessAdapter) {
   const enabled = Boolean(
-    import.meta.env.VITE_ENABLE_ADM03_NAV === 'true' ||
-    (businessAdapter?.isPreview && import.meta.env.MODE !== 'test'),
+    import.meta.env.DEV && !import.meta.env.PROD && businessAdapter?.isPreview,
   );
   return {
     customers: enabled,

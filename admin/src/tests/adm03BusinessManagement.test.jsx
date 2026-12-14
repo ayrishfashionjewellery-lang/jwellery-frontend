@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveAdminEnv } from '../config/env.js';
 import { createAdm03ApiAdapter } from '../services/adapters/adm03ApiAdapter.js';
 import { createAdm03PreviewAdapter } from '../services/adapters/adm03PreviewAdapter.js';
 import {
@@ -17,7 +18,8 @@ describe('ADM-03 Business Management workspaces', () => {
   });
 
   it('gates Customers, Discounts, and Staff & Access navigation behind explicit enablement', async () => {
-    vi.stubEnv('VITE_ENABLE_ADM03_NAV', 'true');
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('PROD', false);
     const previewRender = renderRoute('/customers');
     expect(await screen.findByRole('heading', { name: 'Customers' })).toBeInTheDocument();
     const previewNav = screen.getByRole('navigation', { name: 'Workspace sections' });
@@ -26,13 +28,34 @@ describe('ADM-03 Business Management workspaces', () => {
     expect(within(previewNav).getByRole('link', { name: 'Staff & Access' })).toBeInTheDocument();
     previewRender.unmount();
 
-    vi.stubEnv('VITE_ENABLE_ADM03_NAV', 'false');
-    renderRoute('/', { catalogueAdapter: { isPreview: false } });
+    const apiRender = renderRoute('/', { catalogueAdapter: { isPreview: false } });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
+    apiRender.unmount();
+
+    vi.stubEnv('PROD', true);
+    vi.stubEnv('VITE_ENABLE_ADM03_NAV', 'true');
+    vi.stubEnv('VITE_ADM03_DATA_MODE', 'preview');
+    renderRoute('/', { businessAdapter: createAdm03PreviewAdapter() });
     expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     const prodNav = screen.getByRole('navigation', { name: 'Workspace sections' });
     expect(within(prodNav).queryByRole('link', { name: 'Customers' })).not.toBeInTheDocument();
     expect(within(prodNav).queryByRole('link', { name: 'Discounts' })).not.toBeInTheDocument();
     expect(within(prodNav).queryByRole('link', { name: 'Staff & Access' })).not.toBeInTheDocument();
+  });
+
+  it('can enable business fixtures without enabling mock authentication or catalogue data', () => {
+    const env = { VITE_ADMIN_DATA_MODE: 'api', VITE_ADM03_DATA_MODE: 'preview' };
+    expect(resolveAdminEnv({ ...env, DEV: true, PROD: false })).toMatchObject({
+      dataMode: 'api',
+      allowDevPreview: false,
+      allowDevBusinessPreview: true,
+    });
+    expect(resolveAdminEnv({ ...env, DEV: false, PROD: true })).toMatchObject({
+      dataMode: 'api',
+      allowDevPreview: false,
+      allowDevBusinessPreview: false,
+    });
   });
 
   it('supports searching and filtering Customers in preview mode and fails closed in API mode', async () => {

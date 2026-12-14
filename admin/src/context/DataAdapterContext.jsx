@@ -22,7 +22,8 @@ export function DataAdapterProvider({
   businessAdapter: customBusinessAdapter,
 }) {
   const needsDevMock = !customAdapter && import.meta.env.DEV && env.allowDevPreview;
-  const needsDevBusiness = !customBusinessAdapter && import.meta.env.DEV && env.allowDevPreview;
+  const needsDevBusiness =
+    !customBusinessAdapter && import.meta.env.DEV && env.allowDevBusinessPreview;
   const [devMockAdapter, setDevMockAdapter] = useState(null);
   const [devBusinessAdapter, setDevBusinessAdapter] = useState(null);
 
