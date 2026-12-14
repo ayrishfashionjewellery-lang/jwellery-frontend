@@ -73,7 +73,7 @@ const backendEnv = {
   CLIENT_ORIGIN: origin,
   ADMIN_ORIGIN: origin,
   AYRA_CLOUDINARY_UPLOADS_ENABLED: 'false',
-  RATE_LIMIT_MAX: '2000',
+  RATE_LIMIT_MAX: process.env.PREVIEW_RATE_LIMIT_MAX || '2000',
   LOG_LEVEL: 'warn',
 };
 const customerLogin = {

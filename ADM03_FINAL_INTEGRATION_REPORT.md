@@ -75,6 +75,9 @@ The backend contract contains the proposed capability matrix and commercial prev
   - `@jewellery/admin`: `15` files (`80` tests) passed.
   - `npm run lint`, Prettier `--check`, `npm run build:admin`, and `npm run build:unified` passed with zero ADM-03 fixtures in `client/dist/` or `admin/dist/`.
 
+- **API contract parity & production rate limit check**: `shared/tests/apiContractParity.test.js` (`BACKEND_API_CONSTANTS_PATH` pointing at backend `src/constants/api.js`) passed (`3` files, `15/15` tests, `0` skipped). Normal SPA navigation + customer/discount/staff/ADM-02 workflows under production default `RATE_LIMIT_MAX=300` generated `57 / 300` API requests (`19.0%`) with `0` HTTP `429` responses; `RATE_LIMIT_MAX=2000` remains isolated strictly to `scripts/preview-adm03.mjs`.
+- **Additive storage migration**: Added `scripts/prepare-adm03-storage.mjs` (`--plan` dry-run and explicit `--apply <database>` with `--confirm-approved-migration` guard on `ayra_production`), verified in `src/tests/live/adm03Migration.live.test.js` and read-only `--plan` against `ayra_production`.
+
 ### Verdict
 
-**PASS (Isolated Full-Stack ADM-03 Integration)** — Production deployment and `ayra_production` remain intentionally gated on owner approvals, additive index migration review, and separate checkout/staff RBAC activation.
+**PASS (Isolated Full-Stack ADM-03 Integration)** — See `ADM03_PRODUCTION_READINESS_REPORT.md` for read-only production DB inspection, additive migration table, deployment order, rollback plan, and release gates.

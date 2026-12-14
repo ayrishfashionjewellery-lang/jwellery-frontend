@@ -10,9 +10,9 @@ import * as frontendApi from '../constants/api.js';
  * runs on its own (ADR-029). When both folders are checked out together, this test fails if the
  * two copies drift. In a frontend-only checkout it is skipped.
  */
-const backendConstants = fileURLToPath(
-  new URL('../../../backend/src/constants/api.js', import.meta.url),
-);
+const backendConstants =
+  process.env.BACKEND_API_CONSTANTS_PATH ||
+  fileURLToPath(new URL('../../../backend/src/constants/api.js', import.meta.url));
 const backendPresent = existsSync(backendConstants);
 
 describe.skipIf(!backendPresent)('API contract parity with the backend', () => {
