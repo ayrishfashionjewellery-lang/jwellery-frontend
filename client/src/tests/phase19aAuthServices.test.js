@@ -38,6 +38,15 @@ describe('HTTP client (MOCKED fetch)', () => {
     expect(init.body).toBe('{"fullName":"A"}');
   });
 
+  it('trims a padded API base so requests stay on /api/v1', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(200, { success: true, data: {}, requestId: 'r1b' }),
+    );
+    const http = createHttpClient({ baseUrl: '/api/v1 ', fetchImpl });
+    await http.get('/auth/session');
+    expect(fetchImpl.mock.calls[0][0]).toBe('/api/v1/auth/session');
+  });
+
   it('normalises API errors with code, field details, request id and Retry-After', async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(

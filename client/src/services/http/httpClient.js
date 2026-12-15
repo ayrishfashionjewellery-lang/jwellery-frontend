@@ -54,7 +54,9 @@ function safeHeaders(headers) {
 }
 
 function joinUrl(baseUrl, path) {
-  return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+  const base = String(baseUrl).trim().replace(/\/+$/, '');
+  const suffix = String(path).trim().replace(/^\/+/, '');
+  return `${base}/${suffix}`;
 }
 
 function retryAfterSeconds(response) {

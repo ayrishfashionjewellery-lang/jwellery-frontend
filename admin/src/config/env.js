@@ -1,4 +1,4 @@
-import { API_BASE_PATH } from '@jewellery/shared/constants';
+import { normalizeApiBaseUrl } from '@jewellery/shared/constants';
 
 /**
  * Resolves public build-time admin configuration.
@@ -14,7 +14,7 @@ export function resolveAdminEnv(metaEnv = import.meta.env) {
 
   return Object.freeze({
     appName: metaEnv?.VITE_APP_NAME || 'Ayrish Jewels Admin',
-    apiBaseUrl: metaEnv?.VITE_API_BASE_URL || API_BASE_PATH,
+    apiBaseUrl: normalizeApiBaseUrl(metaEnv?.VITE_API_BASE_URL),
     isDevelopment,
     isProduction,
     dataMode,

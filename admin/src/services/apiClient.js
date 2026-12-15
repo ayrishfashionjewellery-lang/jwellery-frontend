@@ -29,7 +29,9 @@ function notifyUnauthorizedIfNeeded(path, error) {
 }
 
 function joinApiUrl(baseUrl, path) {
-  return `${String(baseUrl).replace(/\/+$/, '')}/${String(path).replace(/^\/+/, '')}`;
+  const base = String(baseUrl).trim().replace(/\/+$/, '');
+  const suffix = String(path).trim().replace(/^\/+/, '');
+  return `${base}/${suffix}`;
 }
 
 /**

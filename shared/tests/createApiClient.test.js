@@ -82,4 +82,15 @@ describe('createApiClient', () => {
       }),
     );
   });
+
+  it('drops surrounding whitespace so a padded base still hits /api/v1', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { success: true, data: {}, requestId: 'r4' }));
+    const client = createApiClient({ baseUrl: '/api/v1 ', fetchImpl });
+
+    await client.get('/auth/session');
+
+    expect(fetchImpl).toHaveBeenCalledWith('/api/v1/auth/session', expect.any(Object));
+  });
 });

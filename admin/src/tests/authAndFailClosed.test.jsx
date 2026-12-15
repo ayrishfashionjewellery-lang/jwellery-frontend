@@ -17,6 +17,10 @@ describe('admin authentication & production fail-closed guardrails', () => {
     expect(prodEnv.isProduction).toBe(true);
     expect(prodEnv.dataMode).toBe('api');
     expect(prodEnv.allowDevPreview).toBe(false);
+    expect(resolveAdminEnv({ PROD: true, VITE_API_BASE_URL: '/api/v1 ' }).apiBaseUrl).toBe(
+      '/api/v1',
+    );
+    expect(resolveAdminEnv({ PROD: true, VITE_API_BASE_URL: '   ' }).apiBaseUrl).toBe('/api/v1');
 
     const adapter = createAuthAdapter({
       mode: 'preview',
