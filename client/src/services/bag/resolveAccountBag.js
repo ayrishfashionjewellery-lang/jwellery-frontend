@@ -98,6 +98,7 @@ export function resolveAccountBag(cart, lookup) {
       // The catalogue page may have shown an older price; the bag always shows the server's.
       priceChanged:
         unitPrice !== null && Number.isSafeInteger(cataloguePrice) && cataloguePrice !== unitPrice,
+      ...(serverLine.demonstration ? { demonstration: true } : {}),
     };
   });
   const availableItems = items.filter((item) => item.status === 'available');

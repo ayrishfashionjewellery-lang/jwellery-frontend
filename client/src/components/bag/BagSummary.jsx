@@ -48,6 +48,12 @@ export default function BagSummary({ resolved, variant = 'page', heading, childr
           ? `${priceNote} Delivery, any taxes and the final total are not calculated yet.`
           : `${priceNote} Delivery charges, any taxes and the final payable amount are not calculated in this preview and will be confirmed before payment.`}
       </p>
+      {resolved.items?.some((item) => item.status === 'available' && item.demonstration) && (
+        <p className={styles.summaryNote} role="note" data-testid="bag-demonstration-note">
+          These pieces use demonstration availability. Purchases are not yet available, and nothing
+          will be charged.
+        </p>
+      )}
       {blockedCount > 0 && (
         <p className={styles.summaryWarning} role="note" data-testid="bag-blocked-note">
           {blockedCount === 1 ? 'One piece is' : `${blockedCount} pieces are`} unavailable and not

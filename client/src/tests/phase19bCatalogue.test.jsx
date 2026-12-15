@@ -29,6 +29,7 @@ import {
 } from '../services/catalogue/productRefs.js';
 import { createRequestCache } from '../services/catalogue/requestCache.js';
 import { liveCatalogue } from '../services/catalogue/source.js';
+import { availabilityText } from '../components/product/productCopy.js';
 import { getPurchaseState, initialSelection } from '../services/product';
 
 /**
@@ -228,6 +229,22 @@ describe('Phase 16 DTO mapping', () => {
     expect(missing.variant).toBeNull();
     expect(getPurchaseState(detail, { finish: 'gold', size: '7' }).status).toBe('unavailable');
     expect(getPurchaseState(detail, { finish: 'gold', size: '6' }).status).toBe('available');
+    const demonstration = mapProductDetail(
+      detailDto({
+        fulfilment: 'demonstration',
+        variants: detailDto().variants.map((entry) =>
+          entry.availability === 'in-stock' ? { ...entry, fulfilment: 'demonstration' } : entry,
+        ),
+      }),
+    );
+    const demonstrationState = getPurchaseState(demonstration, { finish: 'gold', size: '6' });
+    expect(demonstrationState).toMatchObject({ status: 'available', demonstration: true });
+    expect(availabilityText(demonstrationState, '')).toBe(
+      'Available to add to your bag. Purchases are not yet available.',
+    );
+    expect(getPurchaseState(demonstration, { finish: 'gold', size: '7' }).status).toBe(
+      'unavailable',
+    );
     // Sizes are never preselected; a single-valued axis would be.
     expect(initialSelection(detail, null)).toEqual({});
     expect(initialSelection(detail, 'band-silver-6')).toEqual({

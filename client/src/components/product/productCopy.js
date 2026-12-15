@@ -13,7 +13,9 @@ export const ADD_LABELS = Object.freeze({
 export function availabilityText(purchaseState, missingLabels) {
   switch (purchaseState.status) {
     case 'available':
-      return 'Available to order';
+      return purchaseState.demonstration
+        ? 'Available to add to your bag. Purchases are not yet available.'
+        : 'Available to order';
     case 'incomplete':
       return `Select ${missingLabels} to continue`;
     case 'unavailable':

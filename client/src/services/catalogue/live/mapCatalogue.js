@@ -159,6 +159,7 @@ export function mapProductDetail(dto) {
         options: Object.freeze(flattenVariantOptions(variant.options)),
         price: variant.pricePaise,
         available: variant.availability === 'in-stock',
+        ...(variant.fulfilment === 'demonstration' ? { demonstration: true } : {}),
         imageRefs: (Array.isArray(variant.images) ? variant.images : [])
           .map(addImage)
           .filter((index) => index !== null),

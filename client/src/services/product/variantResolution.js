@@ -90,7 +90,12 @@ export function getPurchaseState(detail, selection) {
   if (!variant || !variant.available) {
     return { status: 'unavailable', variant, missing: [] };
   }
-  return { status: 'available', variant, missing: [] };
+  return {
+    status: 'available',
+    variant,
+    missing: [],
+    ...(variant.demonstration ? { demonstration: true } : {}),
+  };
 }
 
 /**

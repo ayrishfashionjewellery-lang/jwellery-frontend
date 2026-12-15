@@ -102,7 +102,7 @@ export function productJsonLd(detail, config = site) {
         priceCurrency: 'INR',
         price: rupees(variant.price),
         ...(variant.sku ? { sku: variant.sku } : {}),
-        availability: `${CONTEXT}/${variant.available ? 'InStock' : 'OutOfStock'}`,
+        availability: `${CONTEXT}/${variant.available && !variant.demonstration ? 'InStock' : 'OutOfStock'}`,
       }));
     if (offers.length) data.offers = offers;
   }

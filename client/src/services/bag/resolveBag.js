@@ -83,6 +83,7 @@ export function resolveBagLine(line, lookup = defaultLookup) {
     key: line.variantId,
     line,
     status: available ? 'available' : 'unavailable',
+    ...(variant.demonstration ? { demonstration: true } : {}),
     product,
     variant,
     name: product.name,
