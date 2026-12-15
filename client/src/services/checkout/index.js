@@ -1,4 +1,10 @@
-export { ADDRESS_FIELDS, CONTACT_FIELDS, emptyValues, schemaFor } from './address.js';
+export {
+  ADDRESS_FIELDS,
+  CHECKOUT_PLACE_FIELDS,
+  CONTACT_FIELDS,
+  emptyValues,
+  schemaFor,
+} from './address.js';
 export { DELIVERY_OPTIONS, getDeliveryOptions } from './delivery.js';
 export { COUNTRY, INDIAN_STATES } from './indianStates.js';
 export { buildOrderRequest, buildQuoteRequest } from './orderContract.js';

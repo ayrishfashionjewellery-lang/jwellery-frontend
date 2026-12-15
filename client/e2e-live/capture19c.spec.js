@@ -97,17 +97,18 @@ test('recording 3 — addresses, checkout review with server quote, orders', asy
   await shot(page, '05-address-form');
   await page.getByRole('textbox', { name: /Full name/ }).fill('Review Customer');
   await page.getByRole('textbox', { name: /Mobile/ }).fill('98765 43210');
-  await page.getByRole('textbox', { name: /Address line 1/ }).fill('7 Synthetic Close');
+  await page.getByRole('textbox', { name: /House/ }).fill('7 Synthetic Close');
   await page.getByRole('textbox', { name: /City/ }).fill('Testpur');
   await page.getByRole('combobox', { name: /State/ }).selectOption('Karnataka');
   await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');
+  await page.getByRole('checkbox', { name: /confirm this is the delivery address/i }).check();
   await page.getByRole('button', { name: 'Save Address' }).click();
   await expect(page.getByTestId('address-card')).toBeVisible();
   await shot(page, '06-addresses');
 
   await add(page, 'synthetic-earrings-06');
   await page.goto('/checkout');
-  await page.getByLabel('Use a saved address').selectOption({ index: 1 });
+  await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('7 Synthetic Close');
   await page.getByRole('textbox', { name: /Email/ }).fill(email);
   await shot(page, '07-checkout-saved-address');
   await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();

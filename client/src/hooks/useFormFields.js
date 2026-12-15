@@ -45,5 +45,11 @@ export function useFormFields({ initialValues, schema, idPrefix }) {
     setAttempted(false);
   };
 
-  return { values, errors, attempted, setValue, submit, reset, fieldId, setServerErrors };
+  /** Replaces values without clearing a submit attempt, so a location confirm keeps errors current. */
+  const replace = (nextValues) => {
+    setValues(nextValues);
+    setErrors((current) => (attempted ? validateValues(nextValues, schema) : current));
+  };
+
+  return { values, errors, attempted, setValue, submit, reset, replace, fieldId, setServerErrors };
 }

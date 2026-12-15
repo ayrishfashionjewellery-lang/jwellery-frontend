@@ -287,7 +287,7 @@ test.describe('LIVE: product identities from server display metadata', () => {
     await page.getByRole('textbox', { name: /Full name/ }).fill('Synthetic Customer');
     await page.getByRole('textbox', { name: /Email/ }).fill(email);
     await page.getByRole('textbox', { name: /Mobile/ }).fill('9876543210');
-    await page.getByRole('textbox', { name: /Address line 1/ }).fill('5 Synthetic Lane');
+    await page.getByRole('textbox', { name: /House/ }).fill('5 Synthetic Lane');
     await page.getByRole('textbox', { name: /City/ }).fill('Testpur');
     await page.getByRole('combobox', { name: /State/ }).selectOption('Karnataka');
     await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');

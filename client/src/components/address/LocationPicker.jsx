@@ -1,7 +1,11 @@
 import { LocateFixed, Minus, Plus, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { getCurrentPosition, reverseGeocode, searchLocations } from '../../services/map/mapService.js';
+import {
+  getCurrentPosition,
+  reverseGeocode,
+  searchLocations,
+} from '../../services/map/mapService.js';
 import { mountLocationMap } from '../../services/map/locationMap.js';
 import Button from '../ui/Button.jsx';
 import Icon from '../ui/Icon.jsx';
@@ -21,6 +25,7 @@ export default function LocationPicker({
   onUseLocation,
   services = defaultServices,
   mapMount = mountLocationMap,
+  confirmLabel = 'Use this location',
 }) {
   const mapRef = useRef(null);
   const mapApi = useRef(null);
@@ -162,6 +167,11 @@ export default function LocationPicker({
             autoComplete="off"
             placeholder="Search"
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              if (results[0]) choose(results[0]);
+            }}
           />
         </div>
         {searching && (
@@ -196,7 +206,13 @@ export default function LocationPicker({
         </p>
       ) : (
         <div className={styles.mapFrame}>
-          <div ref={mapRef} className={styles.map} data-testid="delivery-map" />
+          <div
+            ref={mapRef}
+            className={styles.map}
+            data-testid="delivery-map"
+            role="region"
+            aria-label="Delivery location map"
+          />
           <div className={styles.pin} aria-hidden="true" data-testid="map-pin" />
           <div className={styles.zoom}>
             <button type="button" aria-label="Zoom in" onClick={() => mapApi.current?.zoomIn()}>
@@ -229,7 +245,7 @@ export default function LocationPicker({
           disabled={!suggestion || geocoding}
           onClick={() => suggestion && onUseLocation?.(suggestion)}
         >
-          Use this location
+          {confirmLabel}
         </Button>
       </div>
       {permissionNotice && (

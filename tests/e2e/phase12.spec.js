@@ -25,7 +25,7 @@ async function fillDetails(page) {
   await page.getByRole('textbox', { name: /Full name/ }).fill('Test Customer');
   await page.getByRole('textbox', { name: /Email/ }).fill('test@example.com');
   await page.getByRole('textbox', { name: /Mobile number/ }).fill('98765 43210');
-  await page.getByRole('textbox', { name: /Address line 1/ }).fill('12 Test Street');
+  await page.getByRole('textbox', { name: /House/ }).fill('12 Test Street');
   await page.getByRole('textbox', { name: /City/ }).fill('Bengaluru');
   await page.getByRole('combobox', { name: /State/ }).selectOption('Karnataka');
   await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');
@@ -131,8 +131,8 @@ test.describe('Phase 12 checkout', () => {
     expect(await page.evaluate(() => window.__ayraSameDocument)).toBe(true);
 
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
-    await expect(page.getByTestId('error-summary')).toContainText('7 fields need attention');
-    await expect(page.getByRole('textbox', { name: /Full name/ })).toBeFocused();
+    await expect(page.getByTestId('error-summary')).toContainText('5 fields need attention');
+    await expect(page.getByRole('textbox', { name: /Mobile number/ })).toBeFocused();
 
     await fillDetails(page);
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();

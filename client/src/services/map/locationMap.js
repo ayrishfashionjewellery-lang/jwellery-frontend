@@ -18,6 +18,9 @@ export async function mountLocationMap(container, { latitude, longitude, zoom = 
     zoom,
     zoomControl: false,
     attributionControl: true,
+    zoomAnimation: false,
+    fadeAnimation: false,
+    markerZoomAnimation: false,
   });
   L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
 
@@ -40,15 +43,17 @@ export async function mountLocationMap(container, { latitude, longitude, zoom = 
   return {
     setView(lat, lng, nextZoom = 16) {
       reportMove = false;
-      map.setView([lat, lng], nextZoom, { animate: true });
+      map.setView([lat, lng], nextZoom, { animate: false });
     },
     zoomIn() {
       reportMove = true;
-      map.zoomIn();
+      map.invalidateSize();
+      map.zoomIn(1, { animate: false });
     },
     zoomOut() {
       reportMove = true;
-      map.zoomOut();
+      map.invalidateSize();
+      map.zoomOut(1, { animate: false });
     },
     destroy() {
       clearTimeout(fit);

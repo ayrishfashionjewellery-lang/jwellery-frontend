@@ -78,6 +78,46 @@ export const ADDRESS_FIELDS = Object.freeze([
   },
 ]);
 
+/**
+ * Checkout delivery fields. House and landmark stay manual; street, area, city, state and PIN
+ * can be suggested from the existing map. `ADDRESS_FIELDS` stays the line1/line2 contract.
+ */
+export const CHECKOUT_PLACE_FIELDS = Object.freeze([
+  {
+    name: 'house',
+    label: 'House / Flat / Building',
+    autoComplete: 'address-line1',
+    wide: true,
+    helper: 'House, flat or building number.',
+    rules: [
+      validators.required('house or flat number'),
+      validators.maxLength('House or flat', 120),
+    ],
+  },
+  {
+    name: 'street',
+    label: 'Street / Road',
+    autoComplete: 'address-line2',
+    optional: true,
+    wide: true,
+    rules: [validators.maxLength('Street', 120)],
+  },
+  {
+    name: 'area',
+    label: 'Area / Locality',
+    optional: true,
+    rules: [validators.maxLength('Area', 120)],
+  },
+  {
+    name: 'landmark',
+    label: 'Landmark',
+    optional: true,
+    helper: 'A nearby landmark, if you have one.',
+    rules: [validators.maxLength('Landmark', 120)],
+  },
+  ...ADDRESS_FIELDS.slice(2),
+]);
+
 export function schemaFor(fields) {
   return Object.fromEntries(fields.map((field) => [field.name, field.rules]));
 }

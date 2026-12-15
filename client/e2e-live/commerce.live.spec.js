@@ -331,10 +331,11 @@ test.describe('LIVE: addresses', () => {
     const fill = async (line1) => {
       await page.getByRole('textbox', { name: /Full name/ }).fill('Synthetic Customer');
       await page.getByRole('textbox', { name: /Mobile/ }).fill('98765 43210');
-      await page.getByRole('textbox', { name: /Address line 1/ }).fill(line1);
+      await page.getByRole('textbox', { name: /House/ }).fill(line1);
       await page.getByRole('textbox', { name: /City/ }).fill('Testpur');
       await page.getByRole('combobox', { name: /State/ }).selectOption('Karnataka');
       await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');
+      await page.getByRole('checkbox', { name: /confirm this is the delivery address/i }).check();
       await page.getByRole('button', { name: 'Save Address' }).click();
     };
     await page.getByRole('button', { name: 'Add an Address' }).click();
@@ -354,6 +355,7 @@ test.describe('LIVE: addresses', () => {
 
     await page.getByRole('button', { name: 'Edit address: 1 Synthetic Street' }).click();
     await page.getByRole('textbox', { name: /City/ }).fill('Newtown');
+    await page.getByRole('checkbox', { name: /confirm this is the delivery address/i }).check();
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page.getByTestId('address-card').filter({ hasText: 'Newtown' })).toHaveCount(1);
 
@@ -394,10 +396,7 @@ test.describe('LIVE: checkout validation (placement blocked)', () => {
     });
 
     await page.goto('/checkout');
-    await page.getByLabel('Use a saved address').selectOption({ index: 1 });
-    await expect(page.getByRole('textbox', { name: /Address line 1/ })).toHaveValue(
-      '3 Synthetic Road',
-    );
+    await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('3 Synthetic Road');
     await page.getByRole('textbox', { name: /Email/ }).fill(email);
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
     await page.getByRole('button', { name: 'Continue to Payment' }).click();
@@ -424,7 +423,7 @@ test.describe('LIVE: checkout validation (placement blocked)', () => {
     await page.getByRole('textbox', { name: /Full name/ }).fill('Synthetic Guest');
     await page.getByRole('textbox', { name: /Email/ }).fill('guest@ayra-live.test');
     await page.getByRole('textbox', { name: /Mobile/ }).fill('9876543210');
-    await page.getByRole('textbox', { name: /Address line 1/ }).fill('4 Synthetic Lane');
+    await page.getByRole('textbox', { name: /House/ }).fill('4 Synthetic Lane');
     await page.getByRole('textbox', { name: /City/ }).fill('Testpur');
     await page.getByRole('combobox', { name: /State/ }).selectOption('Karnataka');
     await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');

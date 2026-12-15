@@ -5,6 +5,7 @@ import { Navigate, useLocation } from 'react-router';
 import { BagSummary } from '../../components/bag';
 import CatalogueBreadcrumbs from '../../components/catalogue/CatalogueBreadcrumbs/CatalogueBreadcrumbs.jsx';
 import {
+  CheckoutDelivery,
   CheckoutQuote,
   ErrorSummary,
   FormFields,
@@ -21,17 +22,16 @@ import { useProductLookup } from '../../hooks/useCatalogueProducts.js';
 import { useCheckoutQuote } from '../../hooks/useCheckoutQuote.js';
 import { accountLookupIds, resolveAccountBag, resolveBag } from '../../services/bag';
 import {
-  ADDRESS_FIELDS,
   buildQuoteRequest,
+  CHECKOUT_PLACE_FIELDS,
   CONTACT_FIELDS,
   COUNTRY,
   emptyValues,
   getDeliveryOptions,
   hasErrors,
+  normalizeMobile,
   schemaFor,
 } from '../../services/checkout';
-import { commerceApi } from '../../services/commerce/commerceApi.js';
-import { toFormValues } from '../../services/commerce/addresses.js';
 import { describeCommerceError } from '../../services/commerce/messages.js';
 import { signInPath } from '../../services/account/returnPath.js';
 import { AUTH_STATUS, useAuth, useOptionalAuth } from '../../state/authStore.js';
@@ -46,9 +46,7 @@ const STEPS = [
   { id: 'payment', label: 'Payment' },
   { id: 'review', label: 'Review' },
 ];
-const DETAIL_FIELDS = [...CONTACT_FIELDS, ...ADDRESS_FIELDS].map((field) =>
-  field.name === 'line1' || field.name === 'line2' ? { ...field, wide: true } : field,
-);
+const DETAIL_FIELDS = [...CONTACT_FIELDS, ...CHECKOUT_PLACE_FIELDS];
 
 function pieces(count) {
   return `${count} ${count === 1 ? 'piece' : 'pieces'}`;
@@ -74,9 +72,23 @@ function CheckoutSession() {
     : resolveBag(lines, catalogue.lookup);
   const [step, setStep] = useState(0);
   const [completed, setCompleted] = useState(() => new Set());
+  const [savingAddress, setSavingAddress] = useState(false);
   const headingRef = useRef(null);
+  const deliveryRef = useRef(null);
+  const submitting = useRef(false);
+  const contactEdited = useRef(new Set());
+  const placeEdited = useRef(new Set());
+  const customer = auth?.customer;
   const form = useFormFields({
-    initialValues: emptyValues(DETAIL_FIELDS),
+    initialValues: {
+      ...emptyValues(DETAIL_FIELDS),
+      fullName: customer?.fullName?.trim() ?? '',
+      email: customer?.email?.trim() ?? '',
+      mobile: customer?.mobile ? normalizeMobile(customer.mobile) : '',
+      latitude: '',
+      longitude: '',
+      located: false,
+    },
     schema: schemaFor(DETAIL_FIELDS),
     idPrefix: 'checkout',
   });
@@ -92,6 +104,12 @@ function CheckoutSession() {
     enabled: step === STEPS.length - 1,
     withSession: auth?.status === AUTH_STATUS.SIGNED_IN ? auth.withSession : undefined,
   });
+
+  useEffect(() => {
+    if (step !== 0) return undefined;
+    const id = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    return () => cancelAnimationFrame(id);
+  }, [step]);
 
   const goTo = (index) => {
     setStep(index);
@@ -172,9 +190,18 @@ function CheckoutSession() {
   }
 
   const current = STEPS[step];
-  const onDetailsSubmit = (event) => {
+  const onDetailsSubmit = async (event) => {
     event.preventDefault();
-    if (!hasErrors(form.submit())) complete(0);
+    if (submitting.current) return;
+    if (hasErrors(form.submit())) return;
+    submitting.current = true;
+    try {
+      const persisted = await deliveryRef.current?.persistIfRequested();
+      if (persisted === false) return;
+      complete(0);
+    } finally {
+      submitting.current = false;
+    }
   };
 
   return (
@@ -184,7 +211,8 @@ function CheckoutSession() {
         <p>
           Ordering and payment are not connected yet. You can review every step, but no order will
           be placed and nothing will be charged. At Review your details are sent once to check your
-          bag and address; they are not saved.
+          bag and address. A delivery address is saved only if you choose to keep it for future
+          orders.
         </p>
       </NotConnectedNotice>
       <nav aria-label="Checkout steps" className={styles.progress}>
@@ -242,23 +270,42 @@ function CheckoutSession() {
               <ErrorSummary errors={form.errors} fields={DETAIL_FIELDS} fieldId={form.fieldId} />
               <fieldset className={styles.fieldset}>
                 <legend className={styles.legend}>Contact</legend>
-                <FormFields fields={DETAIL_FIELDS.slice(0, CONTACT_FIELDS.length)} form={form} />
-              </fieldset>
-              {isAccount && (
-                <SavedAddressPicker
-                  onPick={(address) => form.reset({ ...form.values, ...toFormValues(address) })}
+                <p className={styles.fine}>
+                  Used for this order. Corrections here do not change your account profile.
+                </p>
+                <FormFields
+                  fields={DETAIL_FIELDS.slice(0, CONTACT_FIELDS.length)}
+                  form={{
+                    ...form,
+                    setValue(name, value) {
+                      contactEdited.current.add(name);
+                      form.setValue(name, value);
+                    },
+                  }}
                 />
-              )}
+              </fieldset>
               <fieldset className={styles.fieldset}>
                 <legend className={styles.legend}>Delivery address</legend>
-                <FormFields fields={DETAIL_FIELDS.slice(CONTACT_FIELDS.length)} form={form} />
+                <CheckoutDelivery
+                  ref={deliveryRef}
+                  form={form}
+                  onPending={setSavingAddress}
+                  contactEdited={contactEdited}
+                  editedRef={placeEdited}
+                />
               </fieldset>
               <p className={styles.fine}>
-                Fields marked * are required. We only check the format here; addresses and PIN codes
-                are not verified and delivery to your area is not confirmed in this preview.
+                Fields marked * are required. The map suggests a location; the written address is
+                checked on its own. We only check the format here, and delivery to your area is not
+                confirmed in this preview.
               </p>
               <div className={styles.stepActions}>
-                <Button type="submit" size="lg">
+                <Button
+                  type="submit"
+                  size="lg"
+                  loading={savingAddress}
+                  loadingLabel="Saving your address"
+                >
                   Continue to Delivery Options
                 </Button>
                 <Button variant="text" to="/bag">
@@ -444,11 +491,29 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
           <br />
           {values.email} · {values.mobile}
           <br />
-          {values.line1}
-          {values.line2 && (
+          {values.house || values.line1}
+          {values.street && (
+            <>
+              <br />
+              {values.street}
+            </>
+          )}
+          {!values.street && values.line2 && (
             <>
               <br />
               {values.line2}
+            </>
+          )}
+          {values.area && (
+            <>
+              <br />
+              {values.area}
+            </>
+          )}
+          {values.landmark && (
+            <>
+              <br />
+              {values.landmark}
             </>
           )}
           <br />
@@ -540,73 +605,5 @@ function OrderSummaryAside({ resolved }) {
         />
       </div>
     </aside>
-  );
-}
-
-/**
- * Signed-in customers can fill the address from a saved one (`GET /me/addresses`, read once,
- * in memory). Only the form values change; nothing is stored in the browser.
- */
-function SavedAddressPicker({ onPick }) {
-  const auth = useOptionalAuth();
-  const [state, setState] = useState({ status: 'loading', addresses: [] });
-  const applied = useRef(false);
-  const withSession = auth?.withSession;
-  useEffect(() => {
-    if (!withSession) return undefined;
-    const controller = new AbortController();
-    withSession(() => commerceApi.getAddresses({ signal: controller.signal })).then(
-      (data) =>
-        !controller.signal.aborted && setState({ status: 'ready', addresses: data.addresses }),
-      () => !controller.signal.aborted && setState({ status: 'error', addresses: [] }),
-    );
-    return () => controller.abort();
-  }, [withSession]);
-  useEffect(() => {
-    if (applied.current || state.status !== 'ready') return;
-    const preferred = state.addresses.find((item) => item.isDefault);
-    if (!preferred) return;
-    applied.current = true;
-    onPick(preferred);
-  }, [onPick, state.addresses, state.status]);
-  const id = useId();
-  if (state.status === 'loading') {
-    return (
-      <p className={styles.fine} role="status">
-        Loading your saved addresses…
-      </p>
-    );
-  }
-  if (state.status === 'error') {
-    return (
-      <p className={styles.fine} data-testid="saved-addresses-error">
-        Your saved addresses could not be loaded. You can enter the address below.
-      </p>
-    );
-  }
-  if (!state.addresses.length) return null;
-  return (
-    <div className={styles.savedAddresses} data-testid="saved-address-picker">
-      <label htmlFor={id} className={styles.legend}>
-        Use a saved address
-      </label>
-      <select
-        id={id}
-        className={styles.savedSelect}
-        defaultValue=""
-        onChange={(event) => {
-          const address = state.addresses.find((item) => item.id === event.target.value);
-          if (address) onPick(address);
-        }}
-      >
-        <option value="">Choose an address</option>
-        {state.addresses.map((address) => (
-          <option key={address.id} value={address.id}>
-            {address.fullName}, {address.line1}, {address.city} {address.pinCode}
-            {address.isDefault ? ' (default)' : ''}
-          </option>
-        ))}
-      </select>
-    </div>
   );
 }

@@ -66,7 +66,7 @@ test.afterEach(() => control('/commerce/outage?on=0'));
 
 async function reviewStep(page) {
   await page.goto('/checkout');
-  await page.getByLabel('Use a saved address').selectOption({ index: 1 });
+  await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue(/Synthetic/);
   await page.getByRole('textbox', { name: /Email/ }).fill('a11y@ayra-live.test');
   await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
   await page.getByRole('button', { name: 'Continue to Payment' }).click();

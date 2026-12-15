@@ -113,6 +113,16 @@ export const test = base.extend({
           });
         },
       );
+      await page.route('**://*.tile.openstreetmap.org/**', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        }),
+      );
       await use();
     },
     { auto: true },

@@ -82,13 +82,13 @@
 }
 
 .map {
-  block-size: 18rem;
+  block-size: 16.25rem;
   background: var(--color-sand);
 }
 
 @media (min-width: 768px) {
   .map {
-    block-size: 22rem;
+    block-size: 20rem;
   }
 }
 

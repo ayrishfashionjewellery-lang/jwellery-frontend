@@ -84,10 +84,8 @@ function webStorageText() {
 }
 
 async function fillDetails(user) {
-  await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Test Customer');
-  await user.type(screen.getByRole('textbox', { name: /Email/ }), 'test@example.com');
   await user.type(screen.getByRole('textbox', { name: /Mobile number/ }), '+91 98765 43210');
-  await user.type(screen.getByRole('textbox', { name: /Address line 1/ }), '12 Test Street');
+  await user.type(screen.getByRole('textbox', { name: /House/ }), '12 Test Street');
   await user.type(screen.getByRole('textbox', { name: /City/ }), 'Bengaluru');
   await user.selectOptions(screen.getByRole('combobox', { name: /State/ }), 'Karnataka');
   await user.type(screen.getByRole('textbox', { name: /PIN code/ }), '560001');
@@ -163,6 +161,33 @@ describe('checkout validation services', () => {
       mobile: '9876543210',
     });
     expect(request.deliveryAddress.line2).toBeNull();
+    expect(request.deliveryAddress).not.toHaveProperty('latitude');
+    const located = buildOrderRequest({
+      lines: [{ ...RING, quantity: 1, addedAt: 1 }],
+      contact: { fullName: 'A', email: 'a@example.com', mobile: '9876543210' },
+      address: {
+        house: '12',
+        street: 'MG Road',
+        area: 'Camp',
+        landmark: 'Temple',
+        city: 'Pune',
+        state: 'Maharashtra',
+        pinCode: '411001',
+        country: 'IN',
+        latitude: 18.5,
+        longitude: 73.8,
+        located: true,
+      },
+    });
+    expect(located.deliveryAddress).toMatchObject({
+      line1: '12',
+      line2: 'MG Road',
+      street: 'MG Road',
+      area: 'Camp',
+      landmark: 'Temple',
+      latitude: 18.5,
+      longitude: 73.8,
+    });
     expect(JSON.stringify(request)).not.toMatch(/price|total|card|cvv/i);
   });
 
@@ -232,9 +257,13 @@ describe('checkout page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue to Delivery Options' }));
     const summary = screen.getByTestId('error-summary');
-    expect(summary).toHaveTextContent('7 fields need attention');
-    await waitFor(() => expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveFocus());
-    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveAttribute(
+    expect(summary).toHaveTextContent('5 fields need attention');
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /Mobile number/ })).toHaveFocus(),
+    );
+    expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Test Customer');
+    expect(screen.getByRole('textbox', { name: /Email/ })).toHaveValue('test@example.com');
+    expect(screen.getByRole('textbox', { name: /Mobile number/ })).toHaveAttribute(
       'aria-invalid',
       'true',
     );
