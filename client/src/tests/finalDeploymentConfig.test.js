@@ -9,8 +9,10 @@ import { PRIVATE_PATH_PREFIXES, staticSeoRoutes } from '../seo/routeSeo.js';
 /**
  * Storefront deployment configuration (`client/vercel.json`), reconciled in the final commerce
  * integration. Vercel serves an existing file before applying rewrites, and with `cleanUrls`
- * the rewrite destination must not carry `.html` (Vercel `vercel.json` documentation). Source
- * patterns here are plain anchored regular expressions, so they are checked as such.
+ * the rewrite destination must not carry `.html` (Vercel `vercel.json` documentation). The
+ * fallback is `/spa` (`spa.html`): the homepage document stays on `/` and is not reused for
+ * client routes, so those routes do not inherit the homepage canonical. Source patterns here
+ * are plain anchored regular expressions, so they are checked as such.
  */
 const config = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'utf8'));
 const pattern = (source) => new RegExp(`^${source}$`);
@@ -29,7 +31,7 @@ describe('client vercel.json', () => {
     const [apiProxy, fallback] = config.rewrites;
     expect(apiProxy.source).toBe('/api/(.*)');
     expect(apiProxy.destination).toBe('https://jwellery-backend-theta.vercel.app/api/$1');
-    expect(fallback.destination).toBe('/index');
+    expect(fallback.destination).toBe('/spa');
     const spa = pattern(fallback.source);
     for (const path of ['/', '/shop/rings', '/products/a-b', '/account/orders/x', '/apiary']) {
       expect(spa.test(path), path).toBe(true);

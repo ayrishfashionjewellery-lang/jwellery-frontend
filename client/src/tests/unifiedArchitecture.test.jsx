@@ -107,7 +107,7 @@ describe('Unified Frontend Architecture', () => {
     for (const relPath of ['vercel.json', 'client/vercel.json']) {
       const cfg = JSON.parse(readFileSync(resolve(frontendRoot, relPath), 'utf8'));
       const apiIndex = cfg.rewrites.findIndex((r) => r.source === '/api/(.*)');
-      const spaIndex = cfg.rewrites.findIndex((r) => r.destination === '/index');
+      const spaIndex = cfg.rewrites.findIndex((r) => r.destination === '/spa');
       expect(apiIndex).toBeGreaterThanOrEqual(0);
       expect(spaIndex).toBeGreaterThan(apiIndex);
 
