@@ -235,15 +235,14 @@ test.describe('checkout gate and delivery address', () => {
     await page.getByRole('button', { name: 'Use my current location' }).click();
     await expect(page.getByTestId('location-permission')).toBeVisible();
 
-    await page.getByRole('textbox', { name: /Landmark/ }).fill('Park');
     await page.getByRole('combobox', { name: /Search for a city/ }).fill('Pune');
     await page.getByRole('option', { name: /MG Road/ }).click();
-    await expect(page.getByRole('textbox', { name: /City/ })).toHaveValue('');
+    await expect(page.getByRole('textbox', { name: /City/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Confirm Location' }).click();
     await expect(page.getByRole('textbox', { name: /City/ })).toHaveValue('Pune');
     await expect(page.getByRole('textbox', { name: /Street/ })).toHaveValue('MG Road');
-    await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('');
-    await expect(page.getByRole('textbox', { name: /Landmark/ })).toHaveValue('Park');
+    await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('99');
+    await expect(page.getByRole('textbox', { name: /Landmark/ })).toHaveValue('College');
     await page.getByRole('textbox', { name: /House/ }).fill('18 Residency');
     await page.getByRole('textbox', { name: /Mobile number/ }).fill('9876543210');
     await expect(page.getByRole('checkbox', { name: /Save this address/ })).not.toBeChecked();
@@ -323,7 +322,6 @@ test.describe('checkout gate and delivery address', () => {
     });
 
     await page.goto('/checkout');
-    await expect(page.getByTestId('delivery-map')).toBeVisible();
     await expect(page.getByRole('button', { name: /Asha Rao/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -331,6 +329,8 @@ test.describe('checkout gate and delivery address', () => {
     await expect(page.getByText('Default address')).toBeVisible();
     await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('3 Synthetic Road');
     await page.getByRole('button', { name: 'Add New Address' }).click();
+    await expect(page.getByTestId('delivery-map')).toBeVisible();
+    await page.getByRole('button', { name: 'Enter address manually' }).click();
     await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('');
     await expect(page.getByRole('checkbox', { name: /Save this address/ })).toBeVisible();
     await page.getByRole('textbox', { name: /House/ }).fill('18 Residency');

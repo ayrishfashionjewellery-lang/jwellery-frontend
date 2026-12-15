@@ -1,6 +1,7 @@
 import { LocateFixed, Minus, Plus, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { isIncomplete, mergeSuggestions, previewOf } from '../../services/map/addressSuggestion.js';
 import {
   getCurrentPosition,
   reverseGeocode,
@@ -16,9 +17,10 @@ const INDIA = { latitude: 22.5, longitude: 79 };
 const defaultServices = { getCurrentPosition, reverseGeocode, searchLocations };
 
 /**
- * Map pin stays in the centre. Moving the map, searching, or using the current-location
- * control updates the suggestion. Nothing is written into the address form until the customer
- * chooses "Use this location". Geolocation is never requested on load.
+ * Map pin stays in the centre. Dragging is reverse-geocoded after movement stops.
+ * Searching, dragging, or the current-location control updates the suggestion only.
+ * Nothing is written into the address form until the customer confirms. Geolocation
+ * is never requested on load. An older lookup cannot replace a newer pin.
  */
 export default function LocationPicker({
   initial,
@@ -26,11 +28,21 @@ export default function LocationPicker({
   services = defaultServices,
   mapMount = mountLocationMap,
   confirmLabel = 'Use this location',
+  moveDebounceMs = 400,
 }) {
   const mapRef = useRef(null);
   const mapApi = useRef(null);
   const searchId = useId();
   const listId = useId();
+  const generation = useRef(0);
+  const searchTicket = useRef(0);
+  const chosenQuery = useRef('');
+  const abortRef = useRef(null);
+  const inflight = useRef(null);
+  const moveTimer = useRef(null);
+  const pendingMove = useRef(null);
+  const suggestionRef = useRef(null);
+  const onUseLocationRef = useRef(onUseLocation);
   const [mapStatus, setMapStatus] = useState('loading');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -42,11 +54,78 @@ export default function LocationPicker({
   const [locating, setLocating] = useState(false);
   const [permissionNotice, setPermissionNotice] = useState('');
   const [accuracyNotice, setAccuracyNotice] = useState('');
+  useEffect(() => {
+    onUseLocationRef.current = onUseLocation;
+  }, [onUseLocation]);
   const hasSavedPin =
     Number.isFinite(Number(initial?.latitude)) && Number.isFinite(Number(initial?.longitude));
   const start = hasSavedPin
     ? { latitude: Number(initial.latitude), longitude: Number(initial.longitude), zoom: 16 }
     : { ...INDIA, zoom: 5 };
+
+  function remember(next) {
+    suggestionRef.current = next;
+    setSuggestion(next);
+  }
+
+  async function lookup(latitude, longitude, { mergeWith } = {}) {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const ticket = ++generation.current;
+    setGeocoding(true);
+    setLookupError('');
+    const task = (async () => {
+      try {
+        const result = await services.reverseGeocode(latitude, longitude, {
+          signal: controller.signal,
+        });
+        if (ticket !== generation.current) return null;
+        let next;
+        if (result) {
+          const resolved = { ...result, resolved: true, latitude, longitude };
+          next = mergeWith ? mergeSuggestions(mergeWith, resolved) : resolved;
+        } else if (mergeWith) {
+          next = { ...mergeWith, latitude, longitude, resolved: true };
+          setLookupError('No address was found for this pin. Enter the address below.');
+        } else {
+          next = { formattedAddress: '', latitude, longitude, resolved: false };
+          setLookupError('No address was found for this pin. Enter the address below.');
+        }
+        remember(next);
+        return next;
+      } catch (error) {
+        if (ticket !== generation.current || error?.name === 'AbortError') return null;
+        const next = mergeWith
+          ? { ...mergeWith, latitude, longitude, resolved: true }
+          : { formattedAddress: '', latitude, longitude, resolved: false };
+        remember(next);
+        setLookupError('The address lookup failed. Enter the address below.');
+        return next;
+      } finally {
+        if (ticket === generation.current) setGeocoding(false);
+      }
+    })();
+    inflight.current = task;
+    try {
+      return await task;
+    } finally {
+      if (inflight.current === task) inflight.current = null;
+    }
+  }
+
+  function scheduleLookup(latitude, longitude) {
+    pendingMove.current = { latitude, longitude };
+    setGeocoding(true);
+    setLookupError('');
+    clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => {
+      moveTimer.current = null;
+      const move = pendingMove.current;
+      pendingMove.current = null;
+      if (move) void lookup(move.latitude, move.longitude);
+    }, moveDebounceMs);
+  }
 
   useEffect(() => {
     const node = mapRef.current;
@@ -58,7 +137,7 @@ export default function LocationPicker({
       longitude: start.longitude,
       zoom: start.zoom,
       onMoveEnd: (latitude, longitude) => {
-        if (active) lookup(latitude, longitude);
+        if (active) scheduleLookup(latitude, longitude);
       },
     }).then(
       (mounted) => {
@@ -74,6 +153,9 @@ export default function LocationPicker({
     );
     return () => {
       active = false;
+      clearTimeout(moveTimer.current);
+      abortRef.current?.abort();
+      generation.current += 1;
       api?.destroy();
       mapApi.current = null;
     };
@@ -83,51 +165,46 @@ export default function LocationPicker({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) return undefined;
+    if (trimmed.length < 2 || trimmed === chosenQuery.current) return undefined;
+    const ticket = ++searchTicket.current;
     const timer = setTimeout(async () => {
       setSearching(true);
       setSearchError('');
       try {
         const found = await services.searchLocations(trimmed);
+        if (ticket !== searchTicket.current) return;
         setResults(Array.isArray(found) ? found.slice(0, 6) : []);
       } catch {
+        if (ticket !== searchTicket.current) return;
         setResults([]);
         setSearchError('Search is unavailable. Move the map or enter the address below.');
       } finally {
-        setSearching(false);
+        if (ticket === searchTicket.current) setSearching(false);
       }
     }, 350);
     return () => clearTimeout(timer);
   }, [query, services]);
 
-  async function lookup(latitude, longitude) {
-    setGeocoding(true);
-    setLookupError('');
-    try {
-      const result = await services.reverseGeocode(latitude, longitude);
-      setSuggestion(
-        result ?? {
-          formattedAddress: '',
-          latitude,
-          longitude,
-        },
-      );
-      if (!result) setLookupError('No address was found for this pin. Enter the address below.');
-    } catch {
-      setSuggestion({ formattedAddress: '', latitude, longitude });
-      setLookupError('The address lookup failed. Enter the address below.');
-    } finally {
-      setGeocoding(false);
-    }
-  }
-
   function choose(result) {
     if (!Number.isFinite(result?.latitude) || !Number.isFinite(result?.longitude)) return;
-    setQuery(result.formattedAddress || result.city || '');
+    abortRef.current?.abort();
+    generation.current += 1;
+    clearTimeout(moveTimer.current);
+    pendingMove.current = null;
+    const selected = {
+      ...result,
+      resolved: true,
+      latitude: result.latitude,
+      longitude: result.longitude,
+    };
+    chosenQuery.current = result.formattedAddress || result.city || '';
+    setQuery(chosenQuery.current);
     setResults([]);
-    mapApi.current?.setView(result.latitude, result.longitude, 16);
-    setSuggestion(result);
     setLookupError('');
+    setAccuracyNotice('');
+    mapApi.current?.setView(result.latitude, result.longitude, 16);
+    remember(selected);
+    if (isIncomplete(selected)) void lookup(result.latitude, result.longitude, { mergeWith: selected });
   }
 
   async function useCurrentLocation() {
@@ -140,13 +217,36 @@ export default function LocationPicker({
         setAccuracyNotice('Please confirm the pin before using this location.');
       }
       mapApi.current?.setView(position.latitude, position.longitude, 17);
-      await lookup(position.latitude, position.longitude);
+      const found = await lookup(position.latitude, position.longitude);
+      if (found && position.accuracy > 100) {
+        remember({ ...found, accuracy: position.accuracy });
+      }
     } catch (error) {
       setPermissionNotice(error?.message || 'Location access was not allowed.');
     } finally {
       setLocating(false);
     }
   }
+
+  async function confirm() {
+    if (moveTimer.current) {
+      clearTimeout(moveTimer.current);
+      moveTimer.current = null;
+      const move = pendingMove.current;
+      pendingMove.current = null;
+      if (move) await lookup(move.latitude, move.longitude);
+    }
+    while (inflight.current) {
+      const current = inflight.current;
+      await current;
+      if (inflight.current === current || !inflight.current) break;
+    }
+    const latest = suggestionRef.current;
+    if (latest) onUseLocationRef.current?.(latest);
+  }
+
+  const preview = previewOf(suggestion);
+  const canConfirm = Boolean(suggestion) || geocoding;
 
   return (
     <div className={styles.picker} data-testid="location-picker">
@@ -223,7 +323,7 @@ export default function LocationPicker({
             </button>
           </div>
           {mapStatus === 'loading' && (
-            <p className={styles.mapStatus} role="status">
+            <p className={styles.mapStatus} role="status" data-testid="map-skeleton">
               Loading map…
             </p>
           )}
@@ -240,11 +340,7 @@ export default function LocationPicker({
         >
           Use my current location
         </Button>
-        <Button
-          variant="secondary"
-          disabled={!suggestion || geocoding}
-          onClick={() => suggestion && onUseLocation?.(suggestion)}
-        >
+        <Button variant="secondary" disabled={!canConfirm} onClick={confirm}>
           {confirmLabel}
         </Button>
       </div>
@@ -254,16 +350,34 @@ export default function LocationPicker({
         </p>
       )}
       {accuracyNotice && !permissionNotice && (
-        <p className={styles.fine} role="status">
+        <p className={styles.fine} role="status" data-testid="location-accuracy">
           {accuracyNotice}
         </p>
       )}
-      <p className={styles.preview} data-testid="location-preview" role="status">
-        {geocoding
-          ? 'Finding an address for this pin…'
-          : suggestion?.formattedAddress ||
-            'Move the map, search, or enter the address yourself. The pin is not a complete delivery address.'}
-      </p>
+      <div className={styles.previewCard} data-testid="location-preview" role="status">
+        <p className={styles.previewLabel}>Selected location</p>
+        {geocoding && (
+          <div className={styles.skeleton} data-testid="location-skeleton" aria-hidden="true">
+            <span />
+            <span />
+          </div>
+        )}
+        {geocoding ? (
+          <p className={styles.preview}>Finding an address for this pin…</p>
+        ) : preview?.line1 || preview?.line2 || preview?.pinCode ? (
+          <div className={styles.previewLines}>
+            {preview.line1 && <p className={styles.previewMain}>{preview.line1}</p>}
+            {preview.line2 && <p className={styles.preview}>{preview.line2}</p>}
+            {preview.pinCode && <p className={styles.preview}>PIN {preview.pinCode}</p>}
+            {preview.district && <p className={styles.preview}>District: {preview.district}</p>}
+          </div>
+        ) : (
+          <p className={styles.preview}>
+            Move the map, search, or enter the address yourself. The pin suggests a location. It
+            does not confirm that this address can be delivered.
+          </p>
+        )}
+      </div>
       {lookupError && (
         <p className={styles.warning} role="alert" data-testid="reverse-error">
           {lookupError}

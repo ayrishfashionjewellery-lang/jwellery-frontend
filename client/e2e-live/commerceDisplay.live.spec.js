@@ -284,6 +284,8 @@ test.describe('LIVE: product identities from server display metadata', () => {
     }
     await api(page, 'POST', '/me/cart/items', { ...RING_SILVER_7, quantity: 1 });
     await page.goto('/checkout');
+    const manual = page.getByRole('button', { name: 'Enter address manually' });
+    if (await manual.isVisible()) await manual.click();
     await page.getByRole('textbox', { name: /Full name/ }).fill('Synthetic Customer');
     await page.getByRole('textbox', { name: /Email/ }).fill(email);
     await page.getByRole('textbox', { name: /Mobile/ }).fill('9876543210');

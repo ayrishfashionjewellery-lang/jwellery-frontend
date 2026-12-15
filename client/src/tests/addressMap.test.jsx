@@ -111,7 +111,9 @@ describe('delivery address map', () => {
     await user.clear(screen.getByRole('textbox', { name: /City/ }));
     await user.type(screen.getByRole('textbox', { name: /City/ }), 'Nashik');
     map.move(18.53, 73.84);
-    await screen.findByTestId('location-preview');
+    await waitFor(() =>
+      expect(screen.getByTestId('location-preview')).toHaveTextContent('FC Road'),
+    );
     await user.click(screen.getByRole('button', { name: 'Use this location' }));
     expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Nashik');
     expect(screen.getByRole('textbox', { name: /Street/ })).toHaveValue('FC Road');

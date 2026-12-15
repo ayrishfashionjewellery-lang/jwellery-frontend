@@ -84,6 +84,8 @@ function webStorageText() {
 }
 
 async function fillDetails(user) {
+  const manual = screen.queryByRole('button', { name: 'Enter address manually' });
+  if (manual) await user.click(manual);
   await user.type(screen.getByRole('textbox', { name: /Mobile number/ }), '+91 98765 43210');
   await user.type(screen.getByRole('textbox', { name: /House/ }), '12 Test Street');
   await user.type(screen.getByRole('textbox', { name: /City/ }), 'Bengaluru');

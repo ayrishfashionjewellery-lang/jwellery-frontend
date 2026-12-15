@@ -78,6 +78,7 @@
 .mapFrame {
   position: relative;
   min-block-size: 16rem;
+  border: var(--border-width-hairline) solid var(--color-champagne);
   background: var(--color-sand);
 }
 
@@ -123,8 +124,8 @@
 }
 
 .zoom button {
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
   border: var(--border-width-hairline) solid var(--color-border-strong);
   background: var(--color-ivory);
   color: var(--color-charcoal);
@@ -133,6 +134,52 @@
 .zoom button:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+.previewCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-ivory);
+}
+
+.previewLabel {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.previewMain {
+  margin: 0;
+  color: var(--color-charcoal);
+  font-size: var(--font-size-body);
+}
+
+.previewLines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.skeleton span {
+  display: block;
+  block-size: 0.75rem;
+  background: var(--color-sand);
+  animation: locationPulse 1.2s ease-in-out infinite;
+}
+
+.skeleton span:first-child {
+  inline-size: 70%;
 }
 
 .mapStatus,
@@ -192,4 +239,30 @@
 .types button:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+.searchControl,
+.results button,
+.zoom button,
+.previewCard {
+  transition:
+    border-color 240ms ease,
+    background-color 240ms ease;
+}
+
+@keyframes locationPulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .searchControl,
+  .results button,
+  .zoom button,
+  .previewCard,
+  .skeleton span {
+    transition: none;
+    animation: none;
+  }
 }

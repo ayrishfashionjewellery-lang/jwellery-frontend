@@ -35,10 +35,10 @@ export function getCurrentPosition() {
   });
 }
 
-export function searchLocations(query) {
-  return commerceApi.searchPlaces(query);
+export function searchLocations(query, options) {
+  return commerceApi.searchPlaces(query, options);
 }
 
-export function reverseGeocode(latitude, longitude) {
-  return commerceApi.reversePlace(latitude, longitude);
+export function reverseGeocode(latitude, longitude, options) {
+  return commerceApi.reversePlace(latitude, longitude, options);
 }

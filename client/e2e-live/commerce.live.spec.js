@@ -420,6 +420,8 @@ test.describe('LIVE: checkout validation (placement blocked)', () => {
   test('a price change after the bag was viewed is shown at review', async ({ page }) => {
     await addFromProductPage(page, E5);
     await page.goto('/checkout');
+    const manual = page.getByRole('button', { name: 'Enter address manually' });
+    if (await manual.isVisible()) await manual.click();
     await page.getByRole('textbox', { name: /Full name/ }).fill('Synthetic Guest');
     await page.getByRole('textbox', { name: /Email/ }).fill('guest@ayra-live.test');
     await page.getByRole('textbox', { name: /Mobile/ }).fill('9876543210');

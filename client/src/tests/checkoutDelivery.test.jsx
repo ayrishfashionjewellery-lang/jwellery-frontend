@@ -138,28 +138,34 @@ describe('checkout delivery map', () => {
     expect(geo).toHaveBeenCalledTimes(1);
     expect(await screen.findByTestId('location-permission')).toHaveTextContent('not allowed');
 
-    await user.type(screen.getByRole('textbox', { name: /Landmark/ }), 'Park');
     await user.type(screen.getByRole('combobox', { name: /Search for a city/ }), 'Pune');
     await user.click(await screen.findByRole('option', { name: /MG Road/ }));
-    expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('');
+    expect(screen.queryByRole('textbox', { name: /City/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirm Location' }));
     expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Pune');
     expect(screen.getByRole('textbox', { name: /Street/ })).toHaveValue('MG Road');
-    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('');
-    expect(screen.getByRole('textbox', { name: /Landmark/ })).toHaveValue('Park');
+    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('99');
+    expect(screen.getByRole('textbox', { name: /Landmark/ })).toHaveValue('College');
+    expect(screen.queryByTestId('address-gaps')).not.toBeInTheDocument();
 
+    await user.clear(screen.getByRole('textbox', { name: /Landmark/ }));
+    await user.type(screen.getByRole('textbox', { name: /Landmark/ }), 'Park');
     await user.clear(screen.getByRole('textbox', { name: /City/ }));
     await user.type(screen.getByRole('textbox', { name: /City/ }), 'Nashik');
-    await user.clear(screen.getByRole('combobox', { name: /Search for a city/ }));
+    await user.click(screen.getByRole('button', { name: 'Change location' }));
     await user.type(screen.getByRole('combobox', { name: /Search for a city/ }), 'FC');
     await user.click(await screen.findByRole('option', { name: /FC Road/ }));
     await user.click(screen.getByRole('button', { name: 'Confirm Location' }));
     expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Nashik');
     expect(screen.getByRole('textbox', { name: /Street/ })).toHaveValue('FC Road');
-    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /Landmark/ })).toHaveValue('Park');
+    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('99');
 
+    await user.click(screen.getByRole('button', { name: 'Change location' }));
     mapState.onMoveEnd(18.53, 73.84);
     expect(await screen.findByTestId('reverse-error')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enter address manually' }));
+    await user.clear(screen.getByRole('textbox', { name: /House/ }));
     await user.type(screen.getByRole('textbox', { name: /House/ }), '18 Residency');
     await user.selectOptions(screen.getByRole('combobox', { name: /State/ }), 'Maharashtra');
     await user.type(screen.getByRole('textbox', { name: /Mobile number/ }), '9876543210');
@@ -208,6 +214,7 @@ describe('checkout delivery map', () => {
     await user.click(screen.getByRole('button', { name: 'Edit address: 3 Synthetic Road' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: /House/ })).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Add New Address' }));
+    await user.click(screen.getByRole('button', { name: 'Enter address manually' }));
     expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: /Email/ })).toHaveValue('test@example.com');
     const save = screen.getByRole('checkbox', { name: /Save this address/ });
@@ -231,5 +238,64 @@ describe('checkout delivery map', () => {
     expect(body).not.toHaveProperty('email');
     expect(body).not.toHaveProperty('latitude');
     expect(api.calls.map((call) => call.path)).not.toContain('/me/profile');
+  });
+
+  it('fills only the parts a search result is missing and does not use a district as the city', async () => {
+    const api = openCheckout({
+      'POST /geocode/search': () =>
+        ok({
+          results: [
+            {
+              formattedAddress: 'Temple Road',
+              street: 'Temple Road',
+              city: '',
+              district: 'Haveli',
+              state: 'Maharashtra',
+              pinCode: '',
+              house: '',
+              area: '',
+              landmark: '',
+              latitude: 18.5,
+              longitude: 73.8,
+            },
+          ],
+        }),
+      'POST /geocode/reverse': () =>
+        ok({
+          result: {
+            formattedAddress: 'Temple Road, Pune, Maharashtra — 411001',
+            street: 'Other Road',
+            city: 'Pune',
+            district: 'Haveli',
+            state: 'Maharashtra',
+            pinCode: '411001',
+            house: '',
+            area: 'Shivajinagar',
+            landmark: '',
+            latitude: 18.5,
+            longitude: 73.8,
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    renderRoute('/checkout');
+    await user.type(await screen.findByRole('combobox', { name: /Search for a city/ }), 'Temple');
+    await user.click(await screen.findByRole('option', { name: /Temple Road/ }));
+    await waitFor(() => expect(screen.getByTestId('location-preview')).toHaveTextContent('411001'));
+    const preview = screen.getByTestId('location-preview');
+    expect(preview).toHaveTextContent('Temple Road');
+    expect(preview).toHaveTextContent('Pune');
+    expect(preview).toHaveTextContent('411001');
+    expect(preview).toHaveTextContent('District: Haveli');
+    expect(api.callsTo('POST /geocode/reverse')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Confirm Location' }));
+    expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Pune');
+    expect(screen.getByRole('textbox', { name: /Street/ })).toHaveValue('Temple Road');
+    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('');
+    expect(screen.getByTestId('address-gaps')).toHaveTextContent('House / Flat / Building');
+    expect(screen.getByTestId('address-gaps')).not.toHaveTextContent('City');
+    expect(screen.getByTestId('confirmed-location')).toHaveTextContent('District: Haveli');
+    expect(screen.getByRole('textbox', { name: /Email/ })).toHaveValue('test@example.com');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /House/ })).toHaveFocus());
   });
 });

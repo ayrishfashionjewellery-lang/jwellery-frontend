@@ -79,8 +79,9 @@ export const ADDRESS_FIELDS = Object.freeze([
 ]);
 
 /**
- * Checkout delivery fields. House and landmark stay manual; street, area, city, state and PIN
- * can be suggested from the existing map. `ADDRESS_FIELDS` stays the line1/line2 contract.
+ * Checkout delivery fields. A confirmed pin can fill a house number, street, area, landmark,
+ * city, state and PIN when the geocoder actually returned them. `ADDRESS_FIELDS` stays the
+ * line1/line2 contract.
  */
 export const CHECKOUT_PLACE_FIELDS = Object.freeze([
   {

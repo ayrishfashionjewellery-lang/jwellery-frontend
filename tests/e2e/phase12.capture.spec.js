@@ -52,6 +52,8 @@ async function settle(page) {
 }
 
 async function fillDetails(page) {
+  const manual = page.getByRole('button', { name: 'Enter address manually' });
+  if (await manual.isVisible()) await manual.click();
   await page.getByRole('textbox', { name: /Full name/ }).fill('Test Customer');
   await page.getByRole('textbox', { name: /Email/ }).fill('test@example.com');
   await page.getByRole('textbox', { name: /Mobile number/ }).fill('98765 43210');

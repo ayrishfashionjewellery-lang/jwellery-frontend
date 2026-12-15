@@ -13,7 +13,13 @@ import { useOptionalAuth } from '../../state/authStore.js';
 import FormFields from './FormFields.jsx';
 import styles from './checkout.module.css';
 
-const SUGGESTED = ['street', 'area', 'city', 'state', 'pinCode'];
+const PLACE_KEYS = ['house', 'street', 'area', 'landmark', 'city', 'state', 'pinCode'];
+const GAPS = [
+  ['house', 'House / Flat / Building'],
+  ['city', 'City'],
+  ['state', 'State'],
+  ['pinCode', 'PIN code'],
+];
 const PIN = /^[1-9]\d{5}$/;
 
 function cardLines(address) {
@@ -65,9 +71,17 @@ function blankPlace(current) {
   };
 }
 
+function withMissingHints(values) {
+  return CHECKOUT_PLACE_FIELDS.map((field) => {
+    if (!GAPS.some(([name]) => name === field.name)) return field;
+    if (String(values[field.name] ?? '').trim()) return field;
+    return { ...field, helper: 'Not identified for this location. Please enter it.' };
+  });
+}
+
 /**
- * Delivery step for checkout. Reuses the account location map and saved-address body.
- * A new address is stored only when the customer checks the save box.
+ * Delivery step for checkout. Stage one chooses a map pin. Stage two reviews the written
+ * address. A new address is stored only when the customer checks the save box.
  */
 const CheckoutDelivery = forwardRef(function CheckoutDelivery(
   { form, onPending, contactEdited, editedRef },
@@ -79,6 +93,8 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
   const [settled, setSettled] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [mode, setMode] = useState('new');
+  const [stage, setStage] = useState('select');
+  const [confirmed, setConfirmed] = useState(null);
   const [saveChecked, setSaveChecked] = useState(false);
   const [saveError, setSaveError] = useState('');
   const applied = useRef(false);
@@ -104,16 +120,21 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
   }, [withSession]);
 
   useEffect(() => {
+    if (form.attempted) setStage('details');
+  }, [form.attempted]);
+
+  useEffect(() => {
     if (applied.current || book.status === 'loading') return;
     applied.current = true;
     const current = valuesRef.current;
     const preferred =
       book.status === 'ready' ? book.addresses.find((item) => item.isDefault) : null;
     const untouched = !current.house && !current.city && !current.pinCode;
-    if (preferred && untouched) {
+    if (preferred && untouched && !form.attempted) {
       edited.current = new Set();
       setSelectedId(preferred.id);
       setMode('saved');
+      setStage('details');
       form.replace(fromSaved(preferred, current, { keepContact: true, contactEdited }));
     } else {
       const match =
@@ -128,9 +149,15 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
       if (match) {
         setSelectedId(match.id);
         setMode('saved');
+        setStage('details');
+      } else if (current.house || current.city || current.pinCode || form.attempted) {
+        setSelectedId(null);
+        setMode('new');
+        setStage('details');
       } else {
         setSelectedId(null);
         setMode('new');
+        setStage('select');
       }
     }
     setSettled(true);
@@ -178,6 +205,8 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
     edited.current = new Set();
     setSelectedId(address.id);
     setMode('saved');
+    setStage('details');
+    setConfirmed(null);
     setSaveChecked(false);
     setSaveError('');
     form.replace(fromSaved(address, valuesRef.current));
@@ -187,30 +216,38 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
     edited.current = new Set();
     setSelectedId(null);
     setMode('new');
+    setStage('select');
+    setConfirmed(null);
     setSaveError('');
     form.replace(blankPlace(valuesRef.current));
-    requestAnimationFrame(() => document.getElementById(form.fieldId('house'))?.focus());
   };
 
   const confirmLocation = (suggestion) => {
     const next = { ...valuesRef.current };
-    for (const name of SUGGESTED) {
+    const resolved = suggestion?.resolved !== false;
+    for (const name of PLACE_KEYS) {
       if (edited.current.has(name)) continue;
-      const value = typeof suggestion[name] === 'string' ? suggestion[name].trim() : '';
-      if (!value) continue;
-      if (name === 'state' && !INDIAN_STATES.includes(value)) continue;
-      if (name === 'pinCode' && !PIN.test(value)) continue;
+      const value = typeof suggestion?.[name] === 'string' ? suggestion[name].trim() : '';
+      if (!resolved && !value) continue;
+      if (name === 'state' && value && !INDIAN_STATES.includes(value)) continue;
+      if (name === 'pinCode' && value && !PIN.test(value)) continue;
       next[name] = value;
     }
     next.country = COUNTRY.code;
-    const latitude = Number(suggestion.latitude);
-    const longitude = Number(suggestion.longitude);
+    const latitude = Number(suggestion?.latitude);
+    const longitude = Number(suggestion?.longitude);
     if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
       next.latitude = latitude;
       next.longitude = longitude;
       next.located = true;
     }
     form.replace(next);
+    setConfirmed(suggestion ?? null);
+    setSelectedId(null);
+    setMode('new');
+    setStage('details');
+    const focusName = GAPS.find(([name]) => !String(next[name] ?? '').trim())?.[0] ?? 'house';
+    requestAnimationFrame(() => document.getElementById(form.fieldId(focusName))?.focus());
   };
 
   if (!settled) {
@@ -222,7 +259,8 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
   }
 
   const addresses = book.addresses;
-  const canSave = mode === 'new' && !selectedId && addresses.length < MAX_ADDRESSES;
+  const canSave = stage === 'details' && mode === 'new' && !selectedId && addresses.length < MAX_ADDRESSES;
+  const missing = GAPS.filter(([name]) => !String(form.values[name] ?? '').trim());
 
   return (
     <div className={styles.delivery} data-testid="checkout-delivery">
@@ -277,22 +315,75 @@ const CheckoutDelivery = forwardRef(function CheckoutDelivery(
           </div>
         </div>
       )}
-      <LocationPicker
-        key={selectedId ?? 'draft'}
-        initial={{ latitude: form.values.latitude, longitude: form.values.longitude }}
-        onUseLocation={confirmLocation}
-        confirmLabel="Confirm Location"
-      />
-      <FormFields fields={CHECKOUT_PLACE_FIELDS} form={placeForm} />
-      {canSave && (
-        <Checkbox
-          label="Save this address for future orders"
-          hint="Only this delivery address is saved. Your account profile is not changed."
-          checked={saveChecked}
-          onChange={(event) => setSaveChecked(event.target.checked)}
-        />
-      )}
-      {mode === 'new' && addresses.length >= MAX_ADDRESSES && (
+
+      <div className={styles.stage} data-testid="checkout-stage" data-stage={stage}>
+        {stage === 'select' ? (
+          <>
+            <h3 className={styles.stageTitle}>Select a location</h3>
+            <p className={styles.note}>
+              Search, drag the pin, or use your current location. Confirming the pin fills only the
+              parts the map actually identified.
+            </p>
+            <LocationPicker
+              key={selectedId ?? 'draft'}
+              initial={{ latitude: form.values.latitude, longitude: form.values.longitude }}
+              onUseLocation={confirmLocation}
+              confirmLabel="Confirm Location"
+            />
+            <div className={styles.stageActions}>
+              <Button variant="text" onClick={() => setStage('details')}>
+                Enter address manually
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div id="checkout-address-details">
+            <div className={styles.stageHead}>
+              <h3 className={styles.stageTitle}>Delivery details</h3>
+              <Button variant="text" onClick={() => setStage('select')}>
+                Change location
+              </Button>
+            </div>
+            {confirmed && (
+              <div className={styles.locationCard} data-testid="confirmed-location">
+                <p className={styles.locationLabel}>Selected location</p>
+                <p>{confirmed.formattedAddress || 'Location confirmed'}</p>
+                {confirmed.district && confirmed.district !== confirmed.city && (
+                  <p className={styles.note}>District: {confirmed.district}</p>
+                )}
+                {Number(confirmed.accuracy) > 100 && (
+                  <p className={styles.note}>The device location was approximate. Check the pin.</p>
+                )}
+                <p className={styles.note}>This pin does not confirm that we can deliver here.</p>
+              </div>
+            )}
+            {missing.length > 0 && (
+              <div className={styles.gaps} data-testid="address-gaps">
+                <p>Still needed</p>
+                <ul>
+                  {missing.map(([name, label]) => (
+                    <li key={name}>{label}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <FormFields
+              fields={mode === 'new' ? withMissingHints(form.values) : CHECKOUT_PLACE_FIELDS}
+              form={placeForm}
+            />
+            {canSave && (
+              <Checkbox
+                label="Save this address for future orders"
+                hint="Only this delivery address is saved. Your account profile is not changed."
+                checked={saveChecked}
+                onChange={(event) => setSaveChecked(event.target.checked)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      {mode === 'new' && addresses.length >= MAX_ADDRESSES && stage === 'details' && (
         <p className={styles.warning}>
           You have saved the maximum number of addresses. This order can still use the address you
           enter here.
