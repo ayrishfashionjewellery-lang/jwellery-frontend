@@ -94,7 +94,7 @@ describe('Unified Frontend Architecture', () => {
 
     const sitemapUrls = await collectSitemapUrls({
       origin: 'https://jwellery-frontend-azure.vercel.app',
-      api: 'https://jwellery-backend-murex.vercel.app/api/v1',
+      api: 'https://jwellery-backend-theta.vercel.app/api/v1',
       fetchImpl: async () => ({
         ok: true,
         json: async () => ({ data: { items: [] }, meta: { totalItems: 0, hasNextPage: false } }),

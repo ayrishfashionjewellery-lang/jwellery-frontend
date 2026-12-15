@@ -28,7 +28,7 @@ describe('client vercel.json', () => {
     expect(config.rewrites).toHaveLength(2);
     const [apiProxy, fallback] = config.rewrites;
     expect(apiProxy.source).toBe('/api/(.*)');
-    expect(apiProxy.destination).toBe('https://jwellery-backend-murex.vercel.app/api/$1');
+    expect(apiProxy.destination).toBe('https://jwellery-backend-theta.vercel.app/api/$1');
     expect(fallback.destination).toBe('/index');
     const spa = pattern(fallback.source);
     for (const path of ['/', '/shop/rings', '/products/a-b', '/account/orders/x', '/apiary']) {
@@ -56,7 +56,7 @@ describe('client vercel.json', () => {
   it('proxies /api/* server-side to the deployed backend while keeping browser CSP connect-src self', () => {
     expect(config.rewrites[0]).toEqual({
       source: '/api/(.*)',
-      destination: 'https://jwellery-backend-murex.vercel.app/api/$1',
+      destination: 'https://jwellery-backend-theta.vercel.app/api/$1',
     });
     expect(headersFor('/')['Content-Security-Policy']).toContain("connect-src 'self'");
   });

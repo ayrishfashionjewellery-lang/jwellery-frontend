@@ -24,7 +24,7 @@ Keep `VITE_API_BASE_URL` unset or `/api/v1` and set `VITE_SITE_ORIGIN=https://jw
 
 ## Backend Vercel project environment variables
 
-Configure both origins to the unified storefront domain in the backend Vercel project (`jwellery-backend-murex.vercel.app`), then redeploy both projects:
+Configure both origins to the unified storefront domain in the backend Vercel project (`jwellery-backend-theta.vercel.app`), then redeploy both projects:
 
 - `CLIENT_ORIGIN=https://jwellery-frontend-azure.vercel.app`
 - `ADMIN_ORIGIN=https://jwellery-frontend-azure.vercel.app`

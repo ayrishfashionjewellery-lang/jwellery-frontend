@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   const apiProxyTarget =
     process.env.API_PROXY_TARGET ||
     env.API_PROXY_TARGET ||
-    'https://jwellery-backend-murex.vercel.app';
+    'https://jwellery-backend-theta.vercel.app';
   const isLoopbackTarget = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(apiProxyTarget);
 
   return {
