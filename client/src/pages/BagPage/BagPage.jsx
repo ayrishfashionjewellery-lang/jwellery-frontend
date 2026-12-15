@@ -11,7 +11,7 @@ import {
 } from '../../components/bag';
 import CatalogueBreadcrumbs from '../../components/catalogue/CatalogueBreadcrumbs/CatalogueBreadcrumbs.jsx';
 import { Container } from '../../components/layout';
-import Button from '../../components/ui/Button.jsx';
+import CheckoutProceed from '../../components/bag/CheckoutProceed.jsx';
 import Icon from '../../components/ui/Icon.jsx';
 import { ROBOTS_PRIVATE } from '../../config/site.js';
 import PageMeta from '../../components/seo/PageMeta.jsx';
@@ -99,15 +99,7 @@ export default function BagPage() {
                   }
                 />
                 <div className={styles.checkout}>
-                  {resolved.checkoutReady ? (
-                    <Button to="/checkout" size="lg" fullWidth>
-                      Proceed to Checkout
-                    </Button>
-                  ) : (
-                    <Button size="lg" fullWidth disabled>
-                      Proceed to Checkout
-                    </Button>
-                  )}
+                  <CheckoutProceed ready={resolved.checkoutReady} size="lg" />
                 </div>
               </aside>
             </div>

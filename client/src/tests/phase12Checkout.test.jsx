@@ -14,7 +14,7 @@ import {
   validateValues,
   validators,
 } from '../services/checkout';
-import { addLine, BAG_STORAGE_KEY, serializeBag } from '../state/bagStore.js';
+import { BAG_STORAGE_KEY } from '../state/bagStore.js';
 
 import { fail, installMockApi, ok, SAMPLE_CUSTOMER } from './mockApi.js';
 import { renderRoute } from './renderWithRouter.jsx';
@@ -26,8 +26,53 @@ const RING = {
 };
 const PERSONAL = ['Test Customer', 'test@example.com', '9876543210', '12 Test Street', '560001'];
 
-function seedBag(line = RING) {
-  window.localStorage.setItem(BAG_STORAGE_KEY, serializeBag(addLine([], line).lines));
+function accountCart(lines, overrides = {}) {
+  return {
+    revision: 1,
+    valid: true,
+    currency: 'INR',
+    merchandiseSubtotalPaise: lines.reduce(
+      (sum, line) => sum + (line.unitPricePaise ?? 0) * line.quantity,
+      0,
+    ),
+    lines,
+    ...overrides,
+  };
+}
+
+const READY_LINE = {
+  productId: RING.productId,
+  variantId: RING.variantId,
+  quantity: 1,
+  status: 'available',
+  unitPricePaise: 18500000,
+  availableQuantity: 4,
+  display: { name: 'Aurelia Solitaire Ring', slug: 'demo-ring-01', image: null },
+  variantDescription: 'Yellow Gold · Ring size 12',
+};
+
+function openSignedInCheckout(cart = accountCart([READY_LINE])) {
+  installMockApi({
+    'GET /auth/session': ok({ customer: SAMPLE_CUSTOMER }),
+    'GET /me/cart': ok({ cart }),
+    'GET /me/addresses': ok({ addresses: [], revision: 0 }),
+    'POST /checkout/quote': ok({
+      quote: {
+        status: 'incomplete',
+        lines: cart.lines ?? [],
+        valid: false,
+        blockers: ['PAYMENT_PROVIDER_UNAVAILABLE'],
+        totals: {
+          merchandiseSubtotalPaise: null,
+          shippingPaise: null,
+          taxPaise: null,
+          discountPaise: null,
+          payablePaise: null,
+          currency: 'INR',
+        },
+      },
+    }),
+  });
 }
 
 function webStorageText() {
@@ -137,6 +182,7 @@ describe('checkout validation services', () => {
 
 describe('checkout page', () => {
   it('blocks an empty bag with recovery links', async () => {
+    openSignedInCheckout(accountCart([]));
     renderRoute('/checkout');
     const blocked = await screen.findByTestId('checkout-blocked');
     expect(blocked).toHaveTextContent('Your bag is empty');
@@ -147,7 +193,19 @@ describe('checkout page', () => {
   });
 
   it('blocks a bag with unavailable pieces and links back to the bag', async () => {
-    seedBag({ productId: 'demo-ring-01', variantId: 'demo-ring-01--rose-gold--17', options: {} });
+    openSignedInCheckout(
+      accountCart(
+        [
+          {
+            ...READY_LINE,
+            status: 'unavailable',
+            unitPricePaise: null,
+            availableQuantity: 0,
+          },
+        ],
+        { valid: false, merchandiseSubtotalPaise: null },
+      ),
+    );
     renderRoute('/checkout');
     const blocked = await screen.findByTestId('checkout-blocked');
     expect(within(blocked).getByRole('link', { name: 'Review Your Bag' })).toHaveAttribute(
@@ -160,7 +218,7 @@ describe('checkout page', () => {
   it('validates, keeps values across steps, reviews, and never places an order', async () => {
     const user = userEvent.setup();
     const logSpy = vi.spyOn(console, 'log');
-    seedBag();
+    openSignedInCheckout();
     renderRoute('/checkout');
     await screen.findByRole('heading', { level: 1, name: 'Checkout' });
     expect(screen.getByRole('navigation', { name: 'Checkout steps' })).toBeInTheDocument();
@@ -215,7 +273,8 @@ describe('checkout page', () => {
     // Personal details stay in memory only; the bag is unchanged; nothing was logged.
     const stored = webStorageText();
     for (const value of PERSONAL) expect(stored).not.toContain(value);
-    expect(JSON.parse(window.localStorage.getItem(BAG_STORAGE_KEY)).lines).toHaveLength(1);
+    expect(JSON.parse(window.localStorage.getItem(BAG_STORAGE_KEY)).lines).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Place Order' })).toBeDisabled();
     expect(logSpy).not.toHaveBeenCalled();
     logSpy.mockRestore();
 

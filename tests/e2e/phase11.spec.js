@@ -174,10 +174,11 @@ test.describe('Phase 11 bag page', () => {
     await seed(page, { lines: [line(STUDS)] });
     await page.goto('/bag');
     await markDocument(page);
-    await expect(page.getByRole('link', { name: 'Proceed to Checkout' })).toHaveAttribute(
-      'href',
-      '/checkout',
-    );
+    await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Sign in to continue' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Not Now' }).click();
+    await expect(page).toHaveURL(/\/bag$/);
     await page.getByRole('link', { name: 'Lumière Drop Earrings' }).first().click();
     await expect(page).toHaveURL(/\/products\/demo-earrings-01\?variant=/);
     await page.goBack();

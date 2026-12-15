@@ -18,6 +18,8 @@ export default function Dialog({
   cancelLabel = 'Cancel',
   destructive = false,
   loading = false,
+  closeOnBackdrop = false,
+  className = '',
   children,
 }) {
   const cancelRef = useRef(null);
@@ -29,8 +31,9 @@ export default function Dialog({
       description={description}
       role="alertdialog"
       width="28rem"
-      closeOnBackdrop={false}
+      closeOnBackdrop={closeOnBackdrop}
       hideClose
+      className={className}
       initialFocusRef={cancelRef}
       footer={
         <>

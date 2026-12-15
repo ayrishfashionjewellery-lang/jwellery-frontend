@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { Navigate, useLocation } from 'react-router';
 
 import { BagSummary } from '../../components/bag';
 import CatalogueBreadcrumbs from '../../components/catalogue/CatalogueBreadcrumbs/CatalogueBreadcrumbs.jsx';
@@ -32,7 +33,8 @@ import {
 import { commerceApi } from '../../services/commerce/commerceApi.js';
 import { toFormValues } from '../../services/commerce/addresses.js';
 import { describeCommerceError } from '../../services/commerce/messages.js';
-import { AUTH_STATUS, useOptionalAuth } from '../../state/authStore.js';
+import { signInPath } from '../../services/account/returnPath.js';
+import { AUTH_STATUS, useAuth, useOptionalAuth } from '../../state/authStore.js';
 import { useBag } from '../../state/bagStore.js';
 import { formatPrice } from '../../utils/formatPrice.js';
 
@@ -53,13 +55,11 @@ function pieces(count) {
 }
 
 /**
- * Checkout (`/checkout`, lazy). Four steps on the shared bag (guest device bag, or the account
- * bag when signed in). Personal details stay in this component's memory only: never Web
- * Storage, never logged. At Review they are sent once to the side-effect-free checkout
- * validation (`POST /checkout/quote`); nothing is saved, reserved or ordered. Ordering and
- * payment are not connected, so the flow ends at Review without an order.
+ * Checkout (`/checkout`, lazy) for a signed-in customer. Personal details stay in this
+ * component's memory only. At Review they are sent once to the side-effect-free quote check.
+ * Ordering and payment are not connected, so the flow ends at Review without an order.
  */
-export default function CheckoutPage() {
+function CheckoutSession() {
   const bag = useBag();
   const { lines } = bag;
   const isAccount = bag.mode === 'account';
@@ -106,7 +106,7 @@ export default function CheckoutPage() {
   if (bag.status === 'loading' || (isAccount && bag.status !== 'ready')) {
     return (
       <CheckoutFrame>
-        <div className={styles.blocked} data-testid="checkout-blocked">
+        <div className={styles.blocked}>
           <h1 className={styles.title}>Checkout</h1>
           {bag.status === 'error' ? (
             <NotConnectedNotice title="We could not load your bag" testId="checkout-bag-error">
@@ -180,7 +180,7 @@ export default function CheckoutPage() {
   return (
     <CheckoutFrame>
       <h1 className={styles.title}>Checkout</h1>
-      <NotConnectedNotice title="Preview checkout">
+      <NotConnectedNotice title="Purchasing is not available" testId="sales-unavailable">
         <p>
           Ordering and payment are not connected yet. You can review every step, but no order will
           be placed and nothing will be charged. At Review your details are sent once to check your
@@ -342,6 +342,44 @@ export default function CheckoutPage() {
       </div>
     </CheckoutFrame>
   );
+}
+
+export default function CheckoutPage() {
+  const auth = useAuth();
+  const location = useLocation();
+  if (auth.status === AUTH_STATUS.UNKNOWN) {
+    return (
+      <CheckoutFrame>
+        <div className={styles.blocked} data-testid="checkout-auth">
+          <h1 className={styles.title}>Checkout</h1>
+          <p className={styles.lede} role="status">
+            Checking your sign-in…
+          </p>
+        </div>
+      </CheckoutFrame>
+    );
+  }
+  if (auth.status === AUTH_STATUS.UNAVAILABLE) {
+    return (
+      <CheckoutFrame>
+        <div className={styles.blocked} data-testid="checkout-auth">
+          <h1 className={styles.title}>Checkout</h1>
+          <NotConnectedNotice title="We could not check your sign-in">
+            <p>Checkout stays closed until your session can be confirmed. Your bag is unchanged.</p>
+            <Button variant="secondary" onClick={() => auth.refresh()}>
+              Try again
+            </Button>
+          </NotConnectedNotice>
+        </div>
+      </CheckoutFrame>
+    );
+  }
+  if (auth.status !== AUTH_STATUS.SIGNED_IN) {
+    return (
+      <Navigate to={signInPath(location, auth.expired ? { reason: 'expired' } : {})} replace />
+    );
+  }
+  return <CheckoutSession />;
 }
 
 function CheckoutFrame({ children }) {
@@ -512,6 +550,7 @@ function OrderSummaryAside({ resolved }) {
 function SavedAddressPicker({ onPick }) {
   const auth = useOptionalAuth();
   const [state, setState] = useState({ status: 'loading', addresses: [] });
+  const applied = useRef(false);
   const withSession = auth?.withSession;
   useEffect(() => {
     if (!withSession) return undefined;
@@ -523,6 +562,13 @@ function SavedAddressPicker({ onPick }) {
     );
     return () => controller.abort();
   }, [withSession]);
+  useEffect(() => {
+    if (applied.current || state.status !== 'ready') return;
+    const preferred = state.addresses.find((item) => item.isDefault);
+    if (!preferred) return;
+    applied.current = true;
+    onPick(preferred);
+  }, [onPick, state.addresses, state.status]);
   const id = useId();
   if (state.status === 'loading') {
     return (

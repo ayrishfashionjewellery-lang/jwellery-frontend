@@ -2,6 +2,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery.js';
 import { Drawer } from '../overlays';
 import Button from '../ui/Button.jsx';
 
+import CheckoutProceed from './CheckoutProceed.jsx';
 import BagLineItem from './BagLineItem.jsx';
 import BagSummary from './BagSummary.jsx';
 import styles from './bag.module.css';
@@ -46,15 +47,7 @@ export default function BagDrawer({ open, onClose }) {
           <div className={styles.drawerFooter}>
             <BagSummary resolved={resolved} variant="drawer" />
             <div className={styles.drawerActions}>
-              {resolved.checkoutReady ? (
-                <Button to="/checkout" fullWidth onClick={onClose}>
-                  Proceed to Checkout
-                </Button>
-              ) : (
-                <Button fullWidth disabled>
-                  Proceed to Checkout
-                </Button>
-              )}
+              <CheckoutProceed ready={resolved.checkoutReady} fullWidth onNavigate={onClose} />
               <Button to="/bag" variant="secondary" fullWidth onClick={onClose}>
                 View Shopping Bag
               </Button>

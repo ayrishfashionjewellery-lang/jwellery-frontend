@@ -1,0 +1,17 @@
+.notice {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+}
+
+.dialog {
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+  border: var(--border-width-hairline) solid var(--color-champagne);
+}
+
+.dialog :global(h2) {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-synthesis: none;
+}

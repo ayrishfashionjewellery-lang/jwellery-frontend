@@ -302,10 +302,14 @@ describe('bag drawer and pages', () => {
     expect(within(drawer).getByText('Yellow Gold · Ring size 12')).toBeInTheDocument();
     expect(within(drawer).getByTestId('bag-subtotal')).toHaveTextContent('₹3,70,000');
     expect(within(drawer).getByTestId('bag-line-total')).toHaveTextContent('₹3,70,000');
-    expect(within(drawer).getByRole('link', { name: 'Proceed to Checkout' })).toHaveAttribute(
-      'href',
-      '/checkout',
-    );
+    expect(
+      within(drawer).queryByRole('link', { name: 'Proceed to Checkout' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(drawer).getByRole('button', { name: 'Proceed to Checkout' }));
+    expect(await screen.findByRole('alertdialog', { name: 'Sign in to continue' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Your Bag' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();

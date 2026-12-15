@@ -170,7 +170,22 @@ export function carryWishlistDisplay(previous, next) {
   return items === next.items ? next : { ...next, items };
 }
 
-const ADDRESS_FIELDS = ['fullName', 'mobile', 'line1', 'line2', 'city', 'state', 'pinCode'];
+const ADDRESS_FIELDS = [
+  'fullName',
+  'mobile',
+  'line1',
+  'line2',
+  'street',
+  'area',
+  'landmark',
+  'city',
+  'state',
+  'pinCode',
+];
+const ADDRESS_LABELS = new Set(['Home', 'Work', 'Other']);
+function coordinate(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
 export function normalizeAddresses(data) {
   if (!data || !Array.isArray(data.addresses)) throw new TypeError('Unexpected address response');
   return {
@@ -186,6 +201,9 @@ export function normalizeAddresses(data) {
           ]),
         ),
         country: item.country === 'IN' ? 'IN' : '',
+        label: ADDRESS_LABELS.has(item.label) ? item.label : '',
+        latitude: coordinate(item.latitude),
+        longitude: coordinate(item.longitude),
         isDefault: item.isDefault === true,
       })),
   };
@@ -315,8 +333,14 @@ export function createCommerceApi(http = defaultHttp) {
     createAddress: (fields) => addresses(http.post('/me/addresses', fields)),
     updateAddress: (id, fields) => addresses(http.patch(`/me/addresses/${enc(id)}`, fields)),
     removeAddress: (id) => addresses(http.delete(`/me/addresses/${enc(id)}`)),
+    searchPlaces: (query, options) =>
+      http.post('/geocode/search', { query }, options).then((payload) => payload.data?.results ?? []),
+    reversePlace: (latitude, longitude, options) =>
+      http
+        .post('/geocode/reverse', { latitude, longitude }, options)
+        .then((payload) => payload.data?.result ?? null),
 
-    /** Fresh, non-reserving checkout validation (guest or customer). Never places an order. */
+    /** Fresh, non-reserving checkout validation for a signed-in customer. Never places an order. */
     async quote({ lines, contact, deliveryAddress }) {
       const payload = await http.post('/checkout/quote', {
         version: 1,

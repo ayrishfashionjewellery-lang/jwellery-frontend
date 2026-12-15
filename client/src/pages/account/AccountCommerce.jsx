@@ -1,22 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
+import DeliveryAddressEditor from '../../components/address/DeliveryAddressEditor.jsx';
 import FormMessage from '../../components/account/FormMessage.jsx';
-import { ErrorSummary, FormFields } from '../../components/checkout';
 import Button from '../../components/ui/Button.jsx';
 import { ROBOTS_PRIVATE } from '../../config/site.js';
 import PageMeta from '../../components/seo/PageMeta.jsx';
-import { useFormFields } from '../../hooks/useFormFields.js';
-import { COUNTRY, emptyValues, hasErrors, schemaFor } from '../../services/checkout';
+import { COUNTRY } from '../../services/checkout';
 import {
-  addressBody,
+  formatAddressLines,
   MAX_ADDRESSES,
-  SAVED_ADDRESS_FIELDS,
   toFormValues,
 } from '../../services/commerce/addresses.js';
 import { commerceApi } from '../../services/commerce/commerceApi.js';
 import { describeCommerceError } from '../../services/commerce/messages.js';
-import { fieldErrorsFrom, HTTP_ERROR_CODES } from '../../services/http';
+import { HTTP_ERROR_CODES } from '../../services/http';
 import { useAuth } from '../../state/authStore.js';
 import { formatPrice } from '../../utils/formatPrice.js';
 
@@ -70,71 +68,24 @@ function LoadFailure({ what, error, onRetry, testId }) {
   );
 }
 
-function AddressForm({ initial, onSubmit, onCancel, submitLabel }) {
-  const form = useFormFields({
-    initialValues: initial,
-    schema: schemaFor(SAVED_ADDRESS_FIELDS),
-    idPrefix: 'address',
-  });
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(null);
-  const pendingRef = useRef(false);
-
-  const submit = async (event) => {
-    event.preventDefault();
-    if (pendingRef.current) return;
-    setError(null);
-    if (hasErrors(form.submit())) return;
-    pendingRef.current = true;
-    setPending(true);
-    try {
-      await onSubmit(addressBody(form.values));
-    } catch (failure) {
-      if (failure?.code === HTTP_ERROR_CODES.UNAUTHENTICATED) return;
-      const fieldErrors = fieldErrorsFrom(
-        failure,
-        SAVED_ADDRESS_FIELDS.map((field) => field.name),
-        {},
-      );
-      if (Object.keys(fieldErrors).length) form.setServerErrors(fieldErrors);
-      setError(describeCommerceError(failure, 'save this address'));
-    } finally {
-      pendingRef.current = false;
-      setPending(false);
-    }
+function blankAddress(fullName = '') {
+  return {
+    fullName,
+    mobile: '',
+    house: '',
+    street: '',
+    area: '',
+    landmark: '',
+    city: '',
+    state: '',
+    pinCode: '',
+    country: COUNTRY.code,
+    label: 'Home',
+    isDefault: false,
+    latitude: '',
+    longitude: '',
+    located: false,
   };
-
-  return (
-    <form
-      noValidate
-      onSubmit={submit}
-      className={styles.form}
-      aria-busy={pending || undefined}
-      data-testid="address-form"
-    >
-      <ErrorSummary errors={form.errors} fields={SAVED_ADDRESS_FIELDS} fieldId={form.fieldId} />
-      <FormFields fields={SAVED_ADDRESS_FIELDS} form={form} />
-      <p className={commerce.fine}>
-        We check the format only. Addresses and PIN codes are not verified, and delivery to your
-        area is not confirmed yet.
-      </p>
-      <div className={styles.formActions}>
-        <Button type="submit" loading={pending} loadingLabel="Saving the address">
-          {submitLabel}
-        </Button>
-        <Button variant="text" onClick={onCancel} disabled={pending}>
-          Cancel
-        </Button>
-      </div>
-      <div aria-live="polite">
-        {error && (
-          <FormMessage tone="error" title="Address not saved" testId="address-error">
-            <p>{error}</p>
-          </FormMessage>
-        )}
-      </div>
-    </form>
-  );
 }
 
 /**
@@ -206,8 +157,8 @@ export function AddressesSection() {
           <h2 id="new-address-heading" className={commerce.subheading}>
             New address
           </h2>
-          <AddressForm
-            initial={{ ...emptyValues(SAVED_ADDRESS_FIELDS), country: COUNTRY.code }}
+          <DeliveryAddressEditor
+            initial={blankAddress(auth.customer?.fullName)}
             submitLabel="Save Address"
             onCancel={() => setEditing(null)}
             onSubmit={(body) => mutate(() => commerceApi.createAddress(body), 'Address saved.')}
@@ -220,7 +171,7 @@ export function AddressesSection() {
           <h2 id="edit-address-heading" className={commerce.subheading}>
             Edit address
           </h2>
-          <AddressForm
+          <DeliveryAddressEditor
             initial={toFormValues(editingAddress)}
             submitLabel="Save Changes"
             onCancel={() => setEditing(null)}
@@ -247,23 +198,15 @@ export function AddressesSection() {
                   aria-busy={busyId === address.id || undefined}
                   data-testid="address-card"
                 >
+                  {address.label && <p className={commerce.badge}>{address.label}</p>}
                   {address.isDefault && <p className={commerce.badge}>Default address</p>}
                   <address className={commerce.address}>
-                    {address.fullName}
-                    <br />
-                    {address.mobile}
-                    <br />
-                    {address.line1}
-                    {address.line2 && (
-                      <>
+                    {formatAddressLines(address).map((line, index) => (
+                      <span key={`${address.id}-${index}`}>
+                        {line}
                         <br />
-                        {address.line2}
-                      </>
-                    )}
-                    <br />
-                    {address.city}, {address.state} {address.pinCode}
-                    <br />
-                    {COUNTRY.name}
+                      </span>
+                    ))}
                   </address>
                   <div className={commerce.addressActions}>
                     <Button

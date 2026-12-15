@@ -371,11 +371,12 @@ describe('reset password (MOCKED api)', () => {
   });
 });
 
-describe('guest checkout stays open (MOCKED api)', () => {
-  it('checkout never requires a sign-in', async () => {
+describe('checkout requires a customer session (MOCKED api)', () => {
+  it('sends a guest who opens checkout to sign in and keeps the destination', async () => {
     installMockApi();
     const { router } = renderRoute('/checkout');
-    await screen.findByRole('heading', { level: 1 });
-    expect(router.state.location.pathname).toBe('/checkout');
+    await screen.findByRole('heading', { level: 1, name: 'Sign In' });
+    expect(router.state.location.pathname).toBe('/account/sign-in');
+    expect(router.state.location.search).toBe('?returnTo=%2Fcheckout');
   });
 });

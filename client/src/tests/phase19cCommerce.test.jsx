@@ -1,6 +1,15 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../services/map/locationMap.js', () => ({
+  mountLocationMap: vi.fn(async () => ({
+    setView: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    destroy: vi.fn(),
+  })),
+}));
 
 import { CheckoutQuote } from '../components/checkout';
 import { commerceApi, normalizeCart, normalizeQuote } from '../services/commerce/commerceApi.js';
@@ -382,12 +391,15 @@ describe('saved addresses (MOCKED api)', () => {
     renderRoute('/account/addresses');
     expect(await screen.findByTestId('addresses-empty')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add an Address' }));
-    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Test Customer');
+    const name = screen.getByRole('textbox', { name: /Full name/ });
+    await user.clear(name);
+    await user.type(name, 'Test Customer');
     await user.type(screen.getByRole('textbox', { name: /Mobile/ }), '98765 43210');
-    await user.type(screen.getByRole('textbox', { name: /Address line 1/ }), '1 Test Street');
+    await user.type(screen.getByRole('textbox', { name: /House \/ Flat \/ Building/ }), '1 Test Street');
     await user.type(screen.getByRole('textbox', { name: /City/ }), 'Bengaluru');
-    await user.selectOptions(screen.getByRole('combobox', { name: /State/ }), 'Karnataka');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^State/ }), 'Karnataka');
     await user.type(screen.getByRole('textbox', { name: /PIN code/ }), '560001');
+    await user.click(screen.getByRole('checkbox', { name: /confirm this is the delivery address/i }));
     await user.click(screen.getByRole('button', { name: 'Save Address' }));
     expect(await screen.findByTestId('address-card')).toHaveTextContent('Default address');
     expect(api.callsTo('POST /me/addresses')[0].body).toEqual({
@@ -395,10 +407,14 @@ describe('saved addresses (MOCKED api)', () => {
       mobile: '9876543210',
       line1: '1 Test Street',
       line2: null,
+      street: null,
+      area: null,
+      landmark: null,
       city: 'Bengaluru',
       state: 'Karnataka',
       pinCode: '560001',
       country: 'IN',
+      label: 'Home',
     });
     const stored = JSON.stringify({ ...window.localStorage, ...window.sessionStorage });
     expect(stored).not.toMatch(/Test Street|560001/);

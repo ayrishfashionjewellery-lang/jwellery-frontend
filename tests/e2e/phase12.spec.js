@@ -31,6 +31,43 @@ async function fillDetails(page) {
   await page.getByRole('textbox', { name: /PIN code/ }).fill('560001');
 }
 
+const CUSTOMER_SESSION = {
+  id: 'c0ffee0000000000000000aa',
+  fullName: 'Test Customer',
+  email: 'test@example.com',
+  mobile: null,
+  emailVerified: true,
+  createdAt: '2026-12-01T00:00:00.000Z',
+};
+const READY_CART = {
+  revision: 1,
+  valid: true,
+  currency: 'INR',
+  merchandiseSubtotalPaise: 37000000,
+  lines: [
+    {
+      productId: 'demo-ring-01',
+      variantId: 'demo-ring-01--yellow-gold--12',
+      quantity: 2,
+      status: 'available',
+      unitPricePaise: 18500000,
+      availableQuantity: 4,
+      display: { name: 'Aurelia Solitaire Ring', slug: 'demo-ring-01', image: null },
+      variantDescription: 'Yellow Gold · Ring size 12',
+    },
+  ],
+};
+
+async function signedInCheckout(page, cart = READY_CART) {
+  await page.route('**/api/v1/auth/session', (route) =>
+    route.fulfill({ json: { success: true, data: { customer: CUSTOMER_SESSION } } }),
+  );
+  await page.route('**/api/v1/me/cart', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: { success: true, data: { cart } } });
+  });
+}
+
 async function storageText(page) {
   return page.evaluate(() =>
     [localStorage, sessionStorage]
@@ -84,7 +121,7 @@ test.describe('Phase 12 checkout', () => {
         },
       }),
     );
-    await seed(page);
+    await signedInCheckout(page);
     await page.goto('/bag');
     await page.evaluate(() => {
       window.__ayraSameDocument = true;
@@ -128,23 +165,35 @@ test.describe('Phase 12 checkout', () => {
   });
 
   test('empty bag and unavailable pieces are blocked with recovery links', async ({ page }) => {
+    await signedInCheckout(page, {
+      ...READY_CART,
+      lines: [],
+      valid: true,
+      merchandiseSubtotalPaise: 0,
+    });
     await page.goto('/checkout');
     await expect(page.getByTestId('checkout-blocked')).toContainText('Your bag is empty');
-    await seed(page, [
-      {
-        productId: 'demo-ring-01',
-        variantId: 'demo-ring-01--rose-gold--17',
-        options: {},
-        quantity: 1,
-        addedAt: 1,
-      },
-    ]);
+    await signedInCheckout(page, {
+      revision: 1,
+      valid: false,
+      currency: 'INR',
+      merchandiseSubtotalPaise: null,
+      lines: [
+        {
+          ...READY_CART.lines[0],
+          status: 'unavailable',
+          unitPricePaise: null,
+          availableQuantity: 0,
+          quantity: 1,
+        },
+      ],
+    });
     await page.goto('/checkout');
     await expect(page.getByRole('link', { name: 'Review Your Bag' })).toBeVisible();
   });
 
   test('mobile summary collapses; desktop summary is sticky', async ({ page }, info) => {
-    await seed(page);
+    await signedInCheckout(page);
     await page.goto('/checkout');
     const toggle = page.getByRole('button', { name: /order summary/ });
     if (info.project.name === 'desktop-1440') {
@@ -163,7 +212,7 @@ test.describe('Phase 12 checkout', () => {
   });
 
   test('checkout passes axe with errors shown', async ({ page }) => {
-    await seed(page);
+    await signedInCheckout(page);
     await page.goto('/checkout');
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
     await expect(page.getByTestId('error-summary')).toBeVisible();
@@ -206,7 +255,9 @@ test.describe('Phase 12 account (connected in Phase 19A, MOCKED API)', () => {
         .first()
         .click();
     }
-    await expect(page.getByRole('heading', { level: 1, name: 'Your Account.' })).toBeVisible();
+    // Overview welcome heading is the customer name (AccountWelcome), not a fixed "Your Account." title.
+    await expect(page.getByRole('heading', { level: 1, name: 'Test Customer' })).toBeVisible();
+    await expect(page.getByText('Welcome back,')).toBeVisible();
     const nav = page.getByRole('navigation', { name: 'Account' });
     await nav.getByRole('link', { name: 'Orders' }).click();
     await expect(page.getByTestId('orders-empty')).toBeVisible();
