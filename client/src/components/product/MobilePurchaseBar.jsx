@@ -44,12 +44,24 @@ export default function MobilePurchaseBar({ targetRef, price, purchaseState, onA
   }, [isDesktop, targetRef]);
 
   useEffect(() => {
-    if (!visible) return undefined;
     const root = document.documentElement;
+    if (!visible) {
+      root.style.removeProperty('--mobile-purchase-clearance');
+      return undefined;
+    }
     const previous = root.style.scrollPaddingBottom;
-    root.style.scrollPaddingBottom = 'calc(5.5rem + env(safe-area-inset-bottom))';
+    root.style.setProperty(
+      '--mobile-purchase-clearance',
+      'calc(4.5rem + env(safe-area-inset-bottom))',
+    );
+    root.style.scrollPaddingBottom =
+      'calc(5.5rem + var(--view-bag-clearance, 0px) + env(safe-area-inset-bottom))';
     return () => {
-      root.style.scrollPaddingBottom = previous;
+      root.style.removeProperty('--mobile-purchase-clearance');
+      const viewBag = root.style.getPropertyValue('--view-bag-clearance').trim();
+      root.style.scrollPaddingBottom = viewBag
+        ? 'calc(var(--view-bag-clearance) + env(safe-area-inset-bottom))'
+        : previous;
     };
   }, [visible]);
 

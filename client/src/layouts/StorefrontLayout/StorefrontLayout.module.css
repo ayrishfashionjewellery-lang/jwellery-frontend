@@ -44,3 +44,8 @@
      (no layout shift). Every page is at least this tall already. */
   min-block-size: 100svh;
 }
+
+/* Clears the floating View Bag bar, including the device safe area, without covering the footer. */
+.shell[data-view-bag='open'] {
+  padding-block-end: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}

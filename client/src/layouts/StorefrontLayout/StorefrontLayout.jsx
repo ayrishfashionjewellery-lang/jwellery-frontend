@@ -1,5 +1,6 @@
 import { Outlet, ScrollRestoration } from 'react-router';
 
+import StickyViewBag from '../../components/bag/StickyViewBag.jsx';
 import { SiteFooter } from '../../components/layout';
 import { SiteHeader } from '../../components/navigation';
 import { useStickyHeader } from '../../hooks/useStickyHeader.js';
@@ -25,7 +26,7 @@ export default function StorefrontLayout() {
       <WishlistProvider>
         <BagProvider>
           <BagDrawerProvider>
-            <div className={styles.shell} data-header-compact={compact}>
+            <div className={styles.shell} data-storefront-shell data-header-compact={compact}>
               <a className="skip-link" href="#main-content">
                 Skip to content
               </a>
@@ -35,6 +36,7 @@ export default function StorefrontLayout() {
                 <Outlet />
               </main>
               <SiteFooter />
+              <StickyViewBag />
             </div>
           </BagDrawerProvider>
           <ScrollRestoration />
