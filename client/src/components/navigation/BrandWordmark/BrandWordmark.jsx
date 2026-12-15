@@ -12,8 +12,8 @@ import styles from './BrandWordmark.module.css';
 function Mark() {
   return (
     <>
-      <span className={styles.mark}>{brand.wordmark}</span>{' '}
-      <span className={styles.descriptor}>{brand.descriptor}</span>
+      <span className={styles.mark}>{brand.wordmark}</span>
+      {brand.descriptor ? <span className={styles.descriptor}>{brand.descriptor}</span> : null}
     </>
   );
 }

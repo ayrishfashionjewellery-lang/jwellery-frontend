@@ -39,7 +39,7 @@
 }
 .identity {
   display: grid;
-  grid-template-columns: 135px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(7.75rem, 11.5rem) minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
   background: var(--color-charcoal);
@@ -49,8 +49,8 @@
 .wordmark {
   padding: 13px 15px 13px 0;
   border-inline-end: 1px solid color-mix(in srgb, var(--color-text-inverse) 25%, transparent);
-  font: 400 28px/1.2 var(--font-display);
-  letter-spacing: 0.19em;
+  font: 400 0.95rem/1.2 var(--font-display);
+  letter-spacing: 0.08em;
   color: var(--color-champagne);
 }
 .store-summary h2 {
@@ -354,7 +354,7 @@
   .wordmark {
     padding: 0;
     border: 0;
-    font-size: 21px;
+    font-size: 0.95rem;
   }
   .store-summary {
     grid-column: 1/-1;

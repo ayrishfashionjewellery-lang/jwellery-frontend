@@ -18,7 +18,7 @@ test.describe('customer storefront basics', () => {
     ).toBeVisible();
     await expect(page.getByText(/Phase 00/)).toHaveCount(0);
     await expect(page.getByTestId(/^swatch-/)).toHaveCount(0);
-    await expect(page).toHaveTitle('Ayra Artificial Jewellery');
+    await expect(page).toHaveTitle('Ayrish Jewels');
   });
 
   test('is responsive without horizontal overflow', async ({ page }) => {
@@ -47,7 +47,7 @@ test.describe('customer storefront basics', () => {
     }
 
     const headingFont = await page
-      .getByRole('link', { name: 'Ayra Artificial Jewellery, home' })
+      .getByRole('link', { name: 'Ayrish Jewels, home' })
       .filter({ visible: true })
       .evaluate((el) => getComputedStyle(el).fontFamily);
     expect(headingFont).toMatch(/^"?Marcellus"?,/);

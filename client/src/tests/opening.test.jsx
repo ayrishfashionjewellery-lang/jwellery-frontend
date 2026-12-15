@@ -71,8 +71,8 @@ describe('opening configuration', () => {
       expect(slot.focal.mobile).toMatch(/%/);
       expect(slot.temporary).toBe(!slot.supplied);
     }
-    expect(openingExperience.wordmark).toBe('AYRA');
-    expect(openingExperience.descriptor).toBe('Artificial Jewellery');
+    expect(openingExperience.wordmark).toBe('AYRISH JEWELS');
+    expect(openingExperience.descriptor).toBe('');
   });
 
   it('defaults to the cinematic preset and keeps the reference preset for comparison', () => {
@@ -321,13 +321,12 @@ describe('opening decision', () => {
 describe('opening overlay', () => {
   it('covers the page, holds the hero and hides decorative motion from assistive tech', async () => {
     await renderPlaying();
-    const dialog = screen.getByRole('dialog', { name: /Ayra Artificial Jewellery/ });
+    const dialog = screen.getByRole('dialog', { name: /Ayrish Jewels/ });
     expect(dialog).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Skip intro' })).toHaveFocus();
     expect(screen.getByTestId('opening-counter')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('opening-wordmark').querySelectorAll('span')).toHaveLength(4);
-    // The descriptor rises as the fifth item of the same stagger, so the timeline keeps its length.
-    expect(screen.getByTestId('opening-descriptor')).toHaveTextContent('Artificial Jewellery');
+    expect(screen.getByTestId('opening-wordmark').querySelectorAll('span')).toHaveLength(13);
+    expect(screen.queryByTestId('opening-descriptor')).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot]')).toHaveLength(7);
     expect(document.body.style.overflow).toBe('hidden');
     expect(heroHeld()).toBe('true');

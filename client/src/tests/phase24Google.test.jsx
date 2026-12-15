@@ -172,19 +172,19 @@ describe('Google account entry points', () => {
     expect(authApi.linkGoogle).toBe(postLink);
     postLink.mockResolvedValue({ linked: true });
     openPage('/account/profile', sessionApi(fixture));
-    fireEvent.change(screen.getByLabelText(/current AYRA password/i), {
+    fireEvent.change(screen.getByLabelText(/current Ayrish Jewels password/i), {
       target: { value: 'fixture password' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Link Google' }));
     expect(await screen.findByTestId('google-link-success')).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('google-link-success')).toHaveTextContent(
-      'Google has been linked to your AYRA account.',
+      'Google has been linked to your Ayrish Jewels account.',
     );
     expect(postLink).toHaveBeenCalledExactlyOnceWith(
       { idToken: 'fixture-token', password: 'fixture password' },
       { signal: expect.any(AbortSignal) },
     );
-    expect(screen.getByLabelText(/current AYRA password/i)).toHaveValue('');
+    expect(screen.getByLabelText(/current Ayrish Jewels password/i)).toHaveValue('');
   });
 
   it('restores a Google session without triggering guest merge (signInSerial stays 0)', async () => {

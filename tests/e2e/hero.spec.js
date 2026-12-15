@@ -224,7 +224,7 @@ test.describe('homepage hero carousel', () => {
 
     await hero(page).getByRole('link', { name: 'Explore the Collection' }).click();
     await page
-      .getByRole('link', { name: /Ayra Artificial Jewellery, home/ })
+      .getByRole('link', { name: /Ayrish Jewels, home/ })
       .first()
       .click();
     await expect(hero(page)).toHaveAttribute('data-entrance', 'enter');

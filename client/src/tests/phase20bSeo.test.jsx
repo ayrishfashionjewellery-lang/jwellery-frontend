@@ -184,7 +184,7 @@ describe('Phase 20B page metadata', () => {
         config={live}
       />,
     );
-    expect(document.title).toBe('Rings · Ayra Artificial Jewellery');
+    expect(document.title).toBe('Rings · Ayrish Jewels');
     expect(document.querySelector('meta[name="robots"]').content).toBe(ROBOTS_INDEX);
     expect(document.querySelector('link[rel="canonical"]').href).toBe(
       'https://www.example.com/shop/rings',

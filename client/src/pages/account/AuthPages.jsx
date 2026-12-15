@@ -246,7 +246,7 @@ export function SignInPage() {
           [HTTP_ERROR_CODES.INVALID_CREDENTIALS]:
             'The email or password is incorrect, or this email address has not been verified yet.',
           [HTTP_ERROR_CODES.FORBIDDEN]:
-            'This sign-in cannot be used on the storefront. Sign out of other AYRA services and try again.',
+            'This sign-in cannot be used on the storefront. Sign out of other Ayrish Jewels services and try again.',
           extra: {
             [HTTP_ERROR_CODES.INVALID_CREDENTIALS]: (
               <p>

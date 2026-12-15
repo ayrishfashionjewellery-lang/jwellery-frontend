@@ -30,7 +30,7 @@ const icons = { Bell, CreditCard, FileText, ReceiptText, ShieldCheck, ShoppingBa
 const DEFAULT_SETTINGS = {
   general: {
     revision: 0,
-    displayName: `${adminBrand.wordmark} — ${adminBrand.descriptor}`,
+    displayName: adminBrand.storeName,
     timezone: null,
     market: 'IN',
     currency: 'INR',
@@ -1194,7 +1194,7 @@ export default function SettingsPage() {
         </span>
         <div className={styles['store-summary']}>
           <h2 id="settings-store-name">
-            {general.displayName || `${adminBrand.wordmark} — ${adminBrand.descriptor}`}
+            {general.displayName || adminBrand.storeName}
           </h2>
           <p>
             <span>{marketLabel}</span>

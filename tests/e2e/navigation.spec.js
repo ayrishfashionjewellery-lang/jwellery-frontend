@@ -49,7 +49,7 @@ test.describe('header layout across widths', () => {
       expect(await hasHorizontalOverflow(page), `overflow at ${width}`).toBe(false);
 
       const wordmark = page
-        .getByRole('link', { name: 'Ayra Artificial Jewellery, home' })
+        .getByRole('link', { name: 'Ayrish Jewels, home' })
         .filter({ visible: true });
       await expect(wordmark).toHaveCount(1);
       const box = await wordmark.boundingBox();
@@ -66,7 +66,7 @@ test.describe('header layout across widths', () => {
 
       const controls = await headerControls(page);
       for (const control of controls) {
-        if (control.name === 'Ayra Artificial Jewellery, home') continue;
+        if (control.name === 'Ayrish Jewels, home') continue;
         expect(
           Math.min(control.width, control.height),
           `${control.name} target at ${width}`,
@@ -226,7 +226,7 @@ test.describe('desktop mega menu', () => {
     await collections.click();
     await page.getByRole('link', { name: 'Gifting' }).first().focus();
     await page
-      .getByRole('link', { name: 'Ayra Artificial Jewellery, home' })
+      .getByRole('link', { name: 'Ayrish Jewels, home' })
       .filter({ visible: true })
       .focus();
     await expect(collections).toHaveAttribute('aria-expanded', 'false');

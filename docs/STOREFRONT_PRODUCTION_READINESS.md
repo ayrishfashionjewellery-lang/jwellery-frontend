@@ -15,8 +15,8 @@ on the business and infrastructure items below. This document does not mark any 
 
 | #   | Item                                                                                                      | Why it blocks                                                       |
 | --- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| B1  | Approved production domain → `VITE_SITE_ORIGIN`                                                           | No canonicals, OG URLs or sitemap without it                        |
-| B2  | Set `VITE_ALLOW_INDEXING=true` on **Production only**                                                     | Otherwise the site stays noindex                                    |
+| B1  | Production `VITE_SITE_ORIGIN=https://ayrishjewels.com` is set and applies on the next production deploy   | Canonical, Open Graph and sitemap URLs use that origin              |
+| B2  | Production `VITE_ALLOW_INDEXING=true` is set and applies on the next production deploy                    | Preview builds stay noindex                                         |
 | B3  | Remove or replace "Preview storefront — illustrative catalogue." (footer) and "Preview only" (newsletter) | Misleading on a live site                                           |
 | B4  | Verify or remove "diamond settings" / "18k gold diamond" in listing intros and alt text                   | Unverified material claims                                          |
 | B5  | Approve shipping, returns and payment policies                                                            | Those pages stay `noindex` until approved                           |
@@ -28,7 +28,7 @@ on the business and infrastructure items below. This document does not mark any 
 | #   | Item                                                                                                                                         | Owner              |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | I1  | API origin. If not same-origin `/api`, add it to CSP `connect-src`                                                                           | Owner + Codex      |
-| I2  | Run `generate-sitemap.mjs` in the deploy pipeline against the production API                                                                 | Owner / DevOps     |
+| I2  | Production `npm run build` runs `generate-sitemap.mjs` when `VITE_ALLOW_INDEXING=true`                    | Done in the client |
 | I3  | Catalogue over 2,400 products needs a backend sitemap feed                                                                                   | Codex              |
 | I4  | Per-product social previews and true 404 status need edge middleware or an OG endpoint                                                       | Owner decision     |
 | I5  | Verify on the first Vercel preview: `cleanUrls` serves `<route>.html`; CSP has no violations; preview `X-Robots-Tag` is present              | Owner / DevOps     |

@@ -558,7 +558,7 @@ export default function CollectionsPage() {
                         <h2 className={styles.cardTitle}>{col.name}</h2>
                       </a>
                       <p className={styles.cardDesc}>
-                        {col.description || 'Curated edit of AYRA jewellery pieces.'}
+                        {col.description || 'Curated edit of Ayrish Jewels pieces.'}
                       </p>
 
                       <div className={styles.cardFooter}>

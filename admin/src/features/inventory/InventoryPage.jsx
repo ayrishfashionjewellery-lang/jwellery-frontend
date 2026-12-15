@@ -329,7 +329,7 @@ export default function InventoryPage() {
     <div className={styles.studio}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>AYRA / Operations</p>
+          <p className={styles.eyebrow}>Ayrish Jewels</p>
           <h1>Inventory.</h1>
           <p>Manage product availability and variant stock.</p>
         </div>

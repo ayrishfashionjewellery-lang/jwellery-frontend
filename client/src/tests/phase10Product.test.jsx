@@ -206,7 +206,7 @@ describe('product detail page', () => {
       'href',
       '/shop/rings',
     );
-    expect(document.title).toBe('Aurelia Solitaire Ring · Ayra Artificial Jewellery');
+    expect(document.title).toBe('Aurelia Solitaire Ring · Ayrish Jewels');
     expect(screen.getByRole('radio', { name: 'Yellow Gold' })).toBeChecked();
     expect(screen.getByTestId('product-price')).toHaveTextContent('₹1,85,000');
   });

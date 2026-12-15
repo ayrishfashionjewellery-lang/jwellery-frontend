@@ -403,7 +403,7 @@ export default function OrdersPage() {
     <div className={styles.studio}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>AYRA / OPERATIONS</p>
+          <p className={styles.eyebrow}>Ayrish Jewels</p>
           <h1>Orders.</h1>
           <p className={styles.subtitle}>Monitor orders, payments and fulfilment in one place.</p>
         </div>

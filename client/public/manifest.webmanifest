@@ -1,0 +1,19 @@
+{
+  "id": "ayrishjewels",
+  "name": "Ayrish Jewels",
+  "short_name": "Ayrish Jewels",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F3",
+  "theme_color": "#FAF8F3",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

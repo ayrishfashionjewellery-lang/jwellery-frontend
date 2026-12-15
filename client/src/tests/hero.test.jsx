@@ -361,7 +361,7 @@ describe('CinematicHero entrance', () => {
     expect(first.hero).toHaveAttribute('data-entrance', 'intro');
     const veil = screen.getByTestId('brand-introduction');
     expect(veil).toHaveAttribute('aria-hidden', 'true');
-    expect(veil).toHaveTextContent('AYRA');
+    expect(veil).toHaveTextContent('AYRISH JEWELS');
     expect(window.sessionStorage.getItem(INTRO_SEEN_KEY)).toBe('1');
 
     fireEvent.animationEnd(veil);

@@ -2,17 +2,21 @@
  * Brand identity used by the storefront. Change it here only; components read it from this
  * module and never hardcode it.
  *
+ * - `id`: machine-readable brand identifier. Not a database, cookie, or project id.
  * - `name`: the full name, for page titles, accessible labels and legal lines.
  * - `wordmark`: the large display mark (opening animation, header logo, footer band).
- * - `descriptor`: the small line set beneath the wordmark in the header and the opening.
+ * - `descriptor`: optional small line beneath the wordmark. Empty when the wordmark is the full name.
+ * - `website`: the canonical public website. Indexing still depends on `VITE_SITE_ORIGIN`.
  */
 export const brand = Object.freeze({
-  name: 'Ayra Artificial Jewellery',
-  wordmark: 'AYRA',
-  descriptor: 'Artificial Jewellery',
-  /** Appended to page titles: "Rings · Ayra Artificial Jewellery". */
+  id: 'ayrishjewels',
+  name: 'Ayrish Jewels',
+  wordmark: 'AYRISH JEWELS',
+  descriptor: '',
+  website: 'https://ayrishjewels.com',
+  /** Appended to page titles: "Rings · Ayrish Jewels". */
   titleSeparator: ' · ',
-  homeTitle: 'Ayra Artificial Jewellery',
+  homeTitle: 'Ayrish Jewels',
 });
 
 export function pageTitle(label) {

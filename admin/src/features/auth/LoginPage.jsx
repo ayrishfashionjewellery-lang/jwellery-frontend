@@ -17,7 +17,7 @@ import styles from './LoginPage.module.css';
 const REASON_MESSAGES = {
   unauthorized: {
     tone: 'info',
-    text: 'Sign in with an administrator account to access AYRA Operations.',
+    text: 'Sign in with an administrator account to access Ayrish Jewels Admin.',
   },
   session_expired: {
     tone: 'warning',
@@ -235,18 +235,18 @@ export default function LoginPage() {
           </div>
         </main>
 
-        <aside className={styles.bento} aria-label="AYRA editorial showcase">
+        <aside className={styles.bento} aria-label="Ayrish Jewels editorial showcase">
           <div className={`${styles.tile} ${styles.tileHero}`}>
             <img
               src={heroPortraitImage}
-              alt="Editorial portrait featuring AYRA solitaire ring, pendant necklace, and pear-drop earrings on warm ivory silk"
+              alt="Editorial portrait featuring Ayrish Jewels solitaire ring, pendant necklace, and pear-drop earrings on warm ivory silk"
               className={styles.tileImage}
               decoding="async"
             />
           </div>
 
           <div className={`${styles.tile} ${styles.tileGold}`}>
-            <span className={styles.tileKicker}>AYRA Standards</span>
+            <span className={styles.tileKicker}>Ayrish Jewels Standards</span>
             <div>
               <p className={styles.tileGoldQuote}>Every detail matters.</p>
               <p className={styles.tileGoldSub}>Thoughtfully curated.</p>
@@ -264,7 +264,7 @@ export default function LoginPage() {
           <div className={`${styles.tile} ${styles.tileRing}`}>
             <img
               src={heroRingImage}
-              alt="AYRA gold solitaire ring resting on natural travertine stone and ivory silk"
+              alt="Ayrish Jewels gold solitaire ring resting on natural travertine stone and ivory silk"
               className={styles.tileImage}
               decoding="async"
             />
@@ -273,7 +273,7 @@ export default function LoginPage() {
           <div className={`${styles.tile} ${styles.tileTall}`}>
             <img
               src={sculptedEarringsImage}
-              alt="Macro view of AYRA sculptural champagne-gold pave twist earrings on ivory silk"
+              alt="Macro view of Ayrish Jewels sculptural champagne-gold pave twist earrings on ivory silk"
               className={styles.tileImage}
               decoding="async"
             />
@@ -282,7 +282,7 @@ export default function LoginPage() {
           <div className={`${styles.tile} ${styles.tileStrip}`}>
             <img
               src={curatedFlatlayImage}
-              alt="Curated arrangement of AYRA gold necklaces, hoops, cuffs, and rings on ivory silk"
+              alt="Curated arrangement of Ayrish Jewels gold necklaces, hoops, cuffs, and rings on ivory silk"
               className={styles.tileImage}
               decoding="async"
             />

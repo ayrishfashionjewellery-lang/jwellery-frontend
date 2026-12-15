@@ -782,7 +782,7 @@ export default function CollectionWorkspace({
             )}
           </div>
           <div className={styles.previewMetaRow}>
-            <span className={styles.previewEyebrow}>AYRA Collection</span>
+            <span className={styles.previewEyebrow}>Ayrish Jewels Collection</span>
             <span className={styles.statusPill}>
               <span
                 className={`${styles.statusDot} ${
@@ -799,7 +799,7 @@ export default function CollectionWorkspace({
           </div>
           <h3 className={styles.previewTitle}>{form.name.trim() || collection.name}</h3>
           <p className={styles.previewDesc}>
-            {form.description.trim() || 'Curated edit of AYRA jewellery pieces.'}
+            {form.description.trim() || 'Curated edit of Ayrish Jewels pieces.'}
           </p>
 
           {publicPreviewLoading ? (

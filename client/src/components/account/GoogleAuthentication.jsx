@@ -14,20 +14,20 @@ const messages = {
   'auth/popup-blocked':
     'Your browser blocked the Google sign-in window. Allow popups or use your email.',
   'auth/network-request-failed': 'Could not reach Google. Check your connection and try again.',
-  'auth/user-disabled': 'This Google or AYRA account cannot sign in.',
-  NETWORK_ERROR: 'Could not reach AYRA. Check your connection and try again.',
-  TIMEOUT: 'AYRA took too long to respond. Please try again.',
+  'auth/user-disabled': 'This Google or Ayrish Jewels account cannot sign in.',
+  NETWORK_ERROR: 'Could not reach Ayrish Jewels. Check your connection and try again.',
+  TIMEOUT: 'Ayrish Jewels took too long to respond. Please try again.',
   GOOGLE_LINK_REQUIRED:
-    'Sign in with your AYRA password first, then link Google from your profile.',
+    'Sign in with your Ayrish Jewels password first, then link Google from your profile.',
   GOOGLE_LINK_CONFLICT:
-    'Choose the same Google email as your AYRA account. An already linked Google account cannot be replaced here.',
+    'Choose the same Google email as your Ayrish Jewels account. An already linked Google account cannot be replaced here.',
   GOOGLE_TOKEN_INVALID: 'Your Google sign-in expired or could not be verified. Please try again.',
-  GOOGLE_ACCOUNT_DISABLED: 'This Google or AYRA account cannot sign in.',
+  GOOGLE_ACCOUNT_DISABLED: 'This Google or Ayrish Jewels account cannot sign in.',
   GOOGLE_UNAVAILABLE:
     'Google sign-in is temporarily unavailable. You can still sign in with email.',
   SERVICE_UNAVAILABLE:
     'Google sign-in is temporarily unavailable. You can still sign in with email.',
-  INVALID_CREDENTIALS: 'Your current AYRA password was not accepted.',
+  INVALID_CREDENTIALS: 'Your current Ayrish Jewels password was not accepted.',
   RATE_LIMITED: 'Too many attempts. Wait a few minutes before trying again.',
   GOOGLE_BUSY: 'Another Google sign-in is in progress.',
   AUTH_BUSY: 'Another sign-in is in progress.',
@@ -39,7 +39,7 @@ function describe(error) {
     messages[error?.code] ??
     (error?.status === 503 || error?.code?.startsWith('auth/')
       ? messages.GOOGLE_UNAVAILABLE
-      : 'AYRA could not complete Google sign-in. Please try again.')
+      : 'Ayrish Jewels could not complete Google sign-in. Please try again.')
   );
 }
 
@@ -141,7 +141,7 @@ export function GoogleLink() {
         Link Google
       </h2>
       <p className={styles.linkIntro}>
-        Confirm your AYRA password and choose the Google account with the same email address.
+        Confirm your Ayrish Jewels password and choose the Google account with the same email address.
       </p>
       <form
         className={styles.provider}
@@ -158,7 +158,7 @@ export function GoogleLink() {
           );
         }}
       >
-        <FormField id={id + '-password'} label="Current AYRA password" required>
+        <FormField id={id + '-password'} label="Current Ayrish Jewels password" required>
           <PasswordInput
             autoComplete="current-password"
             name="password"
@@ -183,7 +183,7 @@ export function GoogleLink() {
       )}
       {state.success && (
         <FormMessage tone="success" testId="google-link-success">
-          <p>Google has been linked to your AYRA account.</p>
+          <p>Google has been linked to your Ayrish Jewels account.</p>
         </FormMessage>
       )}
     </section>

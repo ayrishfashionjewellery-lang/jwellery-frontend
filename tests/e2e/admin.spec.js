@@ -11,8 +11,8 @@ async function openNavigationIfMobile(page) {
   }
 }
 
-test.describe('AYRA administrator operations console', () => {
-  test('renders AYRA administrator sign-in page and redirects protected routes fail-closed', async ({
+test.describe('Ayrish Jewels administrator operations console', () => {
+  test('renders Ayrish Jewels administrator sign-in page and redirects protected routes fail-closed', async ({
     page,
   }) => {
     for (const protectedPath of [
@@ -28,7 +28,7 @@ test.describe('AYRA administrator operations console', () => {
       await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     }
 
-    await expect(page.locator('[data-brand-mark]')).toHaveText('AYRA');
+    await expect(page.locator('[data-brand-mark]')).toHaveText('AYRISH JEWELS');
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
     await expect(page.getByText(/Store Management/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /register|sign up|create account/i })).toHaveCount(

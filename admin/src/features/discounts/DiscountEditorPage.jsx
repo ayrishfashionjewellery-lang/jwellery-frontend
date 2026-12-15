@@ -610,7 +610,7 @@ export default function DiscountEditorPage() {
                     value={form.code}
                     readOnly={isArchived}
                     maxLength={40}
-                    placeholder="e.g. AYRA15"
+                    placeholder="e.g. AYRISH15"
                     onChange={(e) => updateField('code', e.target.value.toUpperCase())}
                   />
                   {errors.code ? <span className={styles.fieldError}>{errors.code}</span> : null}

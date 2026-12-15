@@ -96,8 +96,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       origin: { type: 'string' },
       api: { type: 'string' },
       dist: { type: 'string', default: 'dist' },
+      'if-indexable': { type: 'boolean', default: false },
     },
   });
+  if (values['if-indexable'] && process.env.VITE_ALLOW_INDEXING !== 'true') {
+    console.log('sitemap skipped: VITE_ALLOW_INDEXING is not true');
+    process.exit(0);
+  }
   const origin = parseSiteOrigin(values.origin);
   if (!origin) throw new Error('--origin must be an https origin such as https://www.example.com');
   const api = new URL(values.api ?? '').href.replace(/\/+$/, '');

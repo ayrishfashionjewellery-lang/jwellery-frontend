@@ -90,9 +90,9 @@
 .wordmark {
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: 1.5rem;
-  letter-spacing: 0.28em;
-  line-height: 1;
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  letter-spacing: 0.1em;
+  line-height: 1.15;
   color: var(--color-charcoal);
 }
 

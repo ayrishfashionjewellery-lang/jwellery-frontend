@@ -266,9 +266,9 @@
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
   font-synthesis: none;
-  font-size: clamp(3.35rem, 15.5vw, 13.75rem);
+  font-size: clamp(1.05rem, 7.15vw, 6.5rem);
   line-height: 0.9;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: rgb(250 248 243 / 92%);
   user-select: none;

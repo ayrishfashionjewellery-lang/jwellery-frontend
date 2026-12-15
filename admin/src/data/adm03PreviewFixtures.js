@@ -258,7 +258,7 @@ export const PREVIEW_DISCOUNTS = [
   {
     id: 'disc-01',
     name: 'Festive Bridal Preview',
-    code: 'AYRA15',
+    code: 'AYRISH15',
     description: '15% introductory celebration offer across curated Signature Edit collections.',
     discountType: 'percentage',
     discountValue: 15,
@@ -284,7 +284,7 @@ export const PREVIEW_DISCOUNTS = [
     id: 'disc-02',
     name: 'First Order Welcome',
     code: 'WELCOME500',
-    description: 'Flat ₹500 privilege on a shopper’s first AYRA order above ₹2,500.',
+    description: 'Flat ₹500 privilege on a shopper’s first Ayrish Jewels order above ₹2,500.',
     discountType: 'fixed',
     discountValue: 50000,
     maxDiscountPaise: null,

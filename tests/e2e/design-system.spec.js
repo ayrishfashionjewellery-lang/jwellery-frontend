@@ -82,7 +82,7 @@ test.describe('design system route', () => {
 
     // document.fonts.check is true only when the real face for those glyphs is loaded.
     const loaded = await page.evaluate(() => ({
-      marcellus: document.fonts.check('400 32px Marcellus', 'AYRA Light, held in gold.'),
+      marcellus: document.fonts.check('400 32px Marcellus', 'AYRISH JEWELS'),
       inter400: document.fonts.check('400 16px Inter', 'Each piece is cast'),
       inter500: document.fonts.check('500 16px Inter', 'Add to bag'),
       inter600: document.fonts.check('600 16px Inter', 'Payment'),

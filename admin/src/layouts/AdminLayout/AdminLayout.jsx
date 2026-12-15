@@ -643,7 +643,7 @@ export default function AdminLayout() {
           </span>
           {!railCollapsed ? (
             <div className={styles.footerMeta}>
-              <span className={styles.footerTitle}>AYRA workspace</span>
+              <span className={styles.footerTitle}>Ayrish Jewels Admin</span>
               <span className={styles.footerSub}>Store administration</span>
             </div>
           ) : null}

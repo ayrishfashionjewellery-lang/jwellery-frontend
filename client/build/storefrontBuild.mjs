@@ -11,11 +11,12 @@
  */
 import { fileURLToPath } from 'node:url';
 
+import { brand } from '../src/config/brand.js';
 import { absoluteUrl, effectiveRobots, ROBOTS_INDEX, ROBOTS_PRIVATE } from '../src/config/site.js';
 import { PRIVATE_PATH_PREFIXES, staticSeoRoutes } from '../src/seo/routeSeo.js';
 import { metaDescription } from '../src/seo/structuredData.js';
 
-const BRAND_TITLE = 'Ayra Artificial Jewellery';
+const BRAND_TITLE = brand.name;
 const SEPARATOR = ' · ';
 const stubPath = () =>
   fileURLToPath(new URL('../src/data/mock/productionStub.js', import.meta.url));

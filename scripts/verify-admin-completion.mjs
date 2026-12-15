@@ -317,7 +317,7 @@ try {
   evidence.mutations.settingsUnsavedDraft = dirty.includes('unsaved');
 
   // Restore clean name
-  await displayName.fill(previousName || 'AYRA — Artificial Jewellery');
+  await displayName.fill(previousName || 'Ayrish Jewels');
   await expect(saveGeneral).toBeEnabled({ timeout: 5000 });
   await saveGeneral.click();
   await expect(page.getByText(/General settings saved|saved/i).first()).toBeVisible({

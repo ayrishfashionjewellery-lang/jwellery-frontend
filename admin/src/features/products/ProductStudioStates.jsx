@@ -91,7 +91,7 @@ export function StudioEmptyCatalogue() {
         <JewelleryRingIllustration />
         <h2 className={styles.emptyTitle}>Every collection starts with a piece.</h2>
         <p className={styles.emptyDesc}>
-          Add your first jewellery product to start building the AYRA catalogue.
+          Add your first jewellery product to start building the Ayrish Jewels catalogue.
         </p>
         <div className={styles.emptyActions}>
           <Link to={adminPath('/products/new')} className={styles.primaryCta}>

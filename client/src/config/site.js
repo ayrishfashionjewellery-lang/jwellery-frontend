@@ -1,8 +1,9 @@
 /**
  * Public site identity for SEO (Phase 20B).
  *
- * - `VITE_SITE_ORIGIN`: the approved production origin, e.g. `https://www.example.com`. No domain
- *   is hardcoded. Without it, canonical, Open Graph URLs and absolute image URLs are omitted.
+ * - `VITE_SITE_ORIGIN`: the approved production origin. The public website is
+ *   `https://ayrishjewels.com`. No domain is hardcoded here, so preview builds omit
+ *   canonical and Open Graph URLs until this variable is set.
  * - `VITE_ALLOW_INDEXING`: must be exactly `true` AND an origin must be configured before any
  *   page asks to be indexed. Every other build (local, preview, staging, review) is
  *   `noindex, nofollow`, so a preview deployment cannot be indexed by accident.

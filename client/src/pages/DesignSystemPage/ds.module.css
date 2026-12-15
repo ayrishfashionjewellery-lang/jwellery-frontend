@@ -527,7 +527,8 @@
   font-size: var(--font-size-h3);
   font-synthesis: none;
   font-weight: var(--font-weight-regular);
-  letter-spacing: 0.32em;
+  letter-spacing: 0.12em;
+  line-height: 1.15;
 }
 
 .specimenHeadline {

@@ -71,18 +71,21 @@
   place-items: center;
   align-content: center;
   row-gap: clamp(0.5rem, 1.4vw, 1.25rem);
+  padding-inline: clamp(0.75rem, 3vw, 2.5rem);
   pointer-events: none;
 }
 
 .wordmark {
   display: flex;
+  justify-content: center;
+  max-inline-size: 100%;
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
   font-synthesis: none;
-  font-size: clamp(4.5rem, 17vw, 20rem);
+  font-size: clamp(1.2rem, 6.2vw, 6.5rem);
   line-height: 1.05;
-  letter-spacing: 0.08em;
-  margin-inline-end: -0.08em; /* optical centring of the tracked caps */
+  letter-spacing: 0.04em;
+  margin-inline-end: -0.04em; /* optical centring of the tracked caps */
   text-transform: uppercase;
   color: var(--color-ivory);
   /* The reference's mask: characters rise from below into this clipped line. */

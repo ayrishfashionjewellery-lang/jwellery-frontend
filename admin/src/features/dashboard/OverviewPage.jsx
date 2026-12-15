@@ -184,7 +184,7 @@ export default function OverviewPage() {
   const totalVariantAlerts = lowStockCount + outOfStockCount + uninitializedCount;
   const stockThreshold = isCount(inventory?.lowStockThreshold) ? inventory.lowStockThreshold : 3;
 
-  const adminGreetingName = user?.fullName || 'AYRA Operations';
+  const adminGreetingName = user?.fullName || 'Ayrish Jewels Admin';
 
   return (
     <div className={styles.overviewRoot}>

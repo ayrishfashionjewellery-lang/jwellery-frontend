@@ -237,7 +237,7 @@ test.describe('keyboard and focus', () => {
       if (!info || (stops.length && info.key === stops[0].key)) break;
       stops.push(info);
     }
-    expect(stops.map((s) => s.key)).toContain('Ayra Artificial Jewellery, home');
+    expect(stops.map((s) => s.key)).toContain('Ayrish Jewels, home');
     expect(stops.filter((s) => !s.ring).map((s) => s.key)).toEqual([]);
     // Skip link is visually hidden until focused; every other stop is on screen.
     expect(stops.filter((s) => !s.visible).map((s) => s.key)).toEqual([]);

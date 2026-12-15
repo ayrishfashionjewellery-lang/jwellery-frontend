@@ -23,7 +23,7 @@ export default function SystemHealthPage() {
   const adminPath = useAdminPath();
 
   useEffect(() => {
-    document.title = 'System Health · Ayra Operations';
+    document.title = 'System Health · Ayrish Jewels Admin';
   }, []);
 
   const fetchOrderHealth = useCallback(

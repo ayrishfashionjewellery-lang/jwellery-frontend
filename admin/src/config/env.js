@@ -13,7 +13,7 @@ export function resolveAdminEnv(metaEnv = import.meta.env) {
   const dataMode = isProduction ? 'api' : requestedMode;
 
   return Object.freeze({
-    appName: metaEnv?.VITE_APP_NAME || 'Ayra Operations Admin',
+    appName: metaEnv?.VITE_APP_NAME || 'Ayrish Jewels Admin',
     apiBaseUrl: metaEnv?.VITE_API_BASE_URL || API_BASE_PATH,
     isDevelopment,
     isProduction,

@@ -1,19 +1,22 @@
 /**
- * Approved AYRA brand identity and Champagne & Ivory surface metadata for the Admin portal.
- * Colours and font stacks align with `@jewellery/shared/styles/tokens.css`.
+ * Ayrish Jewels admin identity. Colours and font stacks align with
+ * `@jewellery/shared/styles/tokens.css`.
  */
 export const adminBrand = Object.freeze({
-  wordmark: 'AYRA',
-  descriptor: 'Artificial Jewellery',
-  portalTitle: 'Operations Admin',
-  fullName: 'Ayra Artificial Jewellery Operations',
+  id: 'ayrishjewels',
+  wordmark: 'AYRISH JEWELS',
+  descriptor: 'Admin',
+  storeName: 'Ayrish Jewels',
+  portalTitle: 'Ayrish Jewels Admin',
+  fullName: 'Ayrish Jewels Admin',
+  name: 'Ayrish Jewels Admin',
   titleSeparator: ' · ',
   approvedMarket: 'India',
   approvedCurrency: 'INR',
   guestCheckoutEnabled: true,
 });
 
-/** Formats a page `<title>` string matching AYRA conventions. */
+/** Formats a page `<title>` string for the admin application. */
 export function adminPageTitle(sectionTitle) {
   return sectionTitle
     ? `${sectionTitle}${adminBrand.titleSeparator}${adminBrand.fullName}`

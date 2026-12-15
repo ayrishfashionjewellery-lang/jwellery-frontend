@@ -199,7 +199,7 @@ export const MOCK_COLLECTIONS = [
     id: 'col-signature',
     slug: 'signature',
     name: 'Signature Collection',
-    description: 'Core editorial silhouettes defining AYRA artificial jewellery.',
+    description: 'Core editorial silhouettes defining Ayrish Jewels.',
     images: [
       {
         url: 'https://preview.ayra.invalid/collections/signature.webp',

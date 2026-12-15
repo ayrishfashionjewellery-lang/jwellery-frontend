@@ -339,7 +339,7 @@ function OrderInspectionRoute({ id }) {
       </Link>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>AYRA / OPERATIONS</p>
+          <p className={styles.eyebrow}>Ayrish Jewels</p>
           <h1>Order inspection</h1>
           <p className={styles.subtitle}>
             Order {id ? `${id.slice(0, 8)}…${id.slice(-4)}` : 'unavailable'}

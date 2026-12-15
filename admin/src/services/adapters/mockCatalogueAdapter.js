@@ -77,7 +77,7 @@ export function createMockCatalogueAdapter() {
   const previewSettings = {
     general: {
       revision: 0,
-      displayName: 'AYRA — Artificial Jewellery',
+      displayName: 'Ayrish Jewels',
       timezone: 'Asia/Kolkata',
       market: 'IN',
       currency: 'INR',
@@ -1088,7 +1088,7 @@ export function createMockCatalogueAdapter() {
       }
       const nextDisplay =
         displayName === null
-          ? 'AYRA — Artificial Jewellery'
+          ? 'Ayrish Jewels'
           : displayName !== undefined
             ? String(displayName).trim()
             : previewSettings.general.displayName;

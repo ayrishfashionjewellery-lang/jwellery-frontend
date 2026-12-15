@@ -285,7 +285,7 @@ export function Typography() {
       ]}
     >
       <div className={styles.specimen} data-testid="type-specimen">
-        <p className={styles.specimenWordmark}>AYRA</p>
+        <p className={styles.specimenWordmark}>AYRISH JEWELS</p>
         <p className={`text-display ${styles.specimenHeadline}`}>Light, held in gold.</p>
         <h3 className="text-h2" style={{ margin: 0 }}>
           The Heirloom Collection

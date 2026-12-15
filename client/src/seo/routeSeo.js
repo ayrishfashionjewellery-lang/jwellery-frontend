@@ -7,9 +7,10 @@
  * lines describe illustrative campaign photography (for example "diamond"); those are not reused
  * as search snippets (see STOREFRONT_PRODUCTION_READINESS.md).
  */
+import { brand } from '../config/brand.js';
 import { ROBOTS_INDEX, ROBOTS_NOINDEX_FOLLOW, ROBOTS_PRIVATE } from '../config/site.js';
 
-const BRAND = 'Ayra Artificial Jewellery';
+const BRAND = brand.name;
 
 export const CATEGORY_ROUTES = Object.freeze({
   rings: {

@@ -62,9 +62,10 @@
 }
 
 .wordmark {
-  font-size: 1.375rem;
-  letter-spacing: 0.28em;
-  line-height: 1.08;
+  max-inline-size: 9.5rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
   color: var(--color-ivory);
 }
 

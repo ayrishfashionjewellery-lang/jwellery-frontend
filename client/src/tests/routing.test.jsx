@@ -14,7 +14,7 @@ describe('customer routing', () => {
 
     expect(screen.getByRole('banner')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Elegance Beyond Time.' })).toBeVisible();
-    expect(document.title).toBe('Ayra Artificial Jewellery');
+    expect(document.title).toBe('Ayrish Jewels');
   });
 
   it('no longer shows the technical foundation screen on the homepage', () => {
