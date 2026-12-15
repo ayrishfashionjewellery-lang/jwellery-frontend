@@ -9,7 +9,7 @@
     },
     {
       "source": "/((?!api/|api$|assets/).*)",
-      "destination": "/index"
+      "destination": "/spa"
     }
   ],
   "headers": [
