@@ -40,3 +40,6 @@ Thumbs.db
 
 # Local review artifacts (screenshots)
 artifacts/
+
+# Local Vercel project metadata
+.vercel

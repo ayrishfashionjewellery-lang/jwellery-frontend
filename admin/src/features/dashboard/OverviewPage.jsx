@@ -249,32 +249,64 @@ export default function OverviewPage() {
 
             <nav className={styles.quickBento} aria-label="Quick actions">
               <Link to={adminPath('/products/new')} className={styles.quickTile}>
-                <div className={styles.quickTileIcons}>
-                  <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
-                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
-                </div>
-                <span className={styles.quickTileLabel}>Add product</span>
+                <span className={styles.quickTileIcon} aria-hidden="true">
+                  <Plus size={16} strokeWidth={1.75} />
+                </span>
+                <span className={styles.quickTileCopy}>
+                  <span className={styles.quickTileLabel}>Add product</span>
+                  <span className={styles.quickTileHint}>New catalogue listing</span>
+                </span>
+                <ArrowRight
+                  className={styles.quickTileArrow}
+                  size={15}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </Link>
               <Link to={adminPath('/orders')} className={styles.quickTile}>
-                <div className={styles.quickTileIcons}>
-                  <Package size={15} strokeWidth={1.65} aria-hidden="true" />
-                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
-                </div>
-                <span className={styles.quickTileLabel}>Manage orders</span>
+                <span className={styles.quickTileIcon} aria-hidden="true">
+                  <Package size={16} strokeWidth={1.65} />
+                </span>
+                <span className={styles.quickTileCopy}>
+                  <span className={styles.quickTileLabel}>Manage orders</span>
+                  <span className={styles.quickTileHint}>Review and fulfil</span>
+                </span>
+                <ArrowRight
+                  className={styles.quickTileArrow}
+                  size={15}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </Link>
               <Link to={adminPath('/inventory')} className={styles.quickTile}>
-                <div className={styles.quickTileIcons}>
-                  <Boxes size={15} strokeWidth={1.65} aria-hidden="true" />
-                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
-                </div>
-                <span className={styles.quickTileLabel}>Update stock</span>
+                <span className={styles.quickTileIcon} aria-hidden="true">
+                  <Boxes size={16} strokeWidth={1.65} />
+                </span>
+                <span className={styles.quickTileCopy}>
+                  <span className={styles.quickTileLabel}>Update stock</span>
+                  <span className={styles.quickTileHint}>Variant availability</span>
+                </span>
+                <ArrowRight
+                  className={styles.quickTileArrow}
+                  size={15}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </Link>
               <Link to={adminPath('/media')} className={styles.quickTile}>
-                <div className={styles.quickTileIcons}>
-                  <ImageIcon size={15} strokeWidth={1.65} aria-hidden="true" />
-                  <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
-                </div>
-                <span className={styles.quickTileLabel}>Manage media</span>
+                <span className={styles.quickTileIcon} aria-hidden="true">
+                  <ImageIcon size={16} strokeWidth={1.65} />
+                </span>
+                <span className={styles.quickTileCopy}>
+                  <span className={styles.quickTileLabel}>Manage media</span>
+                  <span className={styles.quickTileHint}>Photos and assets</span>
+                </span>
+                <ArrowRight
+                  className={styles.quickTileArrow}
+                  size={15}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
               </Link>
             </nav>
           </section>
