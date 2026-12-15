@@ -5,16 +5,23 @@
  *    so no illustrative product record or demo photograph reaches `dist`. (Tree-shaking already
  *    removed the records, but the bundler still emitted four orphaned demo photographs.)
  * 2. `staticSeoPages`: writes a crawler-readable HTML head for every static public route
- *    (`dist/<route>/index.html`), a generic fallback `index.html` without a canonical, and
- *    `robots.txt`. Tags are marked `data-static-seo`; `main.jsx` removes them before React renders
- *    the page's own metadata, so a client-side navigation never keeps a stale canonical.
+ *    (`dist/<route>.html`). `index.html` is the homepage, including its canonical URL.
+ *    `spa.html` is the generic fallback for client routes that have no static file, and it
+ *    has no canonical. `robots.txt` is written beside them. Tags are marked `data-static-seo`;
+ *    `main.jsx` removes them before React renders the page's own metadata, so a client-side
+ *    navigation never keeps a stale canonical.
  */
 import { fileURLToPath } from 'node:url';
 
 import { brand } from '../src/config/brand.js';
 import { absoluteUrl, effectiveRobots, ROBOTS_INDEX, ROBOTS_PRIVATE } from '../src/config/site.js';
 import { PRIVATE_PATH_PREFIXES, staticSeoRoutes } from '../src/seo/routeSeo.js';
-import { metaDescription } from '../src/seo/structuredData.js';
+import {
+  metaDescription,
+  organizationJsonLd,
+  serializeJsonLd,
+  websiteJsonLd,
+} from '../src/seo/structuredData.js';
 
 const BRAND_TITLE = brand.name;
 const SEPARATOR = ' · ';
@@ -44,10 +51,13 @@ const escapeHtml = (value) =>
 
 const tag = (html) => html.replace(/^<(\w+)/, '<$1 data-static-seo');
 
-export function headFor(route, config, imageUrl) {
+export function headFor(route, config, imageUrl, jsonLd = []) {
   const title = route.title ? `${route.title}${SEPARATOR}${BRAND_TITLE}` : BRAND_TITLE;
   const description = metaDescription(route.description);
   const canonical = route.path ? absoluteUrl(route.path, config) : null;
+  const scripts = jsonLd
+    .filter(Boolean)
+    .map((data) => `<script type="application/ld+json">${serializeJsonLd(data)}</script>`);
   const lines = [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="robots" content="${effectiveRobots(route.robots ?? ROBOTS_INDEX, config)}" />`,
@@ -61,6 +71,7 @@ export function headFor(route, config, imageUrl) {
     canonical && `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
     imageUrl && `<meta property="og:image" content="${escapeHtml(imageUrl)}" />`,
     `<meta name="twitter:card" content="${imageUrl ? 'summary_large_image' : 'summary'}" />`,
+    ...scripts,
   ].filter(Boolean);
   return lines.map((line) => `    ${tag(line)}`).join('\n');
 }
@@ -94,16 +105,25 @@ export function staticSeoPages(config) {
       const template = index.source;
       const page = (head) => template.replace(PLACEHOLDER, head.trimStart());
 
-      // Fallback for every client-rendered route: generic, never canonical. Non-indexable builds
-      // publish noindex, nofollow here as well.
+      const routes = staticSeoRoutes();
+      const home = routes.find((route) => route.path === '/');
+      // Homepage only. Client routes without a static file use spa.html, which has no canonical,
+      // so a product URL is not statically canonicalised to the homepage.
+      index.source = page(
+        headFor(home, config, homeImage, [organizationJsonLd(config), websiteJsonLd(config)]),
+      );
       const fallback = {
         title: null,
-        description: staticSeoRoutes()[0].description,
+        description: home.description,
         robots: config.indexable ? ROBOTS_INDEX : ROBOTS_PRIVATE,
       };
-      index.source = page(headFor(fallback, config, homeImage));
+      this.emitFile({
+        type: 'asset',
+        fileName: 'spa.html',
+        source: page(headFor(fallback, config, homeImage)),
+      });
 
-      for (const route of staticSeoRoutes()) {
+      for (const route of routes) {
         if (route.path === '/') continue;
         this.emitFile({
           type: 'asset',
