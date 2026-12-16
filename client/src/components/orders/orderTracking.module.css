@@ -27,13 +27,8 @@
   font-size: 0.65rem;
 }
 
-.compact .rail {
-  /* Compact list cards stay horizontal even on narrow widths */
-  inset: calc(var(--marker) / 2 - 1px) calc(100% / (var(--cols, 5) * 2)) auto;
-  width: auto;
-  height: 2px;
-  left: calc(100% / (var(--cols, 5) * 2));
-  right: calc(100% / (var(--cols, 5) * 2));
+.compact .trackWrap[data-rail='horizontal'] .rail {
+  height: 3px;
 }
 
 .compact .railProgress {
@@ -113,14 +108,27 @@
   width: 100%;
 }
 
-/* Mobile: vertical continuous rail */
+/* One rail from the centre of the first marker to the centre of the last. */
 .rail {
   position: absolute;
-  inset: calc(var(--marker) / 2) auto auto 0.9rem;
-  width: 2px;
-  height: calc(100% - var(--marker));
+  top: var(--rail-top, calc(var(--marker) / 2));
+  left: var(--rail-left, calc(var(--marker) / 2 - 1.5px));
+  width: 3px;
+  height: var(--rail-size, calc(100% - var(--marker)));
   pointer-events: none;
   z-index: 0;
+}
+
+.trackWrap[data-rail='horizontal'] .rail {
+  width: var(--rail-size, auto);
+  height: 3px;
+}
+
+.trackWrap[data-rail='horizontal'] .railProgress {
+  height: 100%;
+  width: var(--progress, 0%);
+  max-height: none;
+  transition: width 0.45s ease;
 }
 
 .railBase,
@@ -266,22 +274,6 @@
   .panel {
     padding: var(--space-5);
     gap: var(--space-5);
-  }
-
-  .rail {
-    /* Centres of first and last markers in an N-column grid */
-    inset: calc(var(--marker) / 2 - 1px) calc(100% / (var(--cols, 5) * 2)) auto;
-    width: auto;
-    height: 2px;
-    left: calc(100% / (var(--cols, 5) * 2));
-    right: calc(100% / (var(--cols, 5) * 2));
-  }
-
-  .railProgress {
-    height: 100%;
-    width: var(--progress, 0%);
-    max-height: none;
-    transition: width 0.45s ease;
   }
 
   .track {

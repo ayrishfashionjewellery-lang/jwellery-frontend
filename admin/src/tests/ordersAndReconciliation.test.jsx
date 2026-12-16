@@ -288,7 +288,7 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     expect(screen.getByText(/Private Secret Street/i)).toBeInTheDocument();
     expect(screen.getByText(/18\.5204, 73\.8567/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel Order' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start Processing' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Update status' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Cancel Order' }));
     await user.selectOptions(screen.getByLabelText(/Cancellation reason/i), 'location_not_serviceable');

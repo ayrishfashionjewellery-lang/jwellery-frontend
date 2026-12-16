@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Flag, Package } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
-import {
-  ADMIN_CANCEL_REASONS,
-  primaryFulfilmentAction,
-} from '@jewellery/shared/commerce';
+import { ADMIN_CANCEL_REASONS } from '@jewellery/shared/commerce';
 import { EmptyState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
@@ -425,120 +422,236 @@ function Inspection({ order }) {
   );
 }
 
-function FulfilmentControls({ order, onAction, busy }) {
-  const [shipOpen, setShipOpen] = useState(false);
-  const [carrierReference, setCarrierReference] = useState('');
-  const [trackingReference, setTrackingReference] = useState('');
-  const primary = primaryFulfilmentAction(order);
-  const confirmed = order.orderState === 'confirmed';
-  if (!confirmed || order.reconciliationRequired) {
-    return (
-      <div className={styles.detailPanel} data-testid="fulfilment-controls">
-        <h2>Order status</h2>
-        <div className={styles.detailContent}>
-          <button type="button" className={styles.inspect} disabled>
-            {order.orderState === 'cancelled' ? 'Order Cancelled' : primary.label}
-          </button>
-        </div>
-      </div>
-    );
-  }
+const STATUS_OPTIONS = [
+  { value: 'confirmed', label: 'Order Confirmed' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'packed', label: 'Packed' },
+  { value: 'shipped', label: 'Shipped' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
 
-  if (!primary.action) {
-    return (
-      <div className={styles.detailPanel} data-testid="fulfilment-controls">
-        <h2>Order status</h2>
-        <div className={styles.detailContent}>
-          <button type="button" className={styles.inspect} disabled>
-            {primary.label}
-          </button>
-        </div>
-      </div>
-    );
-  }
+function currentStatusValue(order) {
+  if (order.orderState === 'cancelled') return 'cancelled';
+  if (order.fulfilmentState === 'unfulfilled') return 'confirmed';
+  return order.fulfilmentState || 'confirmed';
+}
+
+function statusRank(value) {
+  return { confirmed: 0, processing: 1, packed: 2, shipped: 3, delivered: 4, cancelled: 5 }[value] ?? 0;
+}
+
+function FulfilmentControls({ order, onAction, onCancelRequest, busy }) {
+  const current = currentStatusValue(order);
+  const [selected, setSelected] = useState(current);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [carrier, setCarrier] = useState(order.shipment?.carrierReference || '');
+  const [tracking, setTracking] = useState(order.shipment?.trackingReference || '');
+  const [trackingUrl, setTrackingUrl] = useState(order.shipment?.trackingUrl || '');
+  const [estimate, setEstimate] = useState('');
+  const [formError, setFormError] = useState('');
+  const locked = order.orderState !== 'confirmed' || order.reconciliationRequired || order.canFulfil === false;
+  const unchanged = selected === current;
+  const backward = statusRank(selected) < statusRank(current) && selected !== 'cancelled';
+  const needsShipment = selected === 'shipped';
+
+  useEffect(() => {
+    setSelected(current);
+    setConfirmOpen(false);
+  }, [current]);
+
+  const closeConfirm = () => {
+    setConfirmOpen(false);
+    setFormError('');
+  };
+
+  const submitUpdate = (event) => {
+    event.preventDefault();
+    if (busy || unchanged) return;
+    if (selected === 'cancelled') {
+      if (!canAdminCancelOrder(order)) {
+        setFormError('This order cannot be cancelled from its current stage.');
+        return;
+      }
+      closeConfirm();
+      onCancelRequest();
+      return;
+    }
+    if (backward && reason.trim().length < 8) {
+      setFormError('Enter a correction reason of at least 8 characters.');
+      return;
+    }
+    if (needsShipment && (!carrier.trim() || !tracking.trim())) {
+      setFormError('Courier and tracking number are required to mark an order shipped.');
+      return;
+    }
+    const body = {
+      action: 'set',
+      target: selected === 'confirmed' ? 'unfulfilled' : selected,
+    };
+    if (backward) body.correctionReason = reason.trim();
+    if (needsShipment) {
+      body.carrierReference = carrier.trim();
+      body.trackingReference = tracking.trim();
+    }
+    if (trackingUrl.trim()) body.trackingUrl = trackingUrl.trim();
+    if (estimate) {
+      const parsed = new Date(`${estimate}T00:00:00.000Z`);
+      if (!Number.isNaN(parsed.getTime())) body.estimatedDeliveryAt = parsed.toISOString();
+    }
+    setFormError('');
+    onAction(body);
+    closeConfirm();
+  };
 
   return (
     <div className={styles.detailPanel} data-testid="fulfilment-controls">
-      <h2>Order status</h2>
+      <h2>Update status</h2>
       <div className={styles.detailContent}>
-        {primary.action !== 'ship' || !shipOpen ? (
-          <button
-            type="button"
-            className={styles.inspect}
-            disabled={busy || primary.disabled}
-            onClick={() => {
-              if (primary.action === 'ship') {
-                setShipOpen(true);
+        <label className={styles.field} htmlFor="order-status-select">
+          Order status
+          <select
+            id="order-status-select"
+            className={styles.fieldControl}
+            value={selected}
+            disabled={busy || order.orderState === 'cancelled'}
+            onChange={(event) => {
+              setSelected(event.target.value);
+              setFormError('');
+            }}
+          >
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className={styles.primaryAction}
+          disabled={busy || unchanged || locked && selected !== 'cancelled'}
+          onClick={() => {
+            if (selected === 'cancelled') {
+              if (!canAdminCancelOrder(order)) {
+                setFormError('This order cannot be cancelled from its current stage.');
                 return;
               }
-              onAction({ action: primary.action });
-            }}
-          >
-            {primary.label}
-          </button>
-        ) : (
-          <form
-            data-testid="ship-modal-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const carrier = carrierReference.trim();
-              const tracking = trackingReference.trim();
-              if (!carrier || !tracking) return;
-              onAction({ action: 'ship', carrierReference: carrier, trackingReference: tracking });
-              setShipOpen(false);
-              setCarrierReference('');
-              setTrackingReference('');
-            }}
-          >
-            <p className={styles.muted}>Enter genuine courier details only. Do not invent tracking numbers.</p>
-            <label style={{ display: 'block', marginTop: '0.75rem' }}>
-              Courier / carrier
-              <input
-                value={carrierReference}
-                onChange={(event) => setCarrierReference(event.target.value)}
-                disabled={busy}
-                required
-                maxLength={100}
-                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
-              />
-            </label>
-            <label style={{ display: 'block', marginTop: '0.75rem' }}>
-              Tracking number
-              <input
-                value={trackingReference}
-                onChange={(event) => setTrackingReference(event.target.value)}
-                disabled={busy}
-                required
-                maxLength={120}
-                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
-              />
-            </label>
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
-              <button
-                type="submit"
-                className={styles.inspect}
-                disabled={busy || !carrierReference.trim() || !trackingReference.trim()}
-              >
-                Confirm Shipped
-              </button>
-              <button
-                type="button"
-                className={styles.button}
-                disabled={busy}
-                onClick={() => setShipOpen(false)}
-              >
-                Keep as Packed
-              </button>
-            </div>
-          </form>
-        )}
+              onCancelRequest();
+              return;
+            }
+            setConfirmOpen(true);
+          }}
+        >
+          Update status
+        </button>
+        {formError ? <p className={styles.formError}>{formError}</p> : null}
+        <p className={styles.muted}>
+          Choose the status directly. Intermediate stages are not given timestamps unless they were
+          actually recorded.
+        </p>
       </div>
+      {confirmOpen ? (
+        <form
+          className={styles.statusDialog}
+          role="dialog"
+          aria-labelledby="status-update-title"
+          data-testid="status-update-dialog"
+          onSubmit={submitUpdate}
+        >
+          <h3 id="status-update-title">Confirm status update</h3>
+          <p>
+            Order {order.orderNumber || order.id}: {STATUS_OPTIONS.find((option) => option.value === current)?.label}{' '}
+            → {STATUS_OPTIONS.find((option) => option.value === selected)?.label}
+          </p>
+          <p className={styles.muted}>
+            Payment status stays unchanged. Skipped stages will not receive timestamps.
+            {backward ? ' Later milestone times will be cleared.' : ''}
+          </p>
+          {backward ? (
+            <label className={styles.field}>
+              Correction reason
+              <textarea
+                className={styles.fieldControl}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                required
+                minLength={8}
+                maxLength={500}
+                rows={3}
+                disabled={busy}
+              />
+            </label>
+          ) : null}
+          {needsShipment ? (
+            <>
+              <label className={styles.field}>
+                Courier
+                <input
+                  className={styles.fieldControl}
+                  value={carrier}
+                  onChange={(event) => setCarrier(event.target.value)}
+                  required
+                  maxLength={100}
+                  disabled={busy}
+                />
+              </label>
+              <label className={styles.field}>
+                Tracking number
+                <input
+                  className={styles.fieldControl}
+                  value={tracking}
+                  onChange={(event) => setTracking(event.target.value)}
+                  required
+                  maxLength={120}
+                  disabled={busy}
+                />
+              </label>
+              <label className={styles.field}>
+                Tracking link
+                <input
+                  className={styles.fieldControl}
+                  value={trackingUrl}
+                  onChange={(event) => setTrackingUrl(event.target.value)}
+                  inputMode="url"
+                  placeholder="https://"
+                  maxLength={300}
+                  disabled={busy}
+                />
+              </label>
+              <label className={styles.field}>
+                Estimated delivery date
+                <input
+                  className={styles.fieldControl}
+                  type="date"
+                  value={estimate}
+                  onChange={(event) => setEstimate(event.target.value)}
+                  disabled={busy}
+                />
+              </label>
+            </>
+          ) : null}
+          {formError ? <p className={styles.formError}>{formError}</p> : null}
+          <div className={styles.dialogActions}>
+            <button type="submit" className={styles.primaryAction} disabled={busy}>
+              Confirm update
+            </button>
+            <button type="button" className={styles.button} disabled={busy} onClick={closeConfirm}>
+              Keep current status
+            </button>
+          </div>
+        </form>
+      ) : null}
     </div>
   );
 }
 
-function CancelControls({ order, onCancel, busy }) {
+function CancelControls({ order, onCancel, busy, openSignal = 0 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (openSignal > 0) setOpen(true);
+  }, [openSignal]);
   const [reasonCode, setReasonCode] = useState(ADMIN_CANCEL_REASONS[0].value);
   const [customerVisibleReason, setCustomerVisibleReason] = useState('');
   const [internalNote, setInternalNote] = useState('');
@@ -978,6 +1091,7 @@ function OrderInspectionRoute({ id }) {
   const { data: order, loading, error, reload } = useAsyncResource(fetch);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
+  const [cancelSignal, setCancelSignal] = useState(0);
   const notFound = !loading && ((!order && !error) || /not found/i.test(error));
 
   const runFulfilment = useCallback(
@@ -1062,8 +1176,8 @@ function OrderInspectionRoute({ id }) {
   );
 
   useEffect(() => {
-    document.title = adminPageTitle('Order inspection');
-  }, []);
+    document.title = adminPageTitle(order?.orderNumber || 'Order');
+  }, [order?.orderNumber]);
   return (
     <div className={styles.studio}>
       <Link className={styles.inspect} to={adminPath('/orders')}>
@@ -1071,11 +1185,19 @@ function OrderInspectionRoute({ id }) {
       </Link>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Ayrish Jewels</p>
-          <h1>Order inspection</h1>
+          <p className={styles.eyebrow}>Back office</p>
+          <h1>{order?.orderNumber || 'Order'}</h1>
           <p className={styles.subtitle}>
-            Order {order?.orderNumber || (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : 'unavailable')}
+            {order?.placedAt
+              ? `Placed ${formatOrderTimestamp(order.placedAt)}`
+              : 'Order details'}
           </p>
+          {order ? (
+            <div className={styles.headerStatuses}>
+              <OrderStatus value={order.orderState === 'cancelled' ? 'cancelled' : order.fulfilmentState} tones={FULFILMENT_STATE_TONE} />
+              <OrderStatus value={order.paymentState} tones={PAYMENT_STATE_TONE} />
+            </div>
+          ) : null}
         </div>
         <RefreshOrders busy={loading || busy} onClick={reload} />
       </header>
@@ -1100,14 +1222,24 @@ function OrderInspectionRoute({ id }) {
               <Inspection order={order} />
             </div>
             <aside className={styles.detailWorkbenchAside}>
-              <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
+              <FulfilmentControls
+                order={order}
+                onAction={runFulfilment}
+                onCancelRequest={() => setCancelSignal((value) => value + 1)}
+                busy={busy}
+              />
               <ChargeAndPaymentControls
                 order={order}
                 onConfirmCharges={runConfirmCharges}
                 onRecordPayment={runRecordPayment}
                 busy={busy}
               />
-              <CancelControls order={order} onCancel={runCancel} busy={busy} />
+              <CancelControls
+                order={order}
+                onCancel={runCancel}
+                busy={busy}
+                openSignal={cancelSignal}
+              />
               <NoteControls onAdd={runNote} busy={busy} />
               {actionError && <OrderError message={actionError} onRetry={reload} />}
             </aside>

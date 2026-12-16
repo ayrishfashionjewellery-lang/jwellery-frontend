@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Check, Package, X } from 'lucide-react';
 
 import {
@@ -10,17 +11,17 @@ import styles from './orderTracking.module.css';
 
 const STAGE_INDEX = Object.fromEntries(TRACKING_STAGES.map((stage, index) => [stage.id, index]));
 
-function progressPercent(tracking) {
+function progressPercent(tracking, columnCount) {
+  const span = Math.max((columnCount || 5) - 1, 1);
   if (tracking.cancelled) {
     const completed = tracking.stages.filter((stage) => stage.state === 'completed');
     if (completed.length === 0) return 0;
-    const lastId = completed[completed.length - 1].id;
-    return ((STAGE_INDEX[lastId] ?? 0) / 4) * 100;
+    return ((completed.length - 1) / span) * 100;
   }
   const id = tracking.currentStageId;
   if (id === 'awaiting_payment' || id === 'expired') return 0;
   const index = STAGE_INDEX[id] ?? 0;
-  return (index / 4) * 100;
+  return (index / span) * 100;
 }
 
 function latestUpdate(tracking) {
@@ -58,10 +59,48 @@ function stageList(tracking) {
 export default function OrderTrackingTimeline({ order, className = '', compact = false }) {
   const tracking = resolveOrderTracking(order);
   const cancelled = Boolean(tracking.cancelled);
-  const percent = progressPercent(tracking);
   const latest = latestUpdate(tracking);
   const stages = stageList(tracking);
   const columnCount = stages.length + (cancelled ? 1 : 0);
+  const percent = progressPercent(tracking, columnCount);
+  const trackRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const root = trackRef.current;
+    if (!root) return undefined;
+    const measure = () => {
+      const markers = root.querySelectorAll('[data-marker]');
+      if (markers.length < 2) return;
+      const wrap = root.getBoundingClientRect();
+      const first = markers[0].getBoundingClientRect();
+      const last = markers[markers.length - 1].getBoundingClientRect();
+      const horizontal =
+        compact || window.matchMedia('(min-width: 768px)').matches;
+      if (horizontal) {
+        const left = first.left - wrap.left + first.width / 2;
+        const width = last.left + last.width / 2 - (first.left + first.width / 2);
+        root.style.setProperty('--rail-top', `${first.top - wrap.top + first.height / 2 - 1}px`);
+        root.style.setProperty('--rail-left', `${left}px`);
+        root.style.setProperty('--rail-size', `${Math.max(width, 0)}px`);
+        root.dataset.rail = 'horizontal';
+      } else {
+        const top = first.top - wrap.top + first.height / 2;
+        const height = last.top + last.height / 2 - (first.top + first.height / 2);
+        root.style.setProperty('--rail-top', `${top}px`);
+        root.style.setProperty('--rail-left', `${first.left - wrap.left + first.width / 2 - 1}px`);
+        root.style.setProperty('--rail-size', `${Math.max(height, 0)}px`);
+        root.dataset.rail = 'vertical';
+      }
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(root);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [columnCount, compact, cancelled, tracking.currentStageId]);
 
   return (
     <section
@@ -84,7 +123,7 @@ export default function OrderTrackingTimeline({ order, className = '', compact =
         </header>
       ) : null}
 
-      <div className={styles.trackWrap}>
+      <div className={styles.trackWrap} ref={trackRef}>
         <div className={styles.rail} style={{ '--progress': `${percent}%` }} aria-hidden="true">
           <span className={styles.railBase} />
           <span className={styles.railProgress} />
@@ -101,7 +140,7 @@ export default function OrderTrackingTimeline({ order, className = '', compact =
                 data-state={stage.state}
                 data-testid={`tracking-stage-${stage.id}`}
               >
-                <span className={styles.marker} aria-hidden="true">
+                <span className={styles.marker} data-marker="" aria-hidden="true">
                   {showCheck ? <Check size={14} strokeWidth={2.5} /> : null}
                 </span>
                 <div className={styles.copy}>
@@ -123,7 +162,7 @@ export default function OrderTrackingTimeline({ order, className = '', compact =
               data-state="cancelled"
               data-testid="tracking-stage-cancelled"
             >
-              <span className={styles.marker} aria-hidden="true">
+              <span className={styles.marker} data-marker="" aria-hidden="true">
                 <X size={14} strokeWidth={2.5} />
               </span>
               <div className={styles.copy}>

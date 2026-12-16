@@ -262,6 +262,22 @@ export default function OrderDetailView({
                 <dd>{order.shipment.trackingReference}</dd>
               </div>
             ) : null}
+            {/^https:\/\/\S+$/i.test(order.shipment?.trackingUrl || '') ? (
+              <div>
+                <dt>Track shipment</dt>
+                <dd>
+                  <a href={order.shipment.trackingUrl} rel="noopener noreferrer" target="_blank">
+                    Open tracking link
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+            {order.shipment?.estimatedDeliveryAt ? (
+              <div>
+                <dt>Estimated delivery</dt>
+                <dd>{formatOrderDateTime(order.shipment.estimatedDeliveryAt)}</dd>
+              </div>
+            ) : null}
           </dl>
         </section>
 

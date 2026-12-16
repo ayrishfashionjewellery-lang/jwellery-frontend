@@ -3,6 +3,7 @@ import { ShoppingBag } from 'lucide-react';
 
 import OrderTrackingTimeline from '../../components/orders/OrderTrackingTimeline.jsx';
 import Button from '../../components/ui/Button.jsx';
+import { formatOrderDateTime } from '@jewellery/shared/commerce';
 import { formatPrice } from '../../utils/formatPrice.js';
 
 import commerce from './accountCommerce.module.css';
@@ -93,6 +94,15 @@ function ProductLine({ line }) {
   );
 }
 
+function latestStamp(order) {
+  const stages = order.tracking?.stages;
+  if (!Array.isArray(stages)) return null;
+  for (let i = stages.length - 1; i >= 0; i -= 1) {
+    if (stages[i]?.at) return formatOrderDateTime(stages[i].at);
+  }
+  return null;
+}
+
 function OrderCard({ order }) {
   const [expanded, setExpanded] = useState(false);
   const badge = statusBadge(order);
@@ -120,9 +130,16 @@ function OrderCard({ order }) {
           <p className={commerce.orderNumber}>{order.orderNumber || order.id}</p>
           {placed && <p className={commerce.fine}>Placed {placed}</p>}
         </div>
-        <p className={commerce.statusBadge} data-state={badge.id}>
-          {badge.label}
-        </p>
+        <div className={commerce.cardBadges}>
+          <p className={commerce.statusBadge} data-state={badge.id}>
+            {badge.label}
+          </p>
+          {order.paymentState ? (
+            <p className={commerce.statusBadge} data-state={order.paymentState}>
+              {label(order.paymentState)}
+            </p>
+          ) : null}
+        </div>
       </header>
 
       {lines.length > 0 && (
@@ -158,6 +175,9 @@ function OrderCard({ order }) {
           {order.tracking?.statusMessage && (
             <p className={commerce.trackMessage}>{order.tracking.statusMessage}</p>
           )}
+          {latestStamp(order) ? (
+            <p className={commerce.fine}>Latest update · {latestStamp(order)}</p>
+          ) : null}
         </div>
       )}
 
@@ -167,7 +187,7 @@ function OrderCard({ order }) {
           <strong>{money(footerAmount)}</strong>
         </p>
         <div className={commerce.cardActions}>
-          <Button size="sm" variant="secondary" to={detailHref}>
+          <Button size="sm" to={detailHref}>
             {cancelled ? 'View Order Details' : 'View & Track Order'}
           </Button>
           {order.canCancel && (
