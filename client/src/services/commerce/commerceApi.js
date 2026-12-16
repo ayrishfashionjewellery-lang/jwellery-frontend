@@ -277,6 +277,20 @@ function normalizeImage(image) {
   };
 }
 
+function normalizeListLine(line) {
+  const options = line?.options && typeof line.options === 'object' ? line.options : {};
+  return {
+    productName: text(line?.productName),
+    slug: text(line?.slug),
+    quantity: count(line?.quantity),
+    unitPricePaise: paise(line?.unitPricePaise),
+    lineSubtotalPaise: paise(line?.lineSubtotalPaise),
+    finish: text(line?.finish) ?? text(options.finish),
+    size: text(line?.size) ?? text(options.size),
+    image: safeImage(line?.image),
+  };
+}
+
 export function normalizeOrderSummary(order) {
   if (!order || typeof order.id !== 'string') return null;
   return {
@@ -294,6 +308,14 @@ export function normalizeOrderSummary(order) {
     pieceCount: count(order.pieceCount),
     previewImage: normalizeImage(order.previewImage),
     previewProductName: text(order.previewProductName),
+    lines: Array.isArray(order.lines) ? order.lines.map(normalizeListLine) : [],
+    tracking: normalizeTracking(order.tracking),
+    cancellationReason: text(order.cancellationReason),
+    cancelledBy: text(order.cancelledBy),
+    cancelledAt: text(order.cancelledAt) ?? order.cancelledAt?.toISOString?.() ?? null,
+    chargesDetermined: order.chargesDetermined === true,
+    determinedPayablePaise: paise(order.determinedPayablePaise),
+    canCancel: order.canCancel === true,
   };
 }
 
@@ -480,8 +502,19 @@ export function createCommerceApi(http = defaultHttp) {
       };
     },
 
-    async listOrders({ page = 1, pageSize = 10 } = {}, options) {
-      const payload = await http.get(`/me/orders?page=${page}&pageSize=${pageSize}`, options);
+    async listOrders(
+      { page = 1, pageSize = 10, q, view, placedFrom, placedTo } = {},
+      options,
+    ) {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (q) params.set('q', q);
+      if (view && view !== 'all') params.set('view', view);
+      if (placedFrom) params.set('placedFrom', placedFrom);
+      if (placedTo) params.set('placedTo', placedTo);
+      const payload = await http.get(`/me/orders?${params.toString()}`, options);
       return {
         items: (payload.data?.items ?? []).map(normalizeOrderSummary).filter(Boolean),
         meta: payload.meta ?? null,

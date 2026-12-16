@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
 import DeliveryAddressEditor from '../../components/address/DeliveryAddressEditor.jsx';
 import FormMessage from '../../components/account/FormMessage.jsx';
@@ -16,10 +16,10 @@ import { commerceApi } from '../../services/commerce/commerceApi.js';
 import { describeCommerceError } from '../../services/commerce/messages.js';
 import { HTTP_ERROR_CODES } from '../../services/http';
 import { useAuth } from '../../state/authStore.js';
-import { formatPrice } from '../../utils/formatPrice.js';
 
 import styles from './account.module.css';
 import commerce from './accountCommerce.module.css';
+import { OrderHistory, OrdersLoading } from './OrderHistory.jsx';
 import OrderDetailView from './OrderDetailView.jsx';
 
 /* ------------------------------------------------------------------ addresses */
@@ -272,128 +272,130 @@ export function AddressesSection() {
 
 /* --------------------------------------------------------------------- orders */
 
-const STATE_LABELS = {
-  awaiting_payment: 'Awaiting payment',
-  confirmed: 'Confirmed',
-  cancelled: 'Cancelled',
-  expired: 'Expired',
-  pending: 'Payment Pending',
-  failed: 'Failed',
-  paid: 'Paid',
-  reconciliation_required: 'Being checked',
-  unfulfilled: 'Not yet dispatched',
-  processing: 'Being prepared',
-  packed: 'Packed',
-  shipped: 'Shipped',
-  delivered: 'Delivered',
-  none: 'None',
-  requested: 'Refund requested',
-  pay_later: 'Pay Later',
-};
-const label = (value) =>
-  STATE_LABELS[value] ?? (value ? value.replace(/[_-]+/g, ' ') : 'Not available');
-const money = (paise) => (paise === null ? 'Not calculated' : formatPrice(paise));
-const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' });
-const formatDate = (iso) => {
-  const date = iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : 'Date not available';
-};
 const PAGE_SIZE = 10;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function dayBound(value, edge) {
+  if (!DAY.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(
+    year,
+    month - 1,
+    day,
+    edge === 'end' ? 23 : 0,
+    edge === 'end' ? 59 : 0,
+    edge === 'end' ? 59 : 0,
+    edge === 'end' ? 999 : 0,
+  );
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
 
 /**
- * Order history (Phase 17 `/me/orders`). Shows only orders the server returns, with their
- * recorded totals; an empty history is shown only after a successful read.
+ * Order history (`/me/orders`). Filters and cards use the server list; progress comes from
+ * the same tracking payload as Order Details.
  */
 export function OrdersSection() {
+  const auth = useAuth();
   const [params, setParams] = useSearchParams();
   const page = Math.max(1, Math.min(50, Number.parseInt(params.get('page') ?? '1', 10) || 1));
-  const list = useAccountRead((options) =>
-    commerceApi.listOrders({ page, pageSize: PAGE_SIZE }, options),
-  );
-  const { retry } = list;
-  const lastPage = useRef(page);
+  const q = params.get('q') ?? '';
+  const view = params.get('view') ?? 'all';
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const [draftQuery, setDraftQuery] = useState(q);
+  const request = {
+    page,
+    pageSize: PAGE_SIZE,
+    q: q.trim() || undefined,
+    view: view === 'all' ? undefined : view,
+    placedFrom: dayBound(from, 'start'),
+    placedTo: dayBound(to, 'end'),
+  };
+  const requestKey = JSON.stringify(request);
+  const list = useAccountRead((options) => commerceApi.listOrders(request, options));
+  const { retry, replace } = list;
+  const lastKey = useRef(requestKey);
+  const requestRef = useRef(request);
+  requestRef.current = request;
+
   useEffect(() => {
-    if (lastPage.current === page) return;
-    lastPage.current = page;
+    setDraftQuery(q);
+  }, [q]);
+
+  useEffect(() => {
+    if (draftQuery.trim() === q.trim()) return undefined;
+    const handle = window.setTimeout(() => {
+      const next = new URLSearchParams(params);
+      const trimmed = draftQuery.trim();
+      if (trimmed) next.set('q', trimmed);
+      else next.delete('q');
+      next.delete('page');
+      setParams(next);
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [draftQuery, q, params, setParams]);
+
+  useEffect(() => {
+    if (lastKey.current === requestKey) return;
+    lastKey.current = requestKey;
     retry();
-  }, [page, retry]);
+  }, [requestKey, retry]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      auth.withSession((options) => commerceApi.listOrders(requestRef.current, options)).then(
+        (data) => replace(data),
+        () => {},
+      );
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [auth.withSession, replace]);
+
+  const write = (patch, resetPage = true) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(patch)) {
+      if (!value || value === 'all') next.delete(key);
+      else next.set(key, value);
+    }
+    if (resetPage) next.delete('page');
+    setParams(next);
+  };
+
+  const filtered = Boolean(q.trim() || (view && view !== 'all') || from || to);
+  const items = list.data?.items ?? [];
   const meta = list.data?.meta;
 
   return (
     <>
       <PageMeta title={'Orders'} robots={ROBOTS_PRIVATE} />
-      <header className={styles.sectionHeader}>
-        <h1 className={styles.title}>My Orders</h1>
-      </header>
-      {list.status === 'loading' && (
-        <p className={styles.lede} role="status" data-testid="orders-loading">
-          Loading your orders…
-        </p>
-      )}
+      {list.status === 'loading' && <OrdersLoading />}
       {list.status === 'error' && (
         <LoadFailure what="orders" error={list.error} onRetry={list.retry} testId="orders-error" />
       )}
-      {list.status === 'ready' && list.data.items.length === 0 && (
-        <div className={styles.empty} data-testid="orders-empty">
-          <p className={styles.emptyTitle}>No orders yet</p>
-          <p className={styles.lede}>
-            When you place an order, it will appear here.
-          </p>
-          <div>
-            <Button variant="secondary" to="/shop">
-              Explore the Collection
-            </Button>
-          </div>
-        </div>
-      )}
-      {list.status === 'ready' && list.data.items.length > 0 && (
-        <>
-          <ul className={commerce.orderList} data-testid="order-list">
-            {list.data.items.map((order) => (
-              <li key={order.id} className={commerce.orderRow} data-testid="order-row">
-                <div>
-                  <Link
-                    to={`/account/orders/${encodeURIComponent(order.id)}`}
-                    className={commerce.orderLink}
-                  >
-                    Order {order.orderNumber || order.id}
-                  </Link>
-                  <p className={commerce.fine}>
-                    Placed {formatDate(order.placedAt)}
-                    {order.paymentMethod === 'pay_later' &&
-                      order.orderState !== 'cancelled' &&
-                      order.paymentState === 'pending' &&
-                      ' · Payment pending'}
-                    {order.sandbox && ' · Test order'}
-                  </p>
-                </div>
-                <p className={commerce.orderStatus}>{label(order.orderState)}</p>
-                <p className={commerce.orderTotal}>{money(order.totals.payablePaise)}</p>
-              </li>
-            ))}
-          </ul>
-          {meta && meta.totalPages > 1 && (
-            <nav aria-label="Order pages" className={styles.formActions}>
-              <Button
-                variant="text"
-                disabled={page <= 1}
-                onClick={() => setParams({ page: String(page - 1) })}
-              >
-                Previous
-              </Button>
-              <span>
-                Page {meta.page} of {meta.totalPages}
-              </span>
-              <Button
-                variant="text"
-                disabled={!meta.hasNextPage}
-                onClick={() => setParams({ page: String(page + 1) })}
-              >
-                Next
-              </Button>
-            </nav>
-          )}
-        </>
+      {list.status === 'ready' && (
+        <OrderHistory
+          items={items}
+          meta={meta}
+          filters={{ view, from, to }}
+          draftQuery={draftQuery}
+          onDraftQuery={setDraftQuery}
+          onView={(nextView) => write({ view: nextView })}
+          onDate={(key, value) => write({ [key]: value })}
+          filtered={filtered}
+          onClear={() => setParams({})}
+          onPage={(nextPage) => {
+            const next = new URLSearchParams(params);
+            if (nextPage <= 1) next.delete('page');
+            else next.set('page', String(nextPage));
+            setParams(next);
+          }}
+        />
       )}
     </>
   );

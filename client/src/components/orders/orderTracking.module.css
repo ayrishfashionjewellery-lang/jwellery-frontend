@@ -113,6 +113,66 @@
   line-height: 1.5;
 }
 
+.timeline[data-compact='true'] {
+  padding: var(--space-2) 0;
+  border: 0;
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.timeline[data-compact='true'] .track {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0;
+  min-inline-size: 22rem;
+}
+
+.timeline[data-compact='true'] .stage {
+  flex: 1 0 4.25rem;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+  min-inline-size: 4.25rem;
+}
+
+.timeline[data-compact='true'] .marker {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-width: 1px;
+}
+
+.timeline[data-compact='true'] .stage[data-state='completed'] .marker {
+  background: color-mix(in srgb, var(--color-success, #5a7a5c) 55%, var(--color-ivory, #faf8f3));
+}
+
+.timeline[data-compact='true'] .stage[data-state='current'] .marker {
+  width: 0.85rem;
+  height: 0.85rem;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-champagne, #c4a574) 35%, transparent);
+  animation: none;
+}
+
+.timeline[data-compact='true'] .connector {
+  left: auto;
+  right: 50%;
+  top: 0.32rem;
+  width: calc(100% - 0.85rem);
+  height: 1px;
+  transform: translateX(-50%);
+}
+
+.timeline[data-compact='true'] .label {
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.timeline[data-compact='true'] .stage[data-state='current'] .label {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
 @media (min-width: 768px) {
   .track {
     flex-direction: row;

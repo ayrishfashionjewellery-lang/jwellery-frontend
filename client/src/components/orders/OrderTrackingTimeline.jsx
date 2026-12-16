@@ -8,20 +8,21 @@ import styles from './orderTracking.module.css';
  * Connected order journey — horizontal on desktop, vertical on mobile.
  * Stages and timestamps come from persisted order tracking only.
  */
-export default function OrderTrackingTimeline({ order, className = '' }) {
+export default function OrderTrackingTimeline({ order, className = '', compact = false }) {
   const tracking = resolveOrderTracking(order);
   const cancelled = Boolean(tracking.cancelled);
 
   return (
     <section
       className={`${styles.timeline} ${className}`.trim()}
-      aria-label="Order tracking"
+      aria-label={compact ? 'Order progress' : 'Order tracking'}
       data-testid="order-tracking-timeline"
+      data-compact={compact ? 'true' : undefined}
       data-cancelled={cancelled ? 'true' : undefined}
     >
       <ol className={styles.track}>
         {tracking.stages.map((stage, index) => {
-          const stamp = formatOrderDateTime(stage.at);
+          const stamp = compact ? null : formatOrderDateTime(stage.at);
           return (
             <li
               key={stage.id}
@@ -31,7 +32,9 @@ export default function OrderTrackingTimeline({ order, className = '' }) {
             >
               {index > 0 && <span className={styles.connector} aria-hidden="true" />}
               <span className={styles.marker} aria-hidden="true">
-                {stage.state === 'completed' ? <Check size={14} strokeWidth={2.25} /> : null}
+                {!compact && stage.state === 'completed' ? (
+                  <Check size={14} strokeWidth={2.25} />
+                ) : null}
               </span>
               <div className={styles.copy}>
                 <p className={styles.label}>{stage.label}</p>
