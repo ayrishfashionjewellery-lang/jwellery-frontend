@@ -217,6 +217,11 @@ test.describe('checkout gate and delivery address', () => {
 
     await page.goto('/checkout');
     await expect(page).toHaveURL(/\/checkout$/);
+    await expect(page.getByTestId('checkout-shell')).toBeVisible();
+    await expect(page.getByTestId('site-header')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Ayrish Jewels, home/ })).toHaveCount(0);
+    await expect(page.getByTestId('checkout-footer')).toContainText('© 2026 Ayrish Jewels');
     const map = page.getByTestId('delivery-map');
     await expect(map).toBeVisible();
     await expect(page.locator('.leaflet-container')).toBeVisible();
@@ -248,7 +253,7 @@ test.describe('checkout gate and delivery address', () => {
     await expect(page.getByRole('checkbox', { name: /Save this address/ })).not.toBeChecked();
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
     await expect(page.getByTestId('delivery-pending')).toContainText('411001');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to Previous Step' }).click();
     await expect(page.getByRole('textbox', { name: /House/ })).toHaveValue('18 Residency');
     await page.getByRole('button', { name: 'Continue to Delivery Options' }).click();
     await page.getByRole('button', { name: 'Continue to Payment' }).click();

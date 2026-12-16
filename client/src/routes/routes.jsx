@@ -1,5 +1,7 @@
 import InlineLoader from '../components/feedback/InlineLoader';
 import RouteErrorPage from '../components/feedback/RouteErrorPage';
+import CheckoutLayout from '../layouts/CheckoutLayout';
+import CustomerSessionLayout from '../layouts/CustomerSessionLayout';
 import RootLayout from '../layouts/RootLayout';
 import StorefrontLayout from '../layouts/StorefrontLayout';
 import HomePage from '../pages/HomePage';
@@ -91,13 +93,15 @@ function lazyPage(path, load) {
 
 /**
  * Phase 11 commerce pages, each its own chunk (the homepage bundle does not carry them). The bag
- * drawer is a separate lazy chunk opened from the header.
+ * drawer is a separate lazy chunk opened from the header. Checkout uses `CHECKOUT_ROUTE` so it
+ * mounts the dedicated checkout shell instead of the storefront chrome.
  */
 export const COMMERCE_ROUTES = [
   lazyPage('bag', () => import('../pages/BagPage')),
   lazyPage('wishlist', () => import('../pages/WishlistPage')),
-  lazyPage('checkout', () => import('../pages/CheckoutPage')),
 ];
+
+export const CHECKOUT_ROUTE = lazyPage('checkout', () => import('../pages/CheckoutPage'));
 
 /**
  * Account area and auth screens: one lazy chunk (`pages/account`). Phase 12 UI, connected to the
@@ -173,16 +177,27 @@ export const routes = [
     errorElement: <RouteErrorPage />,
     children: [
       {
-        // Customer storefront: header + persistent wishlist + routed page + editorial footer.
-        element: <StorefrontLayout />,
+        // Shared customer session for the storefront and the focused checkout shell.
+        element: <CustomerSessionLayout />,
         children: [
-          { index: true, element: <HomePage /> },
-          ...CATALOGUE_DISCOVERY_ROUTES,
-          PRODUCT_DETAIL_ROUTE,
-          ...COMMERCE_ROUTES,
-          ...ACCOUNT_ROUTES,
-          ...SUPPORTING_ROUTES,
-          { path: '*', element: <NotFoundPage /> },
+          {
+            // Customer storefront: header + persistent wishlist + routed page + editorial footer.
+            element: <StorefrontLayout />,
+            children: [
+              { index: true, element: <HomePage /> },
+              ...CATALOGUE_DISCOVERY_ROUTES,
+              PRODUCT_DETAIL_ROUTE,
+              ...COMMERCE_ROUTES,
+              ...ACCOUNT_ROUTES,
+              ...SUPPORTING_ROUTES,
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+          {
+            // Focused purchasing shell: no search, catalogue navigation, account or bag chrome.
+            element: <CheckoutLayout />,
+            children: [CHECKOUT_ROUTE],
+          },
         ],
       },
       {

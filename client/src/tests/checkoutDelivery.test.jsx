@@ -175,7 +175,7 @@ describe('checkout delivery map', () => {
     expect(await screen.findByTestId('delivery-pending')).toHaveTextContent('411001');
     expect(api.callsTo('POST /me/addresses')).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Previous Step' }));
     expect(await screen.findByRole('textbox', { name: /House/ })).toHaveValue('18 Residency');
     expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Nashik');
     await user.click(screen.getByRole('button', { name: 'Continue to Delivery Options' }));
@@ -228,7 +228,7 @@ describe('checkout delivery map', () => {
     expect(await screen.findByTestId('delivery-pending')).toBeInTheDocument();
     expect(api.callsTo('POST /me/addresses')).toHaveLength(0);
 
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Previous Step' }));
     await user.click(await screen.findByRole('checkbox', { name: /Save this address/ }));
     await user.click(screen.getByRole('button', { name: 'Continue to Delivery Options' }));
     await screen.findByTestId('delivery-pending');

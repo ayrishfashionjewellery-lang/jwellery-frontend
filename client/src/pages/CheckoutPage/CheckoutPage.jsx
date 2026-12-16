@@ -3,7 +3,6 @@ import { ChevronDown } from 'lucide-react';
 import { Navigate, useLocation } from 'react-router';
 
 import { BagSummary } from '../../components/bag';
-import CatalogueBreadcrumbs from '../../components/catalogue/CatalogueBreadcrumbs/CatalogueBreadcrumbs.jsx';
 import {
   CheckoutDelivery,
   CheckoutQuote,
@@ -334,7 +333,7 @@ function CheckoutSession() {
                   Continue to Payment
                 </Button>
                 <Button variant="text" onClick={() => goTo(0)}>
-                  Back
+                  Back to Previous Step
                 </Button>
               </div>
             </div>
@@ -368,7 +367,7 @@ function CheckoutSession() {
                   Continue to Review
                 </Button>
                 <Button variant="text" onClick={() => goTo(1)}>
-                  Back
+                  Back to Previous Step
                 </Button>
               </div>
             </div>
@@ -434,16 +433,7 @@ function CheckoutFrame({ children }) {
     <div className={styles.page} data-testid="checkout-page">
       <PageMeta title={'Checkout'} robots={ROBOTS_PRIVATE} />
       <meta name="robots" content="noindex" />
-      <Container size="wide">
-        <CatalogueBreadcrumbs
-          items={[
-            { label: 'Home', to: '/' },
-            { label: 'Shopping Bag', to: '/bag' },
-            { label: 'Checkout' },
-          ]}
-        />
-        {children}
-      </Container>
+      <Container size="wide">{children}</Container>
     </div>
   );
 }
@@ -458,7 +448,7 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
             Pieces ({pieces(resolved.itemCount)})
           </h3>
           <Button variant="text" to="/bag">
-            Edit bag
+            Edit Bag
           </Button>
         </div>
         <ul className={styles.reviewItems}>
@@ -478,12 +468,8 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
           <h3 id="review-contact" className={styles.subheading}>
             Contact and delivery address
           </h3>
-          <Button
-            variant="text"
-            onClick={() => onEdit(0)}
-            aria-label="Edit contact and delivery address"
-          >
-            Edit
+          <Button variant="text" onClick={() => onEdit(0)}>
+            Edit Contact & Delivery
           </Button>
         </div>
         <address className={styles.address}>
@@ -527,8 +513,8 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
           <h3 id="review-delivery" className={styles.subheading}>
             Delivery
           </h3>
-          <Button variant="text" onClick={() => onEdit(1)} aria-label="Edit delivery">
-            Edit
+          <Button variant="text" onClick={() => onEdit(1)}>
+            Edit Delivery Options
           </Button>
         </div>
         <p className={styles.reviewText}>To be confirmed. No delivery charge is included.</p>
@@ -538,6 +524,9 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
           <h3 id="review-payment" className={styles.subheading}>
             Payment
           </h3>
+          <Button variant="text" onClick={() => onEdit(2)}>
+            Edit Payment
+          </Button>
         </div>
         <p className={styles.reviewText}>Not connected in this preview.</p>
       </section>
@@ -551,7 +540,7 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
           charged and your bag is unchanged.
         </p>
         <Button variant="text" onClick={onBack}>
-          Back
+          Back to Previous Step
         </Button>
       </div>
     </div>

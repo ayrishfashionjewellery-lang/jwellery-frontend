@@ -283,7 +283,7 @@ describe('checkout page', () => {
     expect(await screen.findByTestId('delivery-pending')).toHaveTextContent('560001');
 
     // Back keeps the entered details.
-    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back to Previous Step' }));
     expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Test Customer');
     await user.click(screen.getByRole('button', { name: 'Continue to Delivery Options' }));
     await user.click(screen.getByRole('button', { name: 'Continue to Payment' }));
@@ -310,9 +310,7 @@ describe('checkout page', () => {
     logSpy.mockRestore();
 
     // Edit returns to the details step with values intact.
-    await user.click(
-      within(review).getByRole('button', { name: 'Edit contact and delivery address' }),
-    );
+    await user.click(within(review).getByRole('button', { name: 'Edit Contact & Delivery' }));
     expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue('Bengaluru');
   });
 });
