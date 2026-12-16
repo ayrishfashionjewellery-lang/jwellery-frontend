@@ -1,70 +1,147 @@
-import { Check } from 'lucide-react';
+import { Check, Package, X } from 'lucide-react';
 
-import { formatOrderDateTime, resolveOrderTracking } from '@jewellery/shared/commerce';
+import {
+  TRACKING_STAGES,
+  formatOrderDateTime,
+  resolveOrderTracking,
+} from '@jewellery/shared/commerce';
 
 import styles from './orderTracking.module.css';
 
+const STAGE_INDEX = Object.fromEntries(TRACKING_STAGES.map((stage, index) => [stage.id, index]));
+
+function progressPercent(tracking) {
+  if (tracking.cancelled) {
+    const completed = tracking.stages.filter((stage) => stage.state === 'completed');
+    if (completed.length === 0) return 0;
+    const lastId = completed[completed.length - 1].id;
+    return ((STAGE_INDEX[lastId] ?? 0) / 4) * 100;
+  }
+  const id = tracking.currentStageId;
+  if (id === 'awaiting_payment' || id === 'expired') return 0;
+  const index = STAGE_INDEX[id] ?? 0;
+  return (index / 4) * 100;
+}
+
+function latestUpdate(tracking) {
+  if (tracking.cancelled?.at) return tracking.cancelled.at;
+  for (let i = tracking.stages.length - 1; i >= 0; i -= 1) {
+    if (tracking.stages[i].at) return tracking.stages[i].at;
+  }
+  return null;
+}
+
+function stageList(tracking) {
+  if (tracking.cancelled) {
+    return tracking.stages.filter(
+      (stage) => stage.state === 'completed' || stage.state === 'current',
+    );
+  }
+  return TRACKING_STAGES.map((meta) => {
+    const found = tracking.stages.find((stage) => stage.id === meta.id);
+    return (
+      found ?? {
+        id: meta.id,
+        label: meta.label,
+        state: 'upcoming',
+        at: null,
+      }
+    );
+  });
+}
+
 /**
- * Connected order journey — horizontal on desktop, vertical on mobile.
- * Stages and timestamps come from persisted order tracking only.
+ * Continuous order progress track.
+ * Desktop: equal-column grid with a single horizontal rail + progress overlay.
+ * Mobile: vertical continuous rail. Timestamps never invent delivery estimates.
  */
 export default function OrderTrackingTimeline({ order, className = '', compact = false }) {
   const tracking = resolveOrderTracking(order);
   const cancelled = Boolean(tracking.cancelled);
+  const percent = progressPercent(tracking);
+  const latest = latestUpdate(tracking);
+  const stages = stageList(tracking);
+  const columnCount = stages.length + (cancelled ? 1 : 0);
 
   return (
     <section
-      className={`${styles.timeline} ${className}`.trim()}
-      aria-label={compact ? 'Order progress' : 'Order tracking'}
+      className={`${styles.panel} ${compact ? styles.compact : ''} ${className}`.trim()}
+      aria-label="Track your order"
       data-testid="order-tracking-timeline"
-      data-compact={compact ? 'true' : undefined}
       data-cancelled={cancelled ? 'true' : undefined}
+      data-compact={compact ? 'true' : undefined}
+      style={{ '--cols': String(Math.max(columnCount, 1)) }}
     >
-      <ol className={styles.track}>
-        {tracking.stages.map((stage, index) => {
-          const stamp = compact ? null : formatOrderDateTime(stage.at);
-          return (
+      {!compact ? (
+        <header className={styles.panelHead}>
+          <h2 className={styles.panelTitle}>Track your order</h2>
+          <div className={styles.statusRow} data-testid="order-status-message" role="status">
+            <span className={styles.statusIcon} aria-hidden="true">
+              <Package size={18} strokeWidth={1.75} />
+            </span>
+            <p className={styles.statusCopy}>{tracking.statusMessage}</p>
+          </div>
+        </header>
+      ) : null}
+
+      <div className={styles.trackWrap}>
+        <div className={styles.rail} style={{ '--progress': `${percent}%` }} aria-hidden="true">
+          <span className={styles.railBase} />
+          <span className={styles.railProgress} />
+        </div>
+
+        <ol className={styles.track}>
+          {stages.map((stage) => {
+            const stamp = compact ? null : formatOrderDateTime(stage.at);
+            const showCheck = stage.state === 'completed' || stage.state === 'current';
+            return (
+              <li
+                key={stage.id}
+                className={styles.stage}
+                data-state={stage.state}
+                data-testid={`tracking-stage-${stage.id}`}
+              >
+                <span className={styles.marker} aria-hidden="true">
+                  {showCheck ? <Check size={14} strokeWidth={2.5} /> : null}
+                </span>
+                <div className={styles.copy}>
+                  <p className={styles.label}>{stage.label}</p>
+                  {!compact ? (
+                    stamp ? (
+                      <p className={styles.when}>{stamp}</p>
+                    ) : (
+                      <p className={styles.whenSpacer} aria-hidden="true" />
+                    )
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+          {cancelled ? (
             <li
-              key={stage.id}
               className={styles.stage}
-              data-state={stage.state}
-              data-testid={`tracking-stage-${stage.id}`}
+              data-state="cancelled"
+              data-testid="tracking-stage-cancelled"
             >
-              {index > 0 && <span className={styles.connector} aria-hidden="true" />}
               <span className={styles.marker} aria-hidden="true">
-                {!compact && stage.state === 'completed' ? (
-                  <Check size={14} strokeWidth={2.25} />
-                ) : null}
+                <X size={14} strokeWidth={2.5} />
               </span>
               <div className={styles.copy}>
-                <p className={styles.label}>{stage.label}</p>
-                {stamp ? <p className={styles.when}>{stamp}</p> : null}
+                <p className={styles.label}>Cancelled</p>
+                {!compact && tracking.cancelled?.at ? (
+                  <p className={styles.when}>{formatOrderDateTime(tracking.cancelled.at)}</p>
+                ) : !compact ? (
+                  <p className={styles.whenSpacer} aria-hidden="true" />
+                ) : null}
               </div>
             </li>
-          );
-        })}
-        {cancelled && (
-          <li className={styles.stage} data-state="cancelled" data-testid="tracking-stage-cancelled">
-            <span className={styles.connector} aria-hidden="true" />
-            <span className={styles.marker} aria-hidden="true" />
-            <div className={styles.copy}>
-              <p className={styles.label}>Cancelled</p>
-              {tracking.cancelled?.at ? (
-                <p className={styles.when}>{formatOrderDateTime(tracking.cancelled.at)}</p>
-              ) : null}
-            </div>
-          </li>
-        )}
-      </ol>
-    </section>
-  );
-}
+          ) : null}
+        </ol>
+      </div>
 
-export function OrderStatusMessage({ order }) {
-  const tracking = resolveOrderTracking(order);
-  return (
-    <p className={styles.statusMessage} data-testid="order-status-message" role="status">
-      {tracking.statusMessage}
-    </p>
+      {!compact && latest ? (
+        <p className={styles.latest}>Latest update · {formatOrderDateTime(latest)}</p>
+      ) : null}
+    </section>
   );
 }

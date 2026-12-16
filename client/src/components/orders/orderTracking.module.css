@@ -1,208 +1,313 @@
-.timeline {
+/* Order tracking — continuous progress track. Success green: #2F6B3F */
+
+.panel {
+  --track-success: #2f6b3f;
+  --track-error: #9b2c2c;
+  --marker: 1.875rem; /* 30px */
   width: 100%;
-  padding: var(--space-5) 0;
-  border-block: 1px solid var(--color-border-subtle);
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.compact {
+  --marker: 1.5rem;
+  padding: var(--space-3) 0 0;
+  border: 0;
+  background: transparent;
+  gap: var(--space-3);
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.compact .label {
+  font-size: 0.65rem;
+}
+
+.compact .rail {
+  /* Compact list cards stay horizontal even on narrow widths */
+  inset: calc(var(--marker) / 2 - 1px) calc(100% / (var(--cols, 5) * 2)) auto;
+  width: auto;
+  height: 2px;
+  left: calc(100% / (var(--cols, 5) * 2));
+  right: calc(100% / (var(--cols, 5) * 2));
+}
+
+.compact .railProgress {
+  height: 100%;
+  width: var(--progress, 0%);
+  max-height: none;
+  transition: width 0.45s ease;
+}
+
+.compact .track {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  gap: 0;
+  align-items: start;
+}
+
+.compact .stage {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  text-align: center;
+}
+
+.compact .copy {
+  padding-top: var(--space-2);
+  width: 100%;
+}
+
+.panelHead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.panelTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-h4);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-primary);
+}
+
+.statusRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.statusIcon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: var(--border-width-hairline) solid color-mix(in srgb, var(--track-success) 35%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--track-success) 8%, var(--color-surface));
+  color: var(--track-success);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.panel[data-cancelled='true'] .statusIcon {
+  border-color: color-mix(in srgb, var(--track-error) 40%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--track-error) 8%, var(--color-surface));
+  color: var(--track-error);
+}
+
+.statusCopy {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-primary);
+}
+
+.trackWrap {
+  position: relative;
+  width: 100%;
+}
+
+/* Mobile: vertical continuous rail */
+.rail {
+  position: absolute;
+  inset: calc(var(--marker) / 2) auto auto 0.9rem;
+  width: 2px;
+  height: calc(100% - var(--marker));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.railBase,
+.railProgress {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 999px;
+}
+
+.railBase {
+  background: var(--color-border-subtle);
+}
+
+.railProgress {
+  background: var(--track-success);
+  height: var(--progress, 0%);
+  max-height: 100%;
+  transition: height 0.45s ease;
+}
+
+.panel[data-cancelled='true'] .railProgress {
+  background: color-mix(in srgb, var(--track-success) 70%, var(--track-error));
 }
 
 .track {
   list-style: none;
   margin: 0;
   padding: 0;
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
 .stage {
-  position: relative;
   display: grid;
-  grid-template-columns: 1.5rem 1fr;
+  grid-template-columns: var(--marker) minmax(0, 1fr);
   column-gap: var(--space-3);
   align-items: start;
 }
 
-.connector {
-  position: absolute;
-  left: 0.7rem;
-  top: -1rem;
-  width: 1px;
-  height: calc(var(--space-4) + 0.35rem);
-  background: var(--color-border-subtle);
-}
-
-.stage[data-state='completed'] .connector,
-.stage[data-state='current'] .connector {
-  background: color-mix(in srgb, var(--color-success, #5a7a5c) 70%, var(--color-border-subtle));
-}
-
 .marker {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--marker);
+  height: var(--marker);
   border-radius: 50%;
-  border: 1.5px solid var(--color-border-subtle);
-  background: var(--color-surface, #f7f4ef);
+  border: 2px solid var(--color-border-control);
+  background: var(--color-background);
+  color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: transparent;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.stage[data-state='completed'] .marker {
-  border-color: color-mix(in srgb, var(--color-success, #5a7a5c) 65%, #2c2c2c);
-  background: color-mix(in srgb, var(--color-success, #5a7a5c) 18%, #f7f4ef);
-  color: color-mix(in srgb, var(--color-success, #5a7a5c) 80%, #1a1a1a);
+.stage[data-state='completed'] .marker,
+.stage[data-state='current'] .marker {
+  border-color: var(--track-success);
+  background: var(--track-success);
+  color: #fff;
 }
 
 .stage[data-state='current'] .marker {
-  border-color: var(--color-champagne, #c4a574);
-  background: var(--color-surface-elevated, #fffdf9);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-champagne, #c4a574) 28%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--track-success) 18%, transparent);
 }
 
 .stage[data-state='cancelled'] .marker {
-  border-color: color-mix(in srgb, var(--color-error, #9a4a4a) 55%, #2c2c2c);
-  background: color-mix(in srgb, var(--color-error, #9a4a4a) 12%, #f7f4ef);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .stage[data-state='current'] .marker {
-    animation: trackingPulse 2.4s ease-in-out infinite;
-  }
-}
-
-@keyframes trackingPulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-champagne, #c4a574) 22%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-champagne, #c4a574) 12%, transparent);
-  }
+  border-color: var(--track-error);
+  background: var(--track-error);
+  color: #fff;
 }
 
 .copy {
   min-width: 0;
-  padding-top: 0.1rem;
+  padding-top: 0.2rem;
 }
 
 .label {
   margin: 0;
   font-family: var(--font-body);
-  font-size: var(--text-sm);
-  font-weight: 550;
-  color: var(--color-ink);
-}
-
-.stage[data-state='upcoming'] .label {
-  color: var(--color-ink-muted, #6b6560);
-  font-weight: 450;
-}
-
-.when {
-  margin: 0.15rem 0 0;
-  font-size: var(--text-xs);
-  color: var(--color-ink-muted, #6b6560);
-}
-
-.statusMessage {
-  margin: var(--space-4) 0 0;
-  font-family: var(--font-body);
-  font-size: var(--text-base);
-  color: var(--color-ink);
-  line-height: 1.5;
-}
-
-.timeline[data-compact='true'] {
-  padding: var(--space-2) 0;
-  border: 0;
-  overflow-x: auto;
-  max-inline-size: 100%;
-}
-
-.timeline[data-compact='true'] .track {
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0;
-  min-inline-size: 22rem;
-}
-
-.timeline[data-compact='true'] .stage {
-  flex: 1 0 4.25rem;
-  grid-template-columns: 1fr;
-  justify-items: center;
-  text-align: center;
-  min-inline-size: 4.25rem;
-}
-
-.timeline[data-compact='true'] .marker {
-  width: 0.7rem;
-  height: 0.7rem;
-  border-width: 1px;
-}
-
-.timeline[data-compact='true'] .stage[data-state='completed'] .marker {
-  background: color-mix(in srgb, var(--color-success, #5a7a5c) 55%, var(--color-ivory, #faf8f3));
-}
-
-.timeline[data-compact='true'] .stage[data-state='current'] .marker {
-  width: 0.85rem;
-  height: 0.85rem;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-champagne, #c4a574) 35%, transparent);
-  animation: none;
-}
-
-.timeline[data-compact='true'] .connector {
-  left: auto;
-  right: 50%;
-  top: 0.32rem;
-  width: calc(100% - 0.85rem);
-  height: 1px;
-  transform: translateX(-50%);
-}
-
-.timeline[data-compact='true'] .label {
-  font-size: var(--font-size-caption);
-  font-weight: 500;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
   line-height: 1.3;
 }
 
-.timeline[data-compact='true'] .stage[data-state='current'] .label {
-  font-weight: 600;
-  color: var(--color-text-primary);
+.stage[data-state='upcoming'] .label {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
 }
 
+.when,
+.whenSpacer {
+  margin: 0.2rem 0 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+  min-height: 1.1em;
+}
+
+.whenSpacer {
+  visibility: hidden;
+}
+
+.cancelNote {
+  padding: var(--space-3);
+  border: var(--border-width-hairline) solid color-mix(in srgb, var(--track-error) 35%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--track-error) 6%, transparent);
+  display: grid;
+  gap: var(--space-1);
+}
+
+.cancelTitle {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--track-error);
+}
+
+.cancelMeta,
+.cancelReason {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-primary);
+  line-height: var(--line-height-snug);
+}
+
+.latest {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .railProgress {
+    transition: none;
+  }
+}
+
+/* Desktop: equal-column horizontal continuous track */
 @media (min-width: 768px) {
+  .panel {
+    padding: var(--space-5);
+    gap: var(--space-5);
+  }
+
+  .rail {
+    /* Centres of first and last markers in an N-column grid */
+    inset: calc(var(--marker) / 2 - 1px) calc(100% / (var(--cols, 5) * 2)) auto;
+    width: auto;
+    height: 2px;
+    left: calc(100% / (var(--cols, 5) * 2));
+    right: calc(100% / (var(--cols, 5) * 2));
+  }
+
+  .railProgress {
+    height: 100%;
+    width: var(--progress, 0%);
+    max-height: none;
+    transition: width 0.45s ease;
+  }
+
   .track {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
     gap: 0;
+    align-items: start;
   }
 
   .stage {
-    flex: 1;
     grid-template-columns: 1fr;
     justify-items: center;
     text-align: center;
-    min-width: 0;
-  }
-
-  .connector {
-    left: auto;
-    right: 50%;
-    top: 0.7rem;
-    width: calc(100% - 1.5rem);
-    height: 1.5px;
-    transform: translateX(-50%);
-  }
-
-  .stage:first-child .connector {
-    display: none;
   }
 
   .copy {
-    padding-top: var(--space-2);
+    padding-top: var(--space-3);
+    width: 100%;
+  }
+
+  .label {
+    font-size: var(--font-size-caption);
+  }
+
+  .when,
+  .whenSpacer {
+    min-height: 2.4em; /* reserve two lines so rail stays aligned */
   }
 }
