@@ -272,10 +272,11 @@ export function AddressesSection() {
 /* --------------------------------------------------------------------- orders */
 
 const STATE_LABELS = {
-  pending_payment: 'Awaiting payment',
+  awaiting_payment: 'Awaiting payment',
   confirmed: 'Confirmed',
   cancelled: 'Cancelled',
-  pending: 'Pending',
+  expired: 'Expired',
+  pending: 'Payment Pending',
   failed: 'Failed',
   paid: 'Paid',
   reconciliation_required: 'Being checked',
