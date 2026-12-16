@@ -87,6 +87,7 @@ export function normalizeCartLine(line) {
     status,
     unitPricePaise: paise(line.unitPricePaise),
     availableQuantity: count(line.availableQuantity),
+    ...(line.confirmOnOrder === true ? { confirmOnOrder: true } : {}),
     ...displayFields(line, true),
   };
 }

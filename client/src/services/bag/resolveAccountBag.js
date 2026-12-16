@@ -99,6 +99,7 @@ export function resolveAccountBag(cart, lookup) {
       priceChanged:
         unitPrice !== null && Number.isSafeInteger(cataloguePrice) && cataloguePrice !== unitPrice,
       ...(serverLine.demonstration ? { demonstration: true } : {}),
+      ...(serverLine.confirmOnOrder === true ? { confirmOnOrder: true } : {}),
     };
   });
   const availableItems = items.filter((item) => item.status === 'available');

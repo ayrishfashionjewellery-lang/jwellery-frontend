@@ -27,6 +27,7 @@ function buildInitialDraft({ productId, variant, isNew, isPreview }) {
       otherValue: '',
       rupeesInput: '4500',
       saleEnabled: false,
+      stockPolicy: 'confirm_on_order',
       status: 'draft',
       imageUrl: '',
       imageAlt: '',
@@ -45,6 +46,10 @@ function buildInitialDraft({ productId, variant, isNew, isPreview }) {
     otherValue: firstOther.value || '',
     rupeesInput: paiseToRupeesInput(variant.pricePaise),
     saleEnabled: Boolean(variant.saleEnabled),
+    stockPolicy:
+      variant.stockPolicy === 'tracked' || variant.stockPolicy === 'confirm_on_order'
+        ? variant.stockPolicy
+        : 'tracked',
     status: variant.status || 'draft',
     imageUrl: firstImg.url || '',
     imageAlt: firstImg.alt || '',
@@ -160,6 +165,7 @@ export default function VariantEditorModal({
         pricePaise: parsedPaise,
         currency: 'INR',
         saleEnabled: draft.saleEnabled,
+        stockPolicy: draft.stockPolicy === 'tracked' ? 'tracked' : 'confirm_on_order',
         images: draft.imageUrl.trim()
           ? [
               {
@@ -321,6 +327,20 @@ export default function VariantEditorModal({
               />
               <span>Available for sale (requires Active status)</span>
             </label>
+          </div>
+
+          <div className={ui.field} style={{ gridColumn: '1 / -1' }}>
+            <label htmlFor="var-stock-policy">Stock policy</label>
+            <select
+              id="var-stock-policy"
+              className={ui.select}
+              disabled={isArchived}
+              value={draft.stockPolicy}
+              onChange={(e) => setDraft({ ...draft, stockPolicy: e.target.value })}
+            >
+              <option value="confirm_on_order">Confirm on order (no pre-allocated stock)</option>
+              <option value="tracked">Tracked inventory (requires available stock)</option>
+            </select>
           </div>
 
           <div className={ui.field} style={{ gridColumn: '1 / -1' }}>

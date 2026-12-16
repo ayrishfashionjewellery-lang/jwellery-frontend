@@ -84,6 +84,7 @@ export function resolveBagLine(line, lookup = defaultLookup) {
     line,
     status: available ? 'available' : 'unavailable',
     ...(variant.demonstration ? { demonstration: true } : {}),
+    ...(variant.confirmOnOrder ? { confirmOnOrder: true } : {}),
     product,
     variant,
     name: product.name,

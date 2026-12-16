@@ -15,7 +15,9 @@ export function availabilityText(purchaseState, missingLabels) {
     case 'available':
       return purchaseState.demonstration
         ? 'Available to add to your bag. Purchases are not yet available.'
-        : 'Available to order';
+        : purchaseState.confirmOnOrder
+          ? 'Available to order — stock confirmed by our team after you place the order.'
+          : 'Available to order';
     case 'incomplete':
       return `Select ${missingLabels} to continue`;
     case 'unavailable':

@@ -703,10 +703,15 @@ export function createApiCatalogueAdapter(apiClient) {
         const desiredStatus =
           input.status === 'active' || input.status === 'archived' ? input.status : undefined;
         const desiredSale = typeof input.saleEnabled === 'boolean' ? input.saleEnabled : false;
-        if (desiredStatus || desiredSale) {
+        const desiredPolicy =
+          input.stockPolicy === 'tracked' || input.stockPolicy === 'confirm_on_order'
+            ? input.stockPolicy
+            : undefined;
+        if (desiredStatus || desiredSale || desiredPolicy) {
           const followUp = {};
           if (desiredStatus) followUp.status = desiredStatus;
           if (desiredSale) followUp.saleEnabled = true;
+          if (desiredPolicy) followUp.stockPolicy = desiredPolicy;
           const patched = await apiClient.patch(
             `/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variant.id)}`,
             followUp,
@@ -720,6 +725,9 @@ export function createApiCatalogueAdapter(apiClient) {
       const patchBody = {
         ...baseBody,
         ...(typeof input.saleEnabled === 'boolean' ? { saleEnabled: input.saleEnabled } : {}),
+        ...(input.stockPolicy === 'tracked' || input.stockPolicy === 'confirm_on_order'
+          ? { stockPolicy: input.stockPolicy }
+          : {}),
         ...(input.status === 'active' || input.status === 'archived'
           ? { status: input.status }
           : {}),

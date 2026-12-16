@@ -54,6 +54,12 @@ export default function BagSummary({ resolved, variant = 'page', heading, childr
           will be charged.
         </p>
       )}
+      {resolved.items?.some((item) => item.status === 'available' && item.confirmOnOrder) && (
+        <p className={styles.summaryNote} role="note" data-testid="bag-confirm-on-order-note">
+          Stock for these pieces is confirmed by our team after you place the order. Payment stays
+          pending until we confirm availability and delivery details.
+        </p>
+      )}
       {blockedCount > 0 && (
         <p className={styles.summaryWarning} role="note" data-testid="bag-blocked-note">
           {blockedCount === 1 ? 'One piece is' : `${blockedCount} pieces are`} unavailable and not
