@@ -598,7 +598,7 @@ try {
   await goto('orders');
   await expect(heading('Orders.')).toBeVisible();
   await expect(
-    page.getByText(/Commercial operations are disabled|Read-only monitoring/i).first(),
+    page.getByText(/Commercial operations are disabled|Pay-later orders are enabled|Online payments are enabled|status unavailable|Read-only monitoring/i).first(),
   ).toBeVisible();
   await goto('access');
   await expect(heading('Staff & Access')).toBeVisible();

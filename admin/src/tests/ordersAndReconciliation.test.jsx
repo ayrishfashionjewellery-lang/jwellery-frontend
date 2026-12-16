@@ -285,6 +285,57 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     ).not.toBeInTheDocument();
   });
 
+  describe('commerce operations notice follows server capabilities', () => {
+    const listOrders = vi.fn().mockResolvedValue({
+      items: [makeOrderSummary()],
+      meta: { page: 1, pageSize: 12, totalItems: 1, totalPages: 1, hasNextPage: false },
+    });
+    const render = (getStats) =>
+      renderRoute('/orders', {
+        ordersAdapter: {
+          getOrderSummaryCounts: vi.fn().mockResolvedValue({ available: false }),
+          listOrders,
+          getStats,
+        },
+      });
+
+    it('does not claim operations are disabled when pay-later is enabled', async () => {
+      render(
+        vi.fn().mockResolvedValue({
+          capabilities: { payLaterOrders: true, onlinePayments: false },
+        }),
+      );
+      expect(await screen.findByText(/Pay-later orders are enabled\./)).toBeInTheDocument();
+      expect(screen.getByText(/Online payment capture is not enabled/)).toBeInTheDocument();
+      expect(screen.queryByText(/Commercial operations are disabled/)).not.toBeInTheDocument();
+    });
+
+    it('keeps the disabled notice when pay-later and online payments are both off', async () => {
+      render(
+        vi.fn().mockResolvedValue({
+          capabilities: { payLaterOrders: false, onlinePayments: false },
+        }),
+      );
+      expect(await screen.findByText(/Commercial operations are disabled\./)).toBeInTheDocument();
+    });
+
+    it('reports online payments enabled without pay-later wording', async () => {
+      render(
+        vi.fn().mockResolvedValue({
+          capabilities: { payLaterOrders: false, onlinePayments: true },
+        }),
+      );
+      expect(await screen.findByText(/Online payments are enabled\./)).toBeInTheDocument();
+      expect(screen.queryByText(/Commercial operations are disabled/)).not.toBeInTheDocument();
+    });
+
+    it('never asserts disabled when capabilities cannot be read', async () => {
+      render(vi.fn().mockRejectedValue(new Error('boom')));
+      expect(await screen.findByText(/status unavailable/i)).toBeInTheDocument();
+      expect(screen.queryByText(/Commercial operations are disabled/)).not.toBeInTheDocument();
+    });
+  });
+
   it('monitors reconciliation queue strictly with reconciliationRequired=true', async () => {
     const listOrders = vi.fn().mockResolvedValue({
       items: [
