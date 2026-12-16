@@ -281,10 +281,12 @@ const STATE_LABELS = {
   reconciliation_required: 'Being checked',
   unfulfilled: 'Not yet dispatched',
   processing: 'Being prepared',
+  packed: 'Packed',
   shipped: 'Shipped',
   delivered: 'Delivered',
   none: 'None',
   requested: 'Refund requested',
+  pay_later: 'Pay Later',
 };
 const label = (value) =>
   STATE_LABELS[value] ?? (value ? value.replace(/[_-]+/g, ' ') : 'Not available');
@@ -319,7 +321,7 @@ export function OrdersSection() {
     <>
       <PageMeta title={'Orders'} robots={ROBOTS_PRIVATE} />
       <header className={styles.sectionHeader}>
-        <h1 className={styles.title}>Orders</h1>
+        <h1 className={styles.title}>My Orders</h1>
       </header>
       {list.status === 'loading' && (
         <p className={styles.lede} role="status" data-testid="orders-loading">
@@ -333,7 +335,7 @@ export function OrdersSection() {
         <div className={styles.empty} data-testid="orders-empty">
           <p className={styles.emptyTitle}>No orders yet</p>
           <p className={styles.lede}>
-            Online ordering is not open yet, so there are no orders on your account.
+            When you place an order, it will appear here.
           </p>
           <div>
             <Button variant="secondary" to="/shop">
@@ -352,10 +354,11 @@ export function OrdersSection() {
                     to={`/account/orders/${encodeURIComponent(order.id)}`}
                     className={commerce.orderLink}
                   >
-                    Order {order.id}
+                    Order {order.orderNumber || order.id}
                   </Link>
                   <p className={commerce.fine}>
                     Placed {formatDate(order.placedAt)}
+                    {order.paymentMethod === 'pay_later' && ' · Payment pending'}
                     {order.sandbox && ' · Test order'}
                   </p>
                 </div>
@@ -400,21 +403,46 @@ const NOT_FOUND = Object.assign(new Error('Order not found'), { status: 404 });
 
 export function OrderDetailSection() {
   const { orderId } = useParams();
+  const auth = useAuth();
   // Order ids are UUIDs: anything else cannot be an order, so it is not requested.
   const order = useAccountRead((options) =>
     ORDER_ID.test(orderId ?? '')
       ? commerceApi.getOrder(orderId, options)
       : Promise.reject(NOT_FOUND),
   );
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
   const notFound =
     order.status === 'error' && (order.error?.status === 404 || order.error?.status === 400);
+  const canCancel =
+    order.status === 'ready' &&
+    order.data.orderState === 'confirmed' &&
+    order.data.paymentState === 'pending' &&
+    order.data.fulfilmentState === 'unfulfilled' &&
+    order.data.paymentMethod === 'pay_later' &&
+    !order.data.sandbox;
+
+  const onCancel = async () => {
+    if (!canCancel || cancelling || cancelReason.trim().length < 3) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await auth.withSession(() => commerceApi.cancelOrder(order.data.id, cancelReason.trim()));
+      order.retry();
+    } catch (error) {
+      setCancelError(error);
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   return (
     <>
       <PageMeta title={'Order'} robots={ROBOTS_PRIVATE} />
       <p>
         <Link to="/account/orders" className={commerce.orderLink}>
-          Back to orders
+          Back to My Orders
         </Link>
       </p>
       {order.status === 'loading' && (
@@ -434,7 +462,7 @@ export function OrderDetailSection() {
       {order.status === 'ready' && (
         <article data-testid="order-detail" className={commerce.orderDetail}>
           <header className={styles.sectionHeader}>
-            <h1 className={styles.title}>Order {order.data.id}</h1>
+            <h1 className={styles.title}>Order {order.data.orderNumber || order.data.id}</h1>
             <p className={styles.lede}>
               Placed {formatDate(order.data.placedAt)}
               {order.data.sandbox && ' · Test order'}
@@ -447,7 +475,10 @@ export function OrderDetailSection() {
             </div>
             <div>
               <dt>Payment</dt>
-              <dd>{label(order.data.paymentState)}</dd>
+              <dd>
+                {label(order.data.paymentState)}
+                {order.data.paymentMethod ? ` · ${label(order.data.paymentMethod)}` : ''}
+              </dd>
             </div>
             <div>
               <dt>Delivery</dt>
@@ -480,17 +511,59 @@ export function OrderDetailSection() {
             </div>
             <div>
               <dt>Delivery</dt>
-              <dd>{money(order.data.totals.shippingPaise)}</dd>
+              <dd>
+                {order.data.shippingConfirmation === 'pending_team'
+                  ? 'Confirmed by team'
+                  : money(order.data.totals.shippingPaise)}
+              </dd>
             </div>
             <div>
               <dt>Taxes</dt>
-              <dd>{money(order.data.totals.taxPaise)}</dd>
+              <dd>
+                {order.data.taxConfirmation === 'pending_team'
+                  ? 'Confirmed by team'
+                  : money(order.data.totals.taxPaise)}
+              </dd>
             </div>
             <div>
               <dt>Total</dt>
               <dd>{money(order.data.totals.payablePaise)}</dd>
             </div>
+            <div>
+              <dt>Amount paid</dt>
+              <dd>{money(order.data.amountPaidPaise ?? 0)}</dd>
+            </div>
           </dl>
+          {order.data.orderState === 'cancelled' && order.data.cancellationReason && (
+            <p className={styles.lede} data-testid="cancellation-reason">
+              Cancelled: {order.data.cancellationReason}
+            </p>
+          )}
+          {canCancel && (
+            <div className={styles.formActions} data-testid="order-cancel">
+              <label className={styles.lede} htmlFor="cancel-reason">
+                Cancel this order (payment still pending, not yet dispatched)
+              </label>
+              <textarea
+                id="cancel-reason"
+                rows={3}
+                value={cancelReason}
+                onChange={(event) => setCancelReason(event.target.value)}
+                placeholder="Reason for cancellation"
+              />
+              <Button
+                variant="secondary"
+                loading={cancelling}
+                disabled={cancelReason.trim().length < 3}
+                onClick={onCancel}
+              >
+                Cancel order
+              </Button>
+              {cancelError && (
+                <p role="alert">{describeCommerceError(cancelError, 'cancel this order')}</p>
+              )}
+            </div>
+          )}
         </article>
       )}
     </>

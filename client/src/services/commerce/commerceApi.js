@@ -214,10 +214,29 @@ export function normalizeQuote(quote) {
     throw new TypeError('Unexpected checkout response');
   }
   const totals = quote.totals ?? {};
+  const status = ['invalid', 'incomplete', 'payable'].includes(quote.status)
+    ? quote.status
+    : 'invalid';
+  const paymentMethod =
+    quote.paymentMethod === 'pay_later' || quote.paymentMethod === 'sandbox'
+      ? quote.paymentMethod
+      : null;
   return {
-    status: ['invalid', 'incomplete', 'payable'].includes(quote.status) ? quote.status : 'invalid',
-    // A payable quote exists only in the isolated sandbox; the storefront never acts on it.
-    payable: false,
+    status,
+    quoteId: typeof quote.quoteId === 'string' ? quote.quoteId : null,
+    expiresAt: typeof quote.expiresAt === 'string' ? quote.expiresAt : quote.expiresAt ?? null,
+    // Pay-later payable quotes are actionable when the server flag is on; sandbox stays non-storefront.
+    payable: status === 'payable' && paymentMethod === 'pay_later' && quote.sandbox === false,
+    paymentMethod,
+    sandbox: quote.sandbox === true,
+    shippingConfirmation:
+      quote.shippingConfirmation === 'pending_team' || quote.shippingConfirmation === 'confirmed'
+        ? quote.shippingConfirmation
+        : null,
+    taxConfirmation:
+      quote.taxConfirmation === 'pending_team' || quote.taxConfirmation === 'confirmed'
+        ? quote.taxConfirmation
+        : null,
     lines: quote.lines.map(normalizeCartLine).filter(Boolean),
     valid: quote.valid === true,
     blockers: Array.isArray(quote.blockers)
@@ -252,11 +271,14 @@ export function normalizeOrderSummary(order) {
   if (!order || typeof order.id !== 'string') return null;
   return {
     id: order.id,
-    placedAt: text(order.placedAt),
+    orderNumber: text(order.orderNumber),
+    placedAt: text(order.placedAt) ?? order.placedAt?.toISOString?.() ?? null,
     orderState: text(order.orderState),
     paymentState: text(order.paymentState),
     fulfilmentState: text(order.fulfilmentState),
     refundState: text(order.refundState),
+    paymentMethod: text(order.paymentMethod),
+    amountPaidPaise: paise(order.amountPaidPaise) ?? 0,
     totals: normalizeTotals(order.totals),
     sandbox: order.sandbox === true,
   };
@@ -277,12 +299,25 @@ export function normalizeOrderDetail(order) {
       unitPricePaise: paise(line.unitPricePaise),
       lineSubtotalPaise: paise(line.lineSubtotalPaise),
     })),
+    contact: order.contact && typeof order.contact === 'object' ? order.contact : null,
     shipment: order.shipment && typeof order.shipment === 'object' ? order.shipment : null,
     deliveryAddress:
       order.deliveryAddress && typeof order.deliveryAddress === 'object'
         ? order.deliveryAddress
         : null,
+    shippingConfirmation: text(order.shippingConfirmation),
+    taxConfirmation: text(order.taxConfirmation),
+    cancellationReason: text(order.cancellationReason),
+    cancelledBy: text(order.cancelledBy),
+    cancelledAt: text(order.cancelledAt) ?? order.cancelledAt ?? null,
   };
+}
+
+function newIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `pl-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 /** Identity and quantity only — never prices, names or browser-only storage fields. */
@@ -298,6 +333,7 @@ export function createCommerceApi(http = defaultHttp) {
     setCartQuantity: (variantId, quantity) =>
       cart(http.patch(`/me/cart/items/${enc(variantId)}`, { quantity })),
     removeCartLine: (variantId) => cart(http.delete(`/me/cart/items/${enc(variantId)}`)),
+    clearCart: () => cart(http.delete('/me/cart')),
     async mergeCart(lines, key) {
       const payload = await http.post(
         '/me/cart/merge',
@@ -340,16 +376,38 @@ export function createCommerceApi(http = defaultHttp) {
         .post('/geocode/reverse', { latitude, longitude }, options)
         .then((payload) => payload.data?.result ?? null),
 
-    /** Fresh, non-reserving checkout validation for a signed-in customer. Never places an order. */
-    async quote({ lines, contact, deliveryAddress }) {
+    /** Fresh checkout quote for a signed-in customer. Side-effect free until placeOrder. */
+    async quote({ lines, contact, deliveryAddress, deliveryOptionId = 'pay-later-standard' }) {
       const payload = await http.post('/checkout/quote', {
         version: 1,
         lines: lines.map(lineBody),
         contact,
         deliveryAddress,
-        deliveryOptionId: null,
+        deliveryOptionId,
       });
       return normalizeQuote(payload.data?.quote);
+    },
+
+    /** Places a pay-later order from a payable quote. Idempotent via Idempotency-Key. */
+    async placeOrder({ quoteId, idempotencyKey = newIdempotencyKey() }, options = {}) {
+      const payload = await http.post(
+        '/orders',
+        { quoteId },
+        {
+          ...options,
+          headers: { ...(options.headers ?? {}), 'Idempotency-Key': idempotencyKey },
+        },
+      );
+      const order = payload.data?.order ?? {};
+      return {
+        id: text(order.id),
+        orderNumber: text(order.orderNumber),
+        placedAt: order.placedAt ?? null,
+        sandbox: order.sandbox === true,
+        orderState: text(order.orderState),
+        paymentState: text(order.paymentState),
+        paymentMethod: text(order.paymentMethod),
+      };
     },
 
     async listOrders({ page = 1, pageSize = 10 } = {}, options) {
@@ -361,6 +419,13 @@ export function createCommerceApi(http = defaultHttp) {
     },
     async getOrder(id, options) {
       return normalizeOrderDetail((await http.get(`/me/orders/${enc(id)}`, options)).data?.order);
+    },
+    async cancelOrder(id, reason, options) {
+      return normalizeOrderDetail(
+        (
+          await http.post(`/orders/${enc(id)}/cancellation`, { reason }, options)
+        ).data?.order,
+      );
     },
   };
 }

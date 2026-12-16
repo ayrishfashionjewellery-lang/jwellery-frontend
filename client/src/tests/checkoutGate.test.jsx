@@ -98,7 +98,7 @@ describe('checkout login gate', () => {
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'test@example.com');
     await user.type(screen.getByLabelText(/^Password/), 'a long enough password');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
-    expect(await screen.findByTestId('sales-unavailable')).toHaveTextContent('not connected');
+    expect(await screen.findByTestId('checkout-page')).toHaveTextContent('Pay Later');
     expect(screen.queryByRole('button', { name: 'Place Order' })).not.toBeInTheDocument();
     expect(screen.getByText('Aurelia Solitaire Ring')).toBeInTheDocument();
   });
@@ -111,10 +111,10 @@ describe('checkout login gate', () => {
     });
     const user = userEvent.setup();
     const { router } = renderRoute('/bag');
-    await user.click(await screen.findByRole('link', { name: 'Proceed to Checkout' }));
+    await user.click(await screen.findByRole('button', { name: 'Proceed to Checkout' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/checkout'));
-    expect(await screen.findByTestId('sales-unavailable')).toBeVisible();
+    expect(await screen.findByTestId('checkout-page')).toBeVisible();
   });
 
   it('redirects a direct checkout visit and an expired session back to sign in', async () => {

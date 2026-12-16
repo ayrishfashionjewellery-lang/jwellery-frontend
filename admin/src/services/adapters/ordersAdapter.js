@@ -18,6 +18,7 @@ export const PAYMENT_STATES = Object.freeze([
 export const FULFILMENT_STATES = Object.freeze([
   'unfulfilled',
   'processing',
+  'packed',
   'shipped',
   'delivered',
 ]);
@@ -100,6 +101,18 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         throw previewUnavailableError();
       },
       async getOrderDetail() {
+        throw previewUnavailableError();
+      },
+      async getStats() {
+        return null;
+      },
+      async updateFulfilment() {
+        throw previewUnavailableError();
+      },
+      async cancelOrder() {
+        throw previewUnavailableError();
+      },
+      async addNote() {
         throw previewUnavailableError();
       },
     };
@@ -222,6 +235,38 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         });
       }
       const res = await apiClient.get(`/admin/orders/${encodeURIComponent(trimmed)}`, { signal });
+      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+    },
+
+    async getStats({ signal } = {}) {
+      const res = await apiClient.get('/admin/orders/stats', { signal });
+      return res?.data?.stats ?? null;
+    },
+
+    async updateFulfilment(orderId, body, { signal } = {}) {
+      const res = await apiClient.post(
+        `/admin/orders/${encodeURIComponent(orderId)}/fulfilment`,
+        body,
+        { signal },
+      );
+      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+    },
+
+    async cancelOrder(orderId, reason, { signal } = {}) {
+      const res = await apiClient.post(
+        `/admin/orders/${encodeURIComponent(orderId)}/cancellation`,
+        { reason },
+        { signal },
+      );
+      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+    },
+
+    async addNote(orderId, body, { signal } = {}) {
+      const res = await apiClient.post(
+        `/admin/orders/${encodeURIComponent(orderId)}/notes`,
+        { body },
+        { signal },
+      );
       return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
     },
   };

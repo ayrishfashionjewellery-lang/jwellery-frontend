@@ -287,8 +287,9 @@ describe('checkout page', () => {
     expect(screen.getByRole('textbox', { name: /Full name/ })).toHaveValue('Test Customer');
     await user.click(screen.getByRole('button', { name: 'Continue to Delivery Options' }));
     await user.click(screen.getByRole('button', { name: 'Continue to Payment' }));
-    const payment = screen.getByTestId('payment-preview');
-    expect(payment).toHaveTextContent('never asks for card numbers');
+    const payment = screen.getByTestId('checkout-payment');
+    expect(payment).toHaveTextContent('Pay Later');
+    expect(payment).toHaveTextContent('Nothing is charged at checkout');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue to Review' }));
 
@@ -297,7 +298,7 @@ describe('checkout page', () => {
     expect(review).toHaveTextContent('Bengaluru, Karnataka 560001');
     expect(within(review).getByRole('button', { name: 'Place Order' })).toBeDisabled();
     expect(screen.getByTestId('order-not-connected')).toHaveTextContent(
-      'an order cannot be placed',
+      'Ordering is not available right now',
     );
     expect(screen.queryByText(/order number|order confirmed|thank you/i)).not.toBeInTheDocument();
 

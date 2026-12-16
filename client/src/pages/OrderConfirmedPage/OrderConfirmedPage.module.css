@@ -1,0 +1,151 @@
+.page {
+  min-block-size: 70svh;
+  padding-block: var(--space-10) var(--section-space-compact);
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--color-champagne) 35%, transparent), transparent 55%),
+    var(--color-ivory);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  text-align: center;
+  padding-block: var(--space-6);
+}
+
+.hero {
+  position: relative;
+  inline-size: 7.5rem;
+  block-size: 7.5rem;
+  display: grid;
+  place-items: center;
+}
+
+.check {
+  position: relative;
+  z-index: 1;
+  inline-size: 5.5rem;
+  block-size: 5.5rem;
+  color: var(--color-champagne-deep, #b08d57);
+}
+
+.check svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.hero[data-reduced-motion='false'] .check {
+  animation: confirm-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: 0.35rem;
+  block-size: 0.35rem;
+  border-radius: 50%;
+  background: var(--color-champagne, #d4b896);
+  opacity: 0;
+  animation: confetti 1.4s ease-out calc(var(--i) * 35ms) both;
+  transform: translate(-50%, -50%) rotate(calc(var(--i) * 20deg)) translateY(-2.2rem);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+  letter-spacing: var(--letter-spacing-heading);
+}
+
+.lede {
+  margin: 0;
+  max-inline-size: 34rem;
+  color: var(--color-text-secondary);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-5);
+  inline-size: min(100%, 28rem);
+  text-align: start;
+  background: color-mix(in srgb, var(--color-sand) 80%, white);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--font-size-small);
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.fine {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.fine a {
+  color: inherit;
+}
+
+@keyframes confirm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes confetti {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--i) * 20deg)) translateY(0) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(calc(var(--i) * 20deg + 40deg))
+      translateY(-4.5rem) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero[data-reduced-motion='false'] .check,
+  .particle {
+    animation: none;
+  }
+}

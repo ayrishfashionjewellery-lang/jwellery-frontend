@@ -206,13 +206,15 @@ describe('checkout delivery map', () => {
 
     const card = await screen.findByRole('button', { name: /Asha Rao/ });
     expect(card).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Default address')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('3 Synthetic Road');
+    expect(screen.getByText('Default')).toBeInTheDocument();
+    expect(screen.getByTestId('using-saved-address')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /House/ })).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Email/ })).toHaveValue('test@example.com');
     expect(screen.queryByRole('checkbox', { name: /Save this address/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Edit address: 3 Synthetic Road' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: /House/ })).toHaveFocus());
+    expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('3 Synthetic Road');
     await user.click(screen.getByRole('button', { name: 'Add New Address' }));
     await user.click(screen.getByRole('button', { name: 'Enter address manually' }));
     expect(screen.getByRole('textbox', { name: /House/ })).toHaveValue('');

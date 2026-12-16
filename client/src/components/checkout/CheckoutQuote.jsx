@@ -91,17 +91,30 @@ export default function CheckoutQuote({ state, items }) {
         </div>
         <div>
           <dt>Delivery</dt>
-          <dd data-testid="quote-shipping">{notCalculated(quote.totals.shippingPaise)}</dd>
+          <dd data-testid="quote-shipping">
+            {quote.shippingConfirmation === 'pending_team'
+              ? 'Confirmed by team'
+              : notCalculated(quote.totals.shippingPaise)}
+          </dd>
         </div>
         <div>
           <dt>Taxes</dt>
-          <dd data-testid="quote-tax">{notCalculated(quote.totals.taxPaise)}</dd>
+          <dd data-testid="quote-tax">
+            {quote.taxConfirmation === 'pending_team'
+              ? 'Confirmed by team'
+              : notCalculated(quote.totals.taxPaise)}
+          </dd>
         </div>
         <div>
           <dt>Total payable</dt>
           <dd data-testid="quote-payable">{notCalculated(quote.totals.payablePaise)}</dd>
         </div>
       </dl>
+      {quote.payable && quote.paymentMethod === 'pay_later' && (
+        <p className={styles.fine} data-testid="quote-pay-later">
+          Pay Later — order will be confirmed with payment pending.
+        </p>
+      )}
       {quote.blockers.length > 0 && (
         <ul className={styles.quoteBlockers} data-testid="quote-blockers">
           {quote.blockers.map((code) => (

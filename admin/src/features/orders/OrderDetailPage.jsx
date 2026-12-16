@@ -244,11 +244,15 @@ function Inspection({ order }) {
               ['Tracking reference', shipment?.trackingReference],
               ...[
                 ['Prepared', shipment?.preparedAt],
+                ['Packed', shipment?.packedAt],
                 ['Shipped', shipment?.shippedAt],
                 ['Delivered', shipment?.deliveredAt],
               ]
                 .filter(([, value]) => value)
                 .map(([label, value]) => [label, formatOrderTimestamp(value)]),
+              ['Payment method', order.paymentMethod],
+              ['Order number', order.orderNumber],
+              ['Amount paid (paise)', Number.isSafeInteger(order.amountPaidPaise) ? String(order.amountPaidPaise) : null],
             ]}
           />
         </Disclosure>
@@ -322,12 +326,71 @@ function Inspection({ order }) {
   );
 }
 
+function FulfilmentControls({ order, onAction, busy }) {
+  const state = order.fulfilmentState;
+  const confirmed = order.orderState === 'confirmed';
+  if (!confirmed || order.reconciliationRequired) return null;
+  const actions = [];
+  if (state === 'unfulfilled') actions.push({ action: 'prepare', label: 'Mark processing' });
+  if (state === 'processing') actions.push({ action: 'pack', label: 'Mark packed' });
+  if (state === 'packed' || (order.sandbox && state === 'processing')) {
+    actions.push({ action: 'ship', label: 'Mark shipped', needsTracking: true });
+  }
+  if (state === 'shipped') actions.push({ action: 'deliver', label: 'Mark delivered' });
+  if (!actions.length) return null;
+  return (
+    <div className={styles.detailPanel} data-testid="fulfilment-controls">
+      <h2>Fulfilment actions</h2>
+      <div className={styles.detailContent}>
+        {actions.map((item) => (
+          <button
+            key={item.action}
+            type="button"
+            className={styles.inspect}
+            disabled={busy}
+            onClick={() => {
+              if (item.needsTracking) {
+                const carrierReference = window.prompt('Carrier reference');
+                const trackingReference = window.prompt('Tracking reference');
+                if (!carrierReference || !trackingReference) return;
+                onAction({ action: 'ship', carrierReference, trackingReference });
+                return;
+              }
+              onAction({ action: item.action });
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function OrderInspectionRoute({ id }) {
   const adapter = useOrdersAdapter();
   const adminPath = useAdminPath();
   const fetch = useCallback((signal) => adapter.getOrderDetail(id, { signal }), [adapter, id]);
   const { data: order, loading, error, reload } = useAsyncResource(fetch);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState(null);
   const notFound = !loading && ((!order && !error) || /not found/i.test(error));
+
+  const runFulfilment = useCallback(
+    async (body) => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        await adapter.updateFulfilment(id, body);
+        reload();
+      } catch (err) {
+        setActionError(err?.message || 'Fulfilment update failed');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, id, reload],
+  );
 
   useEffect(() => {
     document.title = adminPageTitle('Order inspection');
@@ -342,10 +405,10 @@ function OrderInspectionRoute({ id }) {
           <p className={styles.eyebrow}>Ayrish Jewels</p>
           <h1>Order inspection</h1>
           <p className={styles.subtitle}>
-            Order {id ? `${id.slice(0, 8)}…${id.slice(-4)}` : 'unavailable'}
+            Order {order?.orderNumber || (id ? `${id.slice(0, 8)}…${id.slice(-4)}` : 'unavailable')}
           </p>
         </div>
-        <RefreshOrders busy={loading} onClick={reload} />
+        <RefreshOrders busy={loading || busy} onClick={reload} />
       </header>
       <OperationsNotice />
       {loading ? (
@@ -361,9 +424,13 @@ function OrderInspectionRoute({ id }) {
           <OrderError message={error} onRetry={reload} />
         </section>
       ) : (
-        <Inspection order={order} />
+        <>
+          <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
+          {actionError && <OrderError message={actionError} onRetry={reload} />}
+          <Inspection order={order} />
+        </>
       )}
-      <p className={styles.privacy}>Customer information protected · Read-only monitoring</p>
+      <p className={styles.privacy}>Customer contact and street lines remain protected on list views</p>
     </div>
   );
 }

@@ -17,6 +17,7 @@ export const PAYMENT_STATE_TONE = {
 export const FULFILMENT_STATE_TONE = {
   unfulfilled: 'neutral',
   processing: 'info',
+  packed: 'info',
   shipped: 'info',
   delivered: 'success',
 };
