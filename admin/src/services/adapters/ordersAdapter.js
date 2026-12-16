@@ -118,6 +118,12 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       async addNote() {
         throw previewUnavailableError();
       },
+      async confirmCharges() {
+        throw previewUnavailableError();
+      },
+      async recordManualPayment() {
+        throw previewUnavailableError();
+      },
     };
   }
 
@@ -275,6 +281,24 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       const res = await apiClient.post(
         `/admin/orders/${encodeURIComponent(orderId)}/notes`,
         { body },
+        { signal },
+      );
+      return res?.data?.order || null;
+    },
+
+    async confirmCharges(orderId, payload, { signal } = {}) {
+      const res = await apiClient.post(
+        `/admin/orders/${encodeURIComponent(orderId)}/charges`,
+        payload,
+        { signal },
+      );
+      return res?.data?.order || null;
+    },
+
+    async recordManualPayment(orderId, payload, { signal } = {}) {
+      const res = await apiClient.post(
+        `/admin/orders/${encodeURIComponent(orderId)}/manual-payments`,
+        payload,
         { signal },
       );
       return res?.data?.order || null;

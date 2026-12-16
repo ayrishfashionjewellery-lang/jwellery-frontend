@@ -561,6 +561,289 @@ function NoteControls({ onAdd, busy }) {
   );
 }
 
+function rupeesToPaise(value) {
+  const trimmed = String(value ?? '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return null;
+  const [rupees, fraction = ''] = trimmed.split('.');
+  return Number(rupees) * 100 + Number((fraction + '00').slice(0, 2));
+}
+
+function ChargeAndPaymentControls({ order, onConfirmCharges, onRecordPayment, busy }) {
+  const charges = order.chargeConfirmation;
+  const eligible =
+    order.paymentMethod === 'pay_later' &&
+    order.sandbox === false &&
+    order.orderState === 'confirmed' &&
+    order.paymentState !== 'paid';
+  const [openCharges, setOpenCharges] = useState(false);
+  const [openPayment, setOpenPayment] = useState(false);
+  const [shipping, setShipping] = useState('0');
+  const [tax, setTax] = useState('0');
+  const [chargeNote, setChargeNote] = useState('');
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState('bank_transfer');
+  const [reference, setReference] = useState('');
+  const [receivedAt, setReceivedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [paymentNote, setPaymentNote] = useState('');
+  const [ack, setAck] = useState(false);
+
+  if (!eligible && !(order.paymentLedger?.length > 0)) return null;
+
+  const merchandise = order.totals?.merchandiseSubtotalPaise ?? 0;
+  const shippingPaise = rupeesToPaise(shipping);
+  const taxPaise = rupeesToPaise(tax);
+  const previewPayable =
+    shippingPaise != null && taxPaise != null ? merchandise + shippingPaise + taxPaise : null;
+  const amountPaise = rupeesToPaise(amount);
+  const outstanding = charges?.outstandingPaise;
+  const determined = charges?.chargesDetermined === true;
+
+  return (
+    <>
+      {eligible && !determined && (
+        <div className={styles.detailPanel} data-testid="charge-controls">
+          <h2>Confirm final charges</h2>
+          <div className={styles.detailContent}>
+            <p className={styles.muted}>
+              Merchandise {money(merchandise)}. Confirm shipping and tax before recording any
+              external payment.
+            </p>
+            {!openCharges ? (
+              <button
+                type="button"
+                className={styles.inspect}
+                disabled={busy}
+                onClick={() => setOpenCharges(true)}
+              >
+                Confirm Charges
+              </button>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (shippingPaise == null || taxPaise == null || previewPayable == null) return;
+                  onConfirmCharges({
+                    shippingPaise,
+                    taxPaise,
+                    note: chargeNote.trim() || undefined,
+                    confirm: true,
+                  });
+                }}
+              >
+                <label>
+                  Shipping (₹)
+                  <input
+                    value={shipping}
+                    onChange={(event) => setShipping(event.target.value)}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Tax (₹)
+                  <input
+                    value={tax}
+                    onChange={(event) => setTax(event.target.value)}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <p className={styles.muted} style={{ marginTop: '0.75rem' }}>
+                  Confirmed payable:{' '}
+                  {previewPayable == null ? 'Invalid amount' : money(previewPayable)}
+                </p>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Note
+                  <textarea
+                    value={chargeNote}
+                    onChange={(event) => setChargeNote(event.target.value)}
+                    rows={2}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className={styles.inspect}
+                  disabled={busy || previewPayable == null}
+                  style={{ marginTop: '0.75rem' }}
+                >
+                  Save confirmed charges
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {eligible && determined && (
+        <div className={styles.detailPanel} data-testid="payment-controls">
+          <h2>Record Payment</h2>
+          <div className={styles.detailContent}>
+            <p className={styles.muted}>
+              Manual record of funds received outside this website. This is not a payment-gateway
+              verification.
+            </p>
+            <Facts
+              rows={[
+                ['Order number', order.orderNumber],
+                ['Confirmed payable', money(charges.payablePaise)],
+                ['Previously collected', money(charges.amountPaidPaise)],
+                ['Outstanding balance', money(outstanding)],
+              ]}
+            />
+            {!openPayment ? (
+              <button
+                type="button"
+                className={styles.inspect}
+                disabled={busy || outstanding === 0}
+                onClick={() => setOpenPayment(true)}
+                style={{ marginTop: '0.75rem' }}
+              >
+                Record Payment
+              </button>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!ack || amountPaise == null || amountPaise < 1) return;
+                  const received = receivedAt
+                    ? new Date(`${receivedAt}T12:00:00.000Z`).toISOString()
+                    : undefined;
+                  onRecordPayment({
+                    amountPaise,
+                    method,
+                    reference: reference.trim() || undefined,
+                    receivedAt: received,
+                    note: paymentNote.trim() || undefined,
+                    requestKey: `manual-${order.id.slice(0, 8)}-${Date.now()}`,
+                    confirm: true,
+                  });
+                }}
+              >
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Amount received (₹)
+                  <input
+                    value={amount}
+                    onChange={(event) => setAmount(event.target.value)}
+                    disabled={busy}
+                    required
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Payment method
+                  <select
+                    value={method}
+                    onChange={(event) => setMethod(event.target.value)}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="bank_transfer">Bank transfer</option>
+                    <option value="external_upi">External UPI</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Payment reference
+                  <input
+                    value={reference}
+                    onChange={(event) => setReference(event.target.value)}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Payment received date
+                  <input
+                    type="date"
+                    value={receivedAt}
+                    onChange={(event) => setReceivedAt(event.target.value)}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <label style={{ display: 'block', marginTop: '0.75rem' }}>
+                  Internal notes
+                  <textarea
+                    value={paymentNote}
+                    onChange={(event) => setPaymentNote(event.target.value)}
+                    rows={2}
+                    disabled={busy}
+                    style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+                  />
+                </label>
+                <label
+                  style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem', alignItems: 'flex-start' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ack}
+                    onChange={(event) => setAck(event.target.checked)}
+                    disabled={busy}
+                  />
+                  <span>
+                    I confirm these funds were received externally. This is a manual ledger entry,
+                    not a verified online payment.
+                  </span>
+                </label>
+                <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
+                  <button
+                    type="submit"
+                    className={styles.inspect}
+                    disabled={busy || !ack || amountPaise == null || amountPaise < 1}
+                  >
+                    Confirm payment record
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.button}
+                    disabled={busy}
+                    onClick={() => {
+                      setOpenPayment(false);
+                      setAck(false);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {order.paymentLedger?.length > 0 && (
+        <div className={styles.detailPanel} data-testid="payment-ledger">
+          <h2>Payment ledger</h2>
+          <div className={styles.detailContent}>
+            <ul className={styles.identifierList}>
+              {order.paymentLedger.map((entry) => (
+                <li key={entry.id}>
+                  <strong>
+                    {money(entry.amountPaise)} · {entry.method.replaceAll('_', ' ')}
+                  </strong>
+                  <span>
+                    {formatOrderTimestamp(entry.receivedAt)} · recorded{' '}
+                    {formatOrderTimestamp(entry.recordedAt)} · {entry.recordedBy}
+                  </span>
+                  {entry.reference && (
+                    <span>
+                      Ref <code>{entry.reference}</code>
+                    </span>
+                  )}
+                  <span>Source: manual external declaration</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function OrderInspectionRoute({ id }) {
   const adapter = useOrdersAdapter();
   const adminPath = useAdminPath();
@@ -619,6 +902,38 @@ function OrderInspectionRoute({ id }) {
     [adapter, id, reload],
   );
 
+  const runConfirmCharges = useCallback(
+    async (payload) => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        await adapter.confirmCharges(id, payload);
+        reload();
+      } catch (err) {
+        setActionError(err?.message || 'Could not confirm charges');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, id, reload],
+  );
+
+  const runRecordPayment = useCallback(
+    async (payload) => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        await adapter.recordManualPayment(id, payload);
+        reload();
+      } catch (err) {
+        setActionError(err?.message || 'Could not record payment');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, id, reload],
+  );
+
   useEffect(() => {
     document.title = adminPageTitle('Order inspection');
   }, []);
@@ -653,6 +968,12 @@ function OrderInspectionRoute({ id }) {
       ) : (
         <>
           <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
+          <ChargeAndPaymentControls
+            order={order}
+            onConfirmCharges={runConfirmCharges}
+            onRecordPayment={runRecordPayment}
+            busy={busy}
+          />
           <CancelControls order={order} onCancel={runCancel} busy={busy} />
           <NoteControls onAdd={runNote} busy={busy} />
           {actionError && <OrderError message={actionError} onRetry={reload} />}
