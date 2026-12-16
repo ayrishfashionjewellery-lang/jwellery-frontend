@@ -139,6 +139,23 @@ export default function OrderTrackingTimeline({ order, className = '', compact =
         </ol>
       </div>
 
+      {!compact && cancelled && tracking.cancelled?.reason ? (
+        <div className={styles.cancelNote} data-testid="cancellation-section">
+          <p className={styles.cancelTitle}>Order cancelled</p>
+          <p className={styles.cancelMeta}>
+            {tracking.cancelled.at ? formatOrderDateTime(tracking.cancelled.at) : null}
+            {order.cancelledBy === 'admin'
+              ? ' · Cancelled by Ayrish Jewels'
+              : order.cancelledBy === 'customer'
+                ? ' · Cancelled by you'
+                : ''}
+          </p>
+          <p className={styles.cancelReason} data-testid="cancellation-reason">
+            {tracking.cancelled.reason}
+          </p>
+        </div>
+      ) : null}
+
       {!compact && latest ? (
         <p className={styles.latest}>Latest update · {formatOrderDateTime(latest)}</p>
       ) : null}
