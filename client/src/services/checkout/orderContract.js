@@ -52,6 +52,9 @@ export function buildOrderRequest({ lines, contact, address, deliveryOptionId = 
  * address only. Used for a side-effect-free check; it never creates an order.
  */
 export function buildQuoteRequest(input) {
-  const { lines, contact, deliveryAddress } = buildOrderRequest(input);
-  return { lines, contact, deliveryAddress };
+  const { lines, contact, deliveryAddress, deliveryOptionId } = buildOrderRequest({
+    ...input,
+    deliveryOptionId: input.deliveryOptionId ?? 'pay-later-standard',
+  });
+  return { lines, contact, deliveryAddress, deliveryOptionId };
 }

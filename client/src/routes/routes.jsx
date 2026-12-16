@@ -102,6 +102,10 @@ export const COMMERCE_ROUTES = [
 ];
 
 export const CHECKOUT_ROUTE = lazyPage('checkout', () => import('../pages/CheckoutPage'));
+export const ORDER_CONFIRMED_ROUTE = lazyPage(
+  'order-confirmed/:orderId',
+  () => import('../pages/OrderConfirmedPage'),
+);
 
 /**
  * Account area and auth screens: one lazy chunk (`pages/account`). Phase 12 UI, connected to the
@@ -196,7 +200,7 @@ export const routes = [
           {
             // Focused purchasing shell: no search, catalogue navigation, account or bag chrome.
             element: <CheckoutLayout />,
-            children: [CHECKOUT_ROUTE],
+            children: [CHECKOUT_ROUTE, ORDER_CONFIRMED_ROUTE],
           },
         ],
       },

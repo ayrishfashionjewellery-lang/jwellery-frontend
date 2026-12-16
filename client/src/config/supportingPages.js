@@ -156,8 +156,8 @@ export const supportingPages = Object.freeze({
       {
         heading: 'Payment',
         paragraphs: [
-          'Online payment is not connected yet, so no order can be placed and nothing is charged. This website never asks for card numbers, CVV, UPI PIN, banking passwords or one-time passwords.',
-          'Accepted payment methods will be listed here once payment is connected.',
+          'Online card, UPI and net-banking payment are not connected yet. When Pay Later ordering is enabled, you can place an order with payment pending and our team will contact you about payment and delivery. This website never asks for card numbers, CVV, UPI PIN, banking passwords or one-time passwords.',
+          'Additional online payment methods will be listed here once a payment gateway is connected.',
         ],
       },
       { heading: 'Invoices and taxes', paragraphs: [PENDING] },
@@ -218,10 +218,10 @@ export const supportingPages = Object.freeze({
     body: 'privacy',
     sections: [
       {
-        heading: 'What this preview collects',
+        heading: 'What we collect',
         paragraphs: [
-          'This preview storefront does not create accounts, take orders or payments, or send the details you type in forms (checkout, account, contact or newsletter) anywhere. Those details stay in the page while you use it and are discarded when you leave.',
-          'It does not use analytics, advertising or tracking services.',
+          'When you create an account or place an order, we store the contact details, delivery address and order information needed to fulfil your purchase. Online card payment is not collected on this website yet. Pay Later orders record payment as pending until our team confirms collection.',
+          'This website does not use analytics, advertising or tracking services.',
         ],
       },
       {
@@ -231,9 +231,9 @@ export const supportingPages = Object.freeze({
         ],
       },
       {
-        heading: 'When the store opens',
+        heading: 'Further detail',
         paragraphs: [
-          'The full privacy policy — who is responsible for your data, what is collected when accounts, orders and payments are connected, why, for how long, who it is shared with, and your rights — will be published here before any personal information is collected.',
+          'A fuller privacy notice — who is responsible for your data, retention periods, processors and your rights — will be expanded here as additional payment and notification services are connected.',
         ],
       },
     ],
@@ -247,7 +247,7 @@ export const supportingPages = Object.freeze({
       {
         heading: 'This is a preview',
         paragraphs: [
-          'This storefront is a preview. Product names, prices, availability and imagery are illustrative, and no order can be placed.',
+          'This storefront may operate in preview or limited-commerce mode. Product details should be treated as current catalogue information. Orders placed with Pay Later are confirmed with payment pending until our team arranges collection.',
         ],
       },
       { heading: 'Terms of sale', paragraphs: [PENDING] },
@@ -341,7 +341,7 @@ export const FAQ_GROUPS = Object.freeze([
       ],
       [
         'Are the prices and photographs final?',
-        'No. Prices, availability and imagery on this preview storefront are illustrative.',
+        'Catalogue prices shown at checkout are validated by the server when you place an order. Delivery and tax may still be confirmed by the team for Pay Later orders before final collection.',
       ],
     ],
   },

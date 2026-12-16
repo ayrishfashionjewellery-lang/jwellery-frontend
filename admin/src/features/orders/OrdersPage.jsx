@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  CheckCircle2,
   ChevronDown,
   Clock3,
   Flag,
+  IndianRupee,
   ListOrdered,
   Package,
   Search,
   SlidersHorizontal,
+  Truck,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -22,6 +25,7 @@ import {
   ORDER_STATES,
   PAYMENT_STATES,
   RESERVATION_STATES,
+  isValidOrderNumber,
   isValidOrderUuid,
 } from '../../services/adapters/ordersAdapter.js';
 import { formatInrFromPaise } from '../../utils/formatters.js';
@@ -44,9 +48,13 @@ const emptyScope = {
   fulfilmentState: '',
   reservationState: '',
   reconciliationRequired: '',
+  paymentMethod: '',
 };
 const allOrders = { label: 'All orders', filters: {} };
-const awaitingPayment = { label: 'Awaiting payment', filters: { orderState: 'awaiting_payment' } };
+const awaitingPayment = {
+  label: 'Pending payment',
+  filters: { paymentState: 'pending', orderState: 'confirmed' },
+};
 const toFulfil = {
   label: 'To fulfil',
   filters: { orderState: 'confirmed', fulfilmentState: 'unfulfilled' },
@@ -54,13 +62,19 @@ const toFulfil = {
 const flagged = { label: 'Flagged', filters: { reconciliationRequired: 'true' } };
 const scopes = [allOrders, awaitingPayment, toFulfil, flagged];
 const metrics = [
-  { label: 'Recorded orders', field: 'totalOrders', icon: ListOrdered, scope: allOrders },
+  { label: 'Total orders', field: 'totalOrders', icon: ListOrdered, scope: allOrders },
+  { label: 'Confirmed', field: 'confirmedOrders', icon: CheckCircle2 },
+  { label: 'Processing', field: 'processingOrders', icon: Package },
+  { label: 'Shipped', field: 'shippedOrders', icon: Truck },
+  { label: 'Delivered', field: 'deliveredOrders', icon: CheckCircle2 },
+  { label: 'Cancelled', field: 'cancelledOrders', icon: X },
   {
-    label: 'Awaiting payment',
+    label: 'Pending payments',
     field: 'awaitingPaymentCount',
     icon: Clock3,
     scope: awaitingPayment,
   },
+  { label: 'Collected revenue', field: 'collectedRevenuePaise', icon: IndianRupee, money: true },
   {
     label: 'Awaiting fulfilment',
     field: 'awaitingFulfilmentCount',
@@ -93,19 +107,24 @@ function validCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
+function formatMetricValue(summary, field, money) {
+  if (!summary?.available) return 'Unavailable';
+  const raw = summary[field];
+  if (!validCount(raw)) return 'Unavailable';
+  if (money) return formatInrFromPaise(raw);
+  return countFormat.format(raw);
+}
+
 function Overview({ summary, loading, selectedScope, selectScope, reconciliationPath }) {
   return (
     <section className={styles.overview} aria-labelledby="orders-overview">
       <div className={styles.overviewHead}>
         <h2 id="orders-overview">Order overview</h2>
-        <span>Read-only monitoring</span>
+        <span>Operations and monitoring</span>
       </div>
       <div className={styles.metrics} aria-busy={loading}>
-        {metrics.map(({ label, field, icon: Icon, scope }) => {
-          const value =
-            summary?.available && validCount(summary[field])
-              ? countFormat.format(summary[field])
-              : 'Unavailable';
+        {metrics.map(({ label, field, icon: Icon, scope, money }) => {
+          const value = formatMetricValue(summary, field, money);
           const content = (
             <>
               <span className={styles.metricLabel}>
@@ -123,30 +142,40 @@ function Overview({ summary, loading, selectedScope, selectScope, reconciliation
               )}
             </>
           );
-          return scope ? (
-            <button
-              className={styles.metric}
-              key={field}
-              type="button"
-              aria-pressed={scope === selectedScope}
-              onClick={() => selectScope(scope)}
-            >
+          if (scope) {
+            return (
+              <button
+                className={styles.metric}
+                key={field}
+                type="button"
+                aria-pressed={scope === selectedScope}
+                onClick={() => selectScope(scope)}
+              >
+                {content}
+              </button>
+            );
+          }
+          if (field === 'reconciliationCount') {
+            return (
+              <Link
+                className={styles.metric}
+                key={field}
+                to={reconciliationPath}
+                aria-label={`${label}, ${value}. Open reconciliation queue`}
+              >
+                {content}
+              </Link>
+            );
+          }
+          return (
+            <div className={styles.metric} key={field}>
               {content}
-            </button>
-          ) : (
-            <Link
-              className={styles.metric}
-              key={field}
-              to={reconciliationPath}
-              aria-label={`${label}, ${value}. Open reconciliation queue`}
-            >
-              {content}
-            </Link>
+            </div>
           );
         })}
       </div>
       <div className={styles.overviewFoot}>
-        <span>All authorized order records</span>
+        <span>Collected revenue excludes unpaid pay-later orders</span>
         <Link to={reconciliationPath}>
           Reconciliation queue <ArrowRight size={15} aria-hidden="true" />
         </Link>
@@ -179,6 +208,7 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
         <thead>
           <tr>
             <th scope="col">Order</th>
+            <th scope="col">Customer</th>
             <th scope="col">Payment</th>
             <th scope="col">Fulfilment</th>
             <th scope="col" className={styles.amount}>
@@ -195,11 +225,7 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
             const date = new Date(order.placedAt);
             const recorded = order.placedAt && Number.isFinite(date.getTime());
             const detailPath = adminPath(`/orders/${order.id}`);
-            // Short references are used only when unique among the visible order rows.
-            const prefix = order.id.slice(0, 8);
-            const suffix = order.id.slice(-4);
-            const unique =
-              items.filter(({ id }) => id.startsWith(prefix) && id.endsWith(suffix)).length === 1;
+            const label = order.orderNumber || order.id;
             const total = validCount(order.totals?.payablePaise)
               ? formatInrFromPaise(order.totals.payablePaise)
               : 'Unavailable';
@@ -210,9 +236,9 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
                     className={styles.orderLink}
                     to={detailPath}
                     title={order.id}
-                    aria-label={`Order ${order.id}`}
+                    aria-label={`Order ${label}`}
                   >
-                    {unique ? `${prefix}…${suffix}` : order.id}
+                    {label}
                   </Link>
                   <div className={styles.orderMeta}>
                     {recorded ? (
@@ -220,13 +246,17 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
                     ) : (
                       'Date unavailable'
                     )}
+                    {order.paymentMethod === 'pay_later' && <span>Pay Later</span>}
                     {order.sandbox === true && <span>Sandbox only</span>}
+                    {order.deliveryCity && <span>{order.deliveryCity}</span>}
+                    {validCount(order.pieceCount) && <span>{order.pieceCount} pcs</span>}
                   </div>
                   <div className={styles.mobileOrderMeta}>
                     <span>Total {total}</span>
                     {order.reconciliationRequired === true && <ReconciliationIndicator required />}
                   </div>
                 </th>
+                <td>{order.customerName || '—'}</td>
                 <td>
                   <OrderStatus value={order.paymentState} tones={PAYMENT_STATE_TONE} />
                 </td>
@@ -241,7 +271,7 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
                   <Link
                     className={styles.inspect}
                     to={detailPath}
-                    aria-label={`Inspect order ${order.id}`}
+                    aria-label={`Inspect order ${label}`}
                   >
                     <span className={styles.inspectLabel}>Inspect</span>{' '}
                     <ArrowRight size={14} aria-hidden="true" />
@@ -256,11 +286,11 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
   );
 }
 
-function ExactOrderResult({ id, onClose }) {
+function ExactOrderResult({ lookup, onClose }) {
   const adapter = useOrdersAdapter();
   const fetch = useCallback(
-    (signal) => adapter.listOrders({ id, page: 1, pageSize }, { signal }),
-    [adapter, id],
+    (signal) => adapter.listOrders({ ...lookup, page: 1, pageSize }, { signal }),
+    [adapter, lookup],
   );
   const { data, loading, error, reload } = useAsyncResource(fetch);
   const notFound = /not found/i.test(error);
@@ -389,14 +419,23 @@ export default function OrdersPage() {
 
   function submitLookup(event) {
     event.preventDefault();
-    const id = input.trim();
-    if (!isValidOrderUuid(id)) {
+    const term = input.trim();
+    if (!term) {
       setValidationError(true);
       lookupInput.current?.focus();
       return;
     }
     setValidationError(false);
-    setLookup({ id, request: (lookup?.request ?? 0) + 1 });
+    const request = (lookup?.request ?? 0) + 1;
+    if (isValidOrderUuid(term)) {
+      setLookup({ id: term, request });
+      return;
+    }
+    if (isValidOrderNumber(term)) {
+      setLookup({ orderNumber: term.toUpperCase(), request });
+      return;
+    }
+    setLookup({ q: term, request });
   }
 
   return (
@@ -437,11 +476,11 @@ export default function OrdersPage() {
           <form className={styles.searchForm} onSubmit={submitLookup} noValidate>
             <label className={styles.searchBox}>
               <Search size={16} aria-hidden="true" />
-              <span className={styles.srOnly}>Order ID</span>
+              <span className={styles.srOnly}>Order search</span>
               <input
                 ref={lookupInput}
                 type="search"
-                placeholder="Find by order ID…"
+                placeholder="Order number, UUID, email or mobile…"
                 value={input}
                 aria-invalid={validationError || undefined}
                 aria-describedby="order-id-help"
@@ -459,7 +498,9 @@ export default function OrdersPage() {
               className={validationError ? styles.validation : styles.searchHelp}
               role={validationError ? 'alert' : undefined}
             >
-              {validationError ? 'Enter a valid full order UUID.' : 'Use the full order UUID.'}
+              {validationError
+                ? 'Enter an order number, UUID, email or mobile.'
+                : 'Search by AJ order number, UUID, email or mobile.'}
             </small>
           </form>
           <FilterSelect
@@ -523,7 +564,11 @@ export default function OrdersPage() {
         {lookup && (
           <ExactOrderResult
             key={lookup.request}
-            id={lookup.id}
+            lookup={{
+              id: lookup.id,
+              orderNumber: lookup.orderNumber,
+              q: lookup.q,
+            }}
             onClose={() => {
               setLookup(null);
               lookupInput.current?.focus();
@@ -561,7 +606,9 @@ export default function OrdersPage() {
           />
         )}
       </section>
-      <p className={styles.privacy}>Customer information protected · Read-only monitoring</p>
+      <p className={styles.privacy}>
+        List views hide street address details · Collected revenue excludes unpaid orders
+      </p>
     </div>
   );
 }

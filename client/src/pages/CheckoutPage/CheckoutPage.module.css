@@ -2,13 +2,25 @@
   padding-block: var(--space-6) var(--section-space-compact);
 }
 
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-block: var(--space-6) var(--space-2);
+  max-inline-size: 46rem;
+}
+
 .title {
-  margin: var(--space-8) 0 var(--space-5);
+  margin: 0;
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
-  font-size: clamp(2rem, 1.5rem + 1.8vw, 3.25rem);
+  font-size: clamp(2rem, 1.55rem + 1.6vw, 2.85rem);
   line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-heading);
+}
+
+.blocked .title {
+  margin-block: var(--space-8) 0;
 }
 
 .lede {
@@ -33,7 +45,7 @@
 
 /* Progress: restrained numbered steps, not a dramatic stepper. */
 .progress {
-  margin-block: var(--space-8) var(--space-6);
+  margin-block: var(--space-6) var(--space-8);
   border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
@@ -119,6 +131,13 @@ button.stepLink:hover {
 @media (max-width: 1023.98px) {
   .aside {
     order: -1;
+    border: 0;
+    background: transparent;
+  }
+
+  .aside:has([aria-expanded='true']) {
+    border: var(--border-width-hairline) solid var(--color-border-subtle);
+    background: var(--color-sand);
   }
 }
 
@@ -154,16 +173,27 @@ button.stepLink:hover {
 
 .fieldset {
   margin: 0;
-  padding: 0;
+  padding: var(--space-6) 0;
   border: 0;
+  border-block-start: var(--border-width-hairline) solid var(--color-border-subtle);
   min-inline-size: 0;
 }
 
+.fieldset:first-of-type {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+
 .legend {
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-2);
   padding: 0;
   font-family: var(--font-display);
-  font-size: var(--font-size-h5, 1.125rem);
+  font-size: var(--font-size-h5, 1.25rem);
+  letter-spacing: var(--letter-spacing-heading);
+}
+
+.fieldset > .fine {
+  margin-block-end: var(--space-4);
 }
 
 .fine {
@@ -179,6 +209,7 @@ button.stepLink:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-4);
+  padding-block-start: var(--space-2);
 }
 
 .subheading {
@@ -269,6 +300,34 @@ button.stepLink:hover {
   color: var(--color-text-primary);
 }
 
+.payOption {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-sand);
+  cursor: pointer;
+}
+
+.payOption[data-selected='true'] {
+  border-color: var(--color-champagne, #d4b896);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-champagne) 50%, transparent);
+}
+
+.payOption input {
+  margin-block-start: 0.2rem;
+}
+
+.payOption strong {
+  display: block;
+  margin-block-end: var(--space-1);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-regular);
+  font-size: var(--font-size-h4);
+}
+
 .finalAction {
   display: flex;
   flex-direction: column;
@@ -295,6 +354,12 @@ button.stepLink:hover {
   cursor: pointer;
 }
 
+.aside:has([aria-expanded='true']) .summaryToggle {
+  border: 0;
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: transparent;
+}
+
 .summaryToggleTotal {
   display: inline-flex;
   align-items: center;
@@ -306,11 +371,39 @@ button.stepLink:hover {
   transform: rotate(180deg);
 }
 
+.aside {
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-sand);
+}
+
+.summaryPanel {
+  padding: 0;
+}
+
+.summaryPanel :global([data-testid='bag-summary']) {
+  padding: var(--space-5);
+  background: transparent;
+}
+
+@media (min-width: 768px) {
+  .summaryPanel :global([data-testid='bag-summary']) {
+    padding: var(--space-6);
+  }
+}
+
 .summaryTitle {
-  margin: 0;
+  margin: 0 0 var(--space-4);
+  padding-block-end: var(--space-3);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
   font-family: var(--font-display);
   font-weight: var(--font-weight-regular);
   font-size: var(--font-size-h4);
+}
+
+.summaryItems {
+  margin-block-end: var(--space-5);
+  padding-block-end: var(--space-5);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
 }
 
 .summaryItems li {
@@ -326,7 +419,7 @@ button.stepLink:hover {
   block-size: auto;
   aspect-ratio: 4 / 5;
   object-fit: cover;
-  background: var(--color-background-secondary);
+  background: var(--color-ivory);
 }
 
 .summaryItems .reviewPrice {

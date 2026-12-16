@@ -341,6 +341,39 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
     return { ok: true };
   }, [flushQuantity]);
 
+  /** After a placed order, drop only the submitted variant lines and refresh server truth. */
+  const removeOrderedLines = useCallback(
+    async (variantIds) => {
+      const ids = [...new Set((variantIds ?? []).filter((id) => typeof id === 'string' && id))];
+      if (!ids.length) return { ok: true };
+      if (!customerIdRef.current) {
+        let next = linesRef.current;
+        for (const variantId of ids) next = removeLine(next, variantId);
+        commit(next);
+        return { ok: true };
+      }
+      for (const variantId of ids) {
+        desiresRef.current.set(variantId, { quantity: 0 });
+        paintOptimistic(projectRemoveLine(accountRef.current.data, variantId));
+      }
+      let lastCart = null;
+      for (const variantId of ids) {
+        const outcome = await track(variantId, () =>
+          accountRef.current.mutate(() => call(() => commerceApi.removeCartLine(variantId))),
+        );
+        if (!outcome.ok) {
+          accountRef.current.retry();
+          return { ok: false, error: outcome.error };
+        }
+        lastCart = outcome.data;
+        desiresRef.current.delete(variantId);
+      }
+      if (lastCart) accountRef.current.apply(customerIdRef.current, lastCart);
+      return { ok: true };
+    },
+    [call, commerceApi, track, paintOptimistic, commit],
+  );
+
   /* ------------------------------------------------------------------- guest merge */
 
   const merge = useAccountMerge({
@@ -379,6 +412,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
         removeItem: removeGuest,
         updateQuantity: updateGuest,
         clearBag,
+        removeOrderedLines,
         flushPending: async () => ({ ok: true }),
         busy,
         serverCart: null,
@@ -399,6 +433,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
       updateQuantity: updateAccount,
       // Clearing the account bag is not offered by the storefront design.
       clearBag: () => false,
+      removeOrderedLines,
       flushPending,
       busy,
       deviceLineCount: lines.length,
@@ -413,6 +448,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
     removeGuest,
     updateGuest,
     clearBag,
+    removeOrderedLines,
     addAccount,
     removeAccount,
     updateAccount,

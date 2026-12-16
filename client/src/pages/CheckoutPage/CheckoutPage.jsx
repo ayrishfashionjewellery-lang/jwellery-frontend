@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { BagSummary } from '../../components/bag';
 import {
@@ -31,6 +31,7 @@ import {
   normalizeMobile,
   schemaFor,
 } from '../../services/checkout';
+import { commerceApi } from '../../services/commerce/commerceApi.js';
 import { describeCommerceError } from '../../services/commerce/messages.js';
 import { signInPath } from '../../services/account/returnPath.js';
 import { AUTH_STATUS, useAuth, useOptionalAuth } from '../../state/authStore.js';
@@ -52,12 +53,12 @@ function pieces(count) {
 }
 
 /**
- * Checkout (`/checkout`, lazy) for a signed-in customer. Personal details stay in this
- * component's memory only. At Review they are sent once to the side-effect-free quote check.
- * Ordering and payment are not connected, so the flow ends at Review without an order.
+ * Checkout (`/checkout`, lazy) for a signed-in customer. Pay-later placement is server-gated;
+ * when the flag is off, Review stays non-placing with an honest unavailable notice.
  */
 function CheckoutSession() {
   const bag = useBag();
+  const navigate = useNavigate();
   const { lines } = bag;
   const isAccount = bag.mode === 'account';
   const auth = useOptionalAuth();
@@ -72,6 +73,7 @@ function CheckoutSession() {
   const [step, setStep] = useState(0);
   const [completed, setCompleted] = useState(() => new Set());
   const [savingAddress, setSavingAddress] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('pay_later');
   const headingRef = useRef(null);
   const deliveryRef = useRef(null);
   const submitting = useRef(false);
@@ -205,15 +207,13 @@ function CheckoutSession() {
 
   return (
     <CheckoutFrame>
-      <h1 className={styles.title}>Checkout</h1>
-      <NotConnectedNotice title="Purchasing is not available" testId="sales-unavailable">
-        <p>
-          Ordering and payment are not connected yet. You can review every step, but no order will
-          be placed and nothing will be charged. At Review your details are sent once to check your
-          bag and address. A delivery address is saved only if you choose to keep it for future
-          orders.
+      <header className={styles.intro}>
+        <h1 className={styles.title}>Checkout</h1>
+        <p className={styles.lede}>
+          Review your details, choose Pay Later, and place your order. Online card and UPI payment
+          are not offered here.
         </p>
-      </NotConnectedNotice>
+      </header>
       <nav aria-label="Checkout steps" className={styles.progress}>
         <ol>
           {STEPS.map((item, index) => {
@@ -318,13 +318,13 @@ function CheckoutSession() {
             <div className={styles.form}>
               {delivery.status === 'not-configured' && (
                 <NotConnectedNotice
-                  title="Delivery options are not available yet"
+                  title="Delivery will be confirmed by our team"
                   testId="delivery-pending"
                 >
                   <p>
-                    Delivery methods, charges and timings for PIN code {form.values.pinCode} will be
-                    confirmed once delivery is connected. No delivery charge is included in this
-                    preview.
+                    Delivery method, charges and timing for PIN code {form.values.pinCode} are
+                    confirmed by the Ayrish team after you place the order. No delivery charge is
+                    added automatically.
                   </p>
                 </NotConnectedNotice>
               )}
@@ -340,30 +340,32 @@ function CheckoutSession() {
           )}
 
           {current.id === 'payment' && (
-            <div className={styles.form}>
-              <NotConnectedNotice title="Payment is not connected" testId="payment-preview">
-                <p>
-                  This preview does not take payment and never asks for card numbers, CVV, UPI PIN,
-                  bank details or one-time passwords.
-                </p>
-                <p>
-                  When payment is connected, you will choose how to pay here and complete payment
-                  with the payment provider.
-                </p>
-              </NotConnectedNotice>
-              <div className={styles.futureMethods}>
-                <h3 className={styles.subheading}>Planned payment options</h3>
-                <ul>
-                  {['UPI', 'Debit and credit cards', 'Net banking'].map((method) => (
-                    <li key={method}>
-                      <span>{method}</span>
-                      <span className={styles.pill}>Not available yet</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <div className={styles.form} data-testid="checkout-payment">
+              <fieldset className={styles.fieldset}>
+                <legend className={styles.legend}>Payment method</legend>
+                <label className={styles.payOption} data-selected={paymentMethod === 'pay_later'}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="pay_later"
+                    checked={paymentMethod === 'pay_later'}
+                    onChange={() => setPaymentMethod('pay_later')}
+                  />
+                  <span>
+                    <strong>Pay Later</strong>
+                    <span className={styles.fine}>
+                      Place your order now. Payment stays pending until our team confirms the
+                      amount with you. Nothing is charged at checkout.
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
               <div className={styles.stepActions}>
-                <Button size="lg" onClick={() => complete(2)}>
+                <Button
+                  size="lg"
+                  onClick={() => complete(2)}
+                  disabled={paymentMethod !== 'pay_later'}
+                >
                   Continue to Review
                 </Button>
                 <Button variant="text" onClick={() => goTo(1)}>
@@ -378,6 +380,10 @@ function CheckoutSession() {
               resolved={resolved}
               values={form.values}
               quote={quote}
+              paymentMethod={paymentMethod}
+              auth={auth}
+              bag={bag}
+              navigate={navigate}
               onEdit={goTo}
               onBack={() => goTo(2)}
             />
@@ -438,8 +444,43 @@ function CheckoutFrame({ children }) {
   );
 }
 
-function Review({ resolved, values, quote, onEdit, onBack }) {
+function Review({ resolved, values, quote, paymentMethod, auth, bag, navigate, onEdit, onBack }) {
   const stateLabel = values.state;
+  const [placing, setPlacing] = useState(false);
+  const [placeError, setPlaceError] = useState(null);
+  const placeKey = useRef(null);
+  const canPlace = quote.status === 'ready' && quote.quote?.payable === true && quote.quote?.quoteId;
+
+  const onPlaceOrder = async () => {
+    if (placing || !canPlace) return;
+    setPlaceError(null);
+    setPlacing(true);
+    if (!placeKey.current) {
+      placeKey.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `pl-${Date.now()}`;
+    }
+    try {
+      const run = () =>
+        commerceApi.placeOrder({
+          quoteId: quote.quote.quoteId,
+          idempotencyKey: placeKey.current,
+        });
+      const placed = await (auth?.withSession ? auth.withSession(run) : run());
+      if (!placed?.id) throw new Error('Order response missing id');
+      const variantIds = resolved.items.map((item) => item.line?.variantId).filter(Boolean);
+      await bag.removeOrderedLines?.(variantIds);
+      navigate(`/order-confirmed/${encodeURIComponent(placed.id)}`, {
+        replace: true,
+        state: { orderId: placed.id, orderNumber: placed.orderNumber },
+      });
+    } catch (error) {
+      setPlaceError(error);
+      setPlacing(false);
+    }
+  };
+
   return (
     <div className={styles.form} data-testid="checkout-review">
       <section className={styles.reviewBlock} aria-labelledby="review-items">
@@ -517,7 +558,9 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
             Edit Delivery Options
           </Button>
         </div>
-        <p className={styles.reviewText}>To be confirmed. No delivery charge is included.</p>
+        <p className={styles.reviewText}>
+          Confirmed by our team. No delivery charge is added automatically.
+        </p>
       </section>
       <section className={styles.reviewBlock} aria-labelledby="review-payment">
         <div className={styles.reviewHead}>
@@ -528,18 +571,43 @@ function Review({ resolved, values, quote, onEdit, onBack }) {
             Edit Payment
           </Button>
         </div>
-        <p className={styles.reviewText}>Not connected in this preview.</p>
+        <p className={styles.reviewText}>
+          {paymentMethod === 'pay_later'
+            ? 'Pay Later — payment will remain pending after you place the order.'
+            : 'Select a payment method.'}
+        </p>
       </section>
       <CheckoutQuote state={quote} items={resolved.items} />
       <div className={styles.finalAction}>
-        <Button size="lg" fullWidth disabled aria-describedby="order-not-connected">
-          Place Order
-        </Button>
-        <p id="order-not-connected" className={styles.fine} data-testid="order-not-connected">
-          Ordering and payment are not connected yet, so an order cannot be placed. Nothing has been
-          charged and your bag is unchanged.
-        </p>
-        <Button variant="text" onClick={onBack}>
+        {canPlace ? (
+          <Button
+            size="lg"
+            fullWidth
+            loading={placing}
+            loadingLabel="Placing your order"
+            onClick={onPlaceOrder}
+            data-testid="place-order"
+          >
+            Place Order
+          </Button>
+        ) : (
+          <>
+            <Button size="lg" fullWidth disabled aria-describedby="order-not-connected">
+              Place Order
+            </Button>
+            <p id="order-not-connected" className={styles.fine} data-testid="order-not-connected">
+              {quote.status === 'loading'
+                ? 'Checking current prices before you can place the order…'
+                : 'Ordering is not available right now. Nothing has been charged and your bag is unchanged.'}
+            </p>
+          </>
+        )}
+        {placeError && (
+          <p className={styles.fine} role="alert" data-testid="place-order-error">
+            {describeCommerceError(placeError, 'place your order')}
+          </p>
+        )}
+        <Button variant="text" onClick={onBack} disabled={placing}>
           Back to Previous Step
         </Button>
       </div>
