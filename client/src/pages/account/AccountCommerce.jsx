@@ -20,6 +20,7 @@ import { formatPrice } from '../../utils/formatPrice.js';
 
 import styles from './account.module.css';
 import commerce from './accountCommerce.module.css';
+import OrderDetailView from './OrderDetailView.jsx';
 
 /* ------------------------------------------------------------------ addresses */
 
@@ -414,28 +415,43 @@ export function OrderDetailSection() {
       ? commerceApi.getOrder(orderId, options)
       : Promise.reject(NOT_FOUND),
   );
-  const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState(null);
   const notFound =
     order.status === 'error' && (order.error?.status === 404 || order.error?.status === 400);
   const canCancel =
     order.status === 'ready' &&
-    order.data.orderState === 'confirmed' &&
-    order.data.paymentState === 'pending' &&
-    order.data.fulfilmentState === 'unfulfilled' &&
-    order.data.paymentMethod === 'pay_later' &&
-    !order.data.sandbox;
+    (order.data.canCancel === true ||
+      (order.data.orderState === 'confirmed' &&
+        order.data.paymentState === 'pending' &&
+        order.data.fulfilmentState === 'unfulfilled' &&
+        order.data.paymentMethod === 'pay_later' &&
+        !order.data.sandbox));
 
-  const onCancel = async () => {
-    if (!canCancel || cancelling || cancelReason.trim().length < 3) return;
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') order.retry();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [order.retry]);
+
+  const onCancel = async (reason) => {
+    if (!canCancel || cancelling || reason.trim().length < 3) return;
     setCancelling(true);
     setCancelError(null);
     try {
-      await auth.withSession(() => commerceApi.cancelOrder(order.data.id, cancelReason.trim()));
-      order.retry();
+      const updated = await auth.withSession(() =>
+        commerceApi.cancelOrder(order.data.id, reason.trim()),
+      );
+      order.replace(updated);
     } catch (error) {
       setCancelError(error);
+      throw error;
     } finally {
       setCancelling(false);
     }
@@ -444,131 +460,33 @@ export function OrderDetailSection() {
   return (
     <>
       <PageMeta title={'Order'} robots={ROBOTS_PRIVATE} />
-      <p>
-        <Link to="/account/orders" className={commerce.orderLink}>
-          Back to My Orders
-        </Link>
-      </p>
       {order.status === 'loading' && (
-        <p className={styles.lede} role="status">
-          Loading the order…
-        </p>
+        <div className={commerce.detailSkeleton} role="status" data-testid="order-loading">
+          <div />
+          <div />
+          <div />
+        </div>
       )}
       {notFound && (
         <div className={styles.empty} data-testid="order-not-found">
           <p className={styles.emptyTitle}>Order not found</p>
           <p className={styles.lede}>This order does not exist on your account.</p>
+          <Button variant="secondary" to="/account/orders">
+            Back to My Orders
+          </Button>
         </div>
       )}
       {order.status === 'error' && !notFound && (
         <LoadFailure what="order" error={order.error} onRetry={order.retry} testId="order-error" />
       )}
       {order.status === 'ready' && (
-        <article data-testid="order-detail" className={commerce.orderDetail}>
-          <header className={styles.sectionHeader}>
-            <h1 className={styles.title}>Order {order.data.orderNumber || order.data.id}</h1>
-            <p className={styles.lede}>
-              Placed {formatDate(order.data.placedAt)}
-              {order.data.sandbox && ' · Test order'}
-            </p>
-          </header>
-          <dl className={commerce.states}>
-            <div>
-              <dt>Order</dt>
-              <dd>{label(order.data.orderState)}</dd>
-            </div>
-            <div>
-              <dt>Payment</dt>
-              <dd>
-                {label(order.data.paymentState)}
-                {order.data.paymentMethod ? ` · ${label(order.data.paymentMethod)}` : ''}
-              </dd>
-            </div>
-            <div>
-              <dt>Delivery</dt>
-              <dd>{label(order.data.fulfilmentState)}</dd>
-            </div>
-            <div>
-              <dt>Refund</dt>
-              <dd>{label(order.data.refundState)}</dd>
-            </div>
-          </dl>
-          <h2 className={commerce.subheading}>Pieces</h2>
-          <ul className={commerce.orderList}>
-            {order.data.lines.map((line, index) => (
-              <li key={`${line.variantId}-${index}`} className={commerce.orderRow}>
-                <div>
-                  <p className={commerce.lineName}>{line.productName ?? 'Piece'}</p>
-                  <p className={commerce.fine}>
-                    Quantity {line.quantity}
-                    {line.unitPricePaise !== null && ` · ${formatPrice(line.unitPricePaise)} each`}
-                  </p>
-                </div>
-                <p className={commerce.orderTotal}>{money(line.lineSubtotalPaise)}</p>
-              </li>
-            ))}
-          </ul>
-          <dl className={commerce.totals}>
-            <div>
-              <dt>Merchandise subtotal</dt>
-              <dd>{money(order.data.totals.merchandiseSubtotalPaise)}</dd>
-            </div>
-            <div>
-              <dt>Delivery</dt>
-              <dd>
-                {order.data.shippingConfirmation === 'pending_team'
-                  ? 'Confirmed by team'
-                  : money(order.data.totals.shippingPaise)}
-              </dd>
-            </div>
-            <div>
-              <dt>Taxes</dt>
-              <dd>
-                {order.data.taxConfirmation === 'pending_team'
-                  ? 'Confirmed by team'
-                  : money(order.data.totals.taxPaise)}
-              </dd>
-            </div>
-            <div>
-              <dt>Total</dt>
-              <dd>{money(order.data.totals.payablePaise)}</dd>
-            </div>
-            <div>
-              <dt>Amount paid</dt>
-              <dd>{money(order.data.amountPaidPaise ?? 0)}</dd>
-            </div>
-          </dl>
-          {order.data.orderState === 'cancelled' && order.data.cancellationReason && (
-            <p className={styles.lede} data-testid="cancellation-reason">
-              Cancelled: {order.data.cancellationReason}
-            </p>
-          )}
-          {canCancel && (
-            <div className={styles.formActions} data-testid="order-cancel">
-              <label className={styles.lede} htmlFor="cancel-reason">
-                Cancel this order (payment still pending, not yet dispatched)
-              </label>
-              <textarea
-                id="cancel-reason"
-                rows={3}
-                value={cancelReason}
-                onChange={(event) => setCancelReason(event.target.value)}
-                placeholder="Reason for cancellation"
-              />
-              <Button
-                variant="secondary"
-                loading={cancelling}
-                disabled={cancelReason.trim().length < 3}
-                onClick={onCancel}
-              >
-                Cancel order
-              </Button>
-              {cancelError && (
-                <p role="alert">{describeCommerceError(cancelError, 'cancel this order')}</p>
-              )}
-            </div>
-          )}
-        </article>
+        <OrderDetailView
+          order={order.data}
+          canCancel={canCancel}
+          onCancel={onCancel}
+          cancelling={cancelling}
+          cancelError={cancelError}
+        />
       )}
     </>
   );

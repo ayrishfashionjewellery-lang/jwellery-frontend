@@ -268,6 +268,15 @@ function normalizeTotals(totals = {}) {
   };
 }
 const text = (value) => (typeof value === 'string' ? value : null);
+function normalizeImage(image) {
+  if (!image || typeof image !== 'object' || typeof image.url !== 'string') return null;
+  return {
+    url: image.url,
+    alt: text(image.alt),
+    role: text(image.role),
+  };
+}
+
 export function normalizeOrderSummary(order) {
   if (!order || typeof order.id !== 'string') return null;
   return {
@@ -282,11 +291,41 @@ export function normalizeOrderSummary(order) {
     amountPaidPaise: paise(order.amountPaidPaise) ?? 0,
     totals: normalizeTotals(order.totals),
     sandbox: order.sandbox === true,
+    pieceCount: count(order.pieceCount),
+    previewImage: normalizeImage(order.previewImage),
+    previewProductName: text(order.previewProductName),
   };
 }
+
+function normalizeTracking(tracking) {
+  if (!tracking || typeof tracking !== 'object' || !Array.isArray(tracking.stages)) return null;
+  return {
+    stages: tracking.stages
+      .filter((stage) => stage && text(stage.id) && text(stage.label))
+      .map((stage) => ({
+        id: stage.id,
+        label: stage.label,
+        state: text(stage.state) || 'upcoming',
+        at: text(stage.at) ?? stage.at ?? null,
+      })),
+    currentStageId: text(tracking.currentStageId),
+    statusMessage: text(tracking.statusMessage),
+    cancelled:
+      tracking.cancelled && typeof tracking.cancelled === 'object'
+        ? {
+            at: text(tracking.cancelled.at) ?? tracking.cancelled.at ?? null,
+            by: text(tracking.cancelled.by),
+            reason: text(tracking.cancelled.reason),
+            reasonCode: text(tracking.cancelled.reasonCode),
+          }
+        : null,
+  };
+}
+
 export function normalizeOrderDetail(order) {
   const summary = normalizeOrderSummary(order);
   if (!summary) throw new TypeError('Unexpected order response');
+  const charges = order.chargeConfirmation;
   return {
     ...summary,
     // Immutable purchase snapshots: names and prices as bought, never re-resolved.
@@ -299,6 +338,9 @@ export function normalizeOrderDetail(order) {
       quantity: count(line.quantity),
       unitPricePaise: paise(line.unitPricePaise),
       lineSubtotalPaise: paise(line.lineSubtotalPaise),
+      options: line.options && typeof line.options === 'object' ? line.options : null,
+      image: normalizeImage(line.image),
+      confirmOnOrder: line.confirmOnOrder === true,
     })),
     contact: order.contact && typeof order.contact === 'object' ? order.contact : null,
     shipment: order.shipment && typeof order.shipment === 'object' ? order.shipment : null,
@@ -308,9 +350,36 @@ export function normalizeOrderDetail(order) {
         : null,
     shippingConfirmation: text(order.shippingConfirmation),
     taxConfirmation: text(order.taxConfirmation),
+    chargeConfirmation:
+      charges && typeof charges === 'object'
+        ? {
+            status: text(charges.status),
+            shippingPaise: paise(charges.shippingPaise),
+            taxPaise: paise(charges.taxPaise),
+            payablePaise: paise(charges.payablePaise),
+            amountPaidPaise: paise(charges.amountPaidPaise) ?? summary.amountPaidPaise,
+            outstandingPaise: paise(charges.outstandingPaise),
+            chargesDetermined: charges.chargesDetermined === true,
+          }
+        : null,
+    tracking: normalizeTracking(order.tracking),
+    activity: Array.isArray(order.activity)
+      ? order.activity
+          .filter((entry) => entry && text(entry.event))
+          .map((entry) => ({
+            event: entry.event,
+            label: text(entry.label) || entry.event,
+            at: text(entry.at) ?? entry.at ?? null,
+            message: text(entry.message),
+            previousStatus: text(entry.previousStatus),
+            nextStatus: text(entry.nextStatus),
+          }))
+      : [],
     cancellationReason: text(order.cancellationReason),
+    cancellationReasonCode: text(order.cancellationReasonCode),
     cancelledBy: text(order.cancelledBy),
     cancelledAt: text(order.cancelledAt) ?? order.cancelledAt ?? null,
+    canCancel: order.canCancel === true,
   };
 }
 

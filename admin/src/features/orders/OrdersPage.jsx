@@ -30,7 +30,13 @@ import {
 } from '../../services/adapters/ordersAdapter.js';
 import { formatInrFromPaise } from '../../utils/formatters.js';
 
-import { FULFILMENT_STATE_TONE, PAYMENT_STATE_TONE, orderLabel } from './orderMeta.js';
+import {
+  FULFILMENT_STATE_TONE,
+  ORDER_STATE_TONE,
+  PAYMENT_STATE_TONE,
+  orderLabel,
+} from './orderMeta.js';
+import { isSafeRenderableImageUrl } from '../../utils/formatters.js';
 import {
   NoOrderResults,
   OperationsNotice,
@@ -65,6 +71,7 @@ const metrics = [
   { label: 'Total orders', field: 'totalOrders', icon: ListOrdered, scope: allOrders },
   { label: 'Confirmed', field: 'confirmedOrders', icon: CheckCircle2 },
   { label: 'Processing', field: 'processingOrders', icon: Package },
+  { label: 'Packed', field: 'packedOrders', icon: Package },
   { label: 'Shipped', field: 'shippedOrders', icon: Truck },
   { label: 'Delivered', field: 'deliveredOrders', icon: CheckCircle2 },
   { label: 'Cancelled', field: 'cancelledOrders', icon: X },
@@ -75,13 +82,6 @@ const metrics = [
     scope: awaitingPayment,
   },
   { label: 'Collected revenue', field: 'collectedRevenuePaise', icon: IndianRupee, money: true },
-  {
-    label: 'Awaiting fulfilment',
-    field: 'awaitingFulfilmentCount',
-    icon: Package,
-    scope: toFulfil,
-  },
-  { label: 'Needs reconciliation', field: 'reconciliationCount', icon: Flag },
 ];
 const filterFields = [
   { key: 'orderState', label: 'Order state', options: ORDER_STATES },
@@ -208,15 +208,14 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
         <thead>
           <tr>
             <th scope="col">Order</th>
+            <th scope="col">Pieces</th>
             <th scope="col">Customer</th>
+            <th scope="col">Order status</th>
             <th scope="col">Payment</th>
-            <th scope="col">Fulfilment</th>
             <th scope="col" className={styles.amount}>
-              Total
+              Amount
             </th>
-            <th scope="col" className={styles.attentionColumn}>
-              Attention
-            </th>
+            <th scope="col">City</th>
             <th scope="col">Action</th>
           </tr>
         </thead>
@@ -229,6 +228,7 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
             const total = validCount(order.totals?.payablePaise)
               ? formatInrFromPaise(order.totals.payablePaise)
               : 'Unavailable';
+            const thumb = order.previewImage?.url;
             return (
               <tr key={order.id}>
                 <th scope="row">
@@ -247,33 +247,39 @@ function OrdersTable({ items, regionLabel = 'Order records table' }) {
                       'Date unavailable'
                     )}
                     {order.paymentMethod === 'pay_later' && <span>Pay Later</span>}
-                    {order.sandbox === true && <span>Sandbox only</span>}
-                    {order.deliveryCity && <span>{order.deliveryCity}</span>}
-                    {validCount(order.pieceCount) && <span>{order.pieceCount} pcs</span>}
-                  </div>
-                  <div className={styles.mobileOrderMeta}>
-                    <span>Total {total}</span>
-                    {order.reconciliationRequired === true && <ReconciliationIndicator required />}
                   </div>
                 </th>
+                <td>
+                  <div className={styles.piecePreview}>
+                    <span className={styles.pieceThumb}>
+                      {isSafeRenderableImageUrl(thumb) ? (
+                        <img src={thumb} alt="" />
+                      ) : (
+                        <Package size={16} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span>{validCount(order.pieceCount) ? `${order.pieceCount} pcs` : '—'}</span>
+                  </div>
+                </td>
                 <td>{order.customerName || '—'}</td>
+                <td>
+                  <OrderStatus value={order.orderState} tones={ORDER_STATE_TONE} />
+                  <div className={styles.orderMeta}>
+                    <OrderStatus value={order.fulfilmentState} tones={FULFILMENT_STATE_TONE} />
+                  </div>
+                </td>
                 <td>
                   <OrderStatus value={order.paymentState} tones={PAYMENT_STATE_TONE} />
                 </td>
-                <td>
-                  <OrderStatus value={order.fulfilmentState} tones={FULFILMENT_STATE_TONE} />
-                </td>
                 <td className={styles.amount}>{total}</td>
-                <td className={styles.attentionColumn}>
-                  <ReconciliationIndicator required={order.reconciliationRequired} />
-                </td>
+                <td>{order.deliveryCity || '—'}</td>
                 <td>
                   <Link
                     className={styles.inspect}
                     to={detailPath}
-                    aria-label={`Inspect order ${label}`}
+                    aria-label={`View order ${label}`}
                   >
-                    <span className={styles.inspectLabel}>Inspect</span>{' '}
+                    <span className={styles.inspectLabel}>View Order</span>{' '}
                     <ArrowRight size={14} aria-hidden="true" />
                   </Link>
                 </td>
