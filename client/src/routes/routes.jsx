@@ -25,6 +25,13 @@ const designSystemRoutes = DESIGN_SYSTEM_ENABLED
         hydrateFallbackElement: <InlineLoader label="Loading design system" showLabel />,
         lazy: async () => ({ Component: (await import('../pages/DesignSystemPage')).default }),
       },
+      {
+        path: 'dev/order-detail-preview',
+        hydrateFallbackElement: <InlineLoader label="Loading preview" showLabel />,
+        lazy: async () => ({
+          Component: (await import('../pages/account/OrderDetailPreviewPage.jsx')).default,
+        }),
+      },
     ]
   : [];
 

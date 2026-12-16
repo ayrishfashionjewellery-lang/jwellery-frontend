@@ -64,10 +64,15 @@ function formatAddress(address) {
   ].filter(Boolean);
 }
 
-function metaRow(options) {
-  const parts = describeVariantOptions(options);
-  if (!parts.length) return null;
-  return parts.map((part) => `${part.label}: ${part.value}`).join(' · ');
+function metaRow(line) {
+  const parts = describeVariantOptions(line.options);
+  if (parts.length) {
+    return parts.map((part) => `${part.label}: ${part.value}`).join(' · ');
+  }
+  const fallback = [];
+  if (line.finish) fallback.push(`Finish: ${line.finish}`);
+  if (line.size) fallback.push(`Size: ${line.size}`);
+  return fallback.length ? fallback.join(' · ') : null;
 }
 
 function chargeLabel(determined, pendingFlag, amountPaise) {
@@ -170,7 +175,7 @@ export default function OrderDetailView({
         </h2>
         <ul className={commerce.productRows}>
           {order.lines.map((line, index) => {
-            const meta = metaRow(line.options);
+            const meta = metaRow(line);
             const category = line.categoryName || line.category || null;
             return (
               <li key={`${line.variantId}-${index}`} className={commerce.productRow}>
