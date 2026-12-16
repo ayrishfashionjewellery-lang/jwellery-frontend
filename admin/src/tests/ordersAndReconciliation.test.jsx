@@ -291,10 +291,18 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     expect(screen.getByRole('button', { name: 'Start Processing' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Cancel Order' }));
-    await user.type(screen.getByLabelText(/Cancellation reason/i), 'Address not serviceable');
-    await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+    await user.selectOptions(screen.getByLabelText(/Cancellation reason/i), 'location_not_serviceable');
+    await user.type(
+      screen.getByLabelText(/Customer-visible explanation/i),
+      'Address not serviceable',
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm Cancellation' }));
     await waitFor(() =>
-      expect(adapter.cancelOrder).toHaveBeenCalledWith(ORDER_ID_2, 'Address not serviceable'),
+      expect(adapter.cancelOrder).toHaveBeenCalledWith(ORDER_ID_2, {
+        reasonCode: 'location_not_serviceable',
+        customerVisibleReason: 'Address not serviceable',
+        internalNote: undefined,
+      }),
     );
   });
 

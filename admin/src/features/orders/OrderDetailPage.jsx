@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronDown, Flag, Package } from 'lucide-react';
 import { Link, useParams } from 'react-router';
 
+import {
+  ADMIN_CANCEL_REASONS,
+  primaryFulfilmentAction,
+} from '@jewellery/shared/commerce';
 import { EmptyState, LoadingState } from '../../components/ui/StateBlocks.jsx';
 import { adminPageTitle } from '../../config/brand.js';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
@@ -10,6 +14,7 @@ import { useAdminPath } from '../../routes/adminPaths.js';
 import { RECONCILIATION_REASON_DESCRIPTIONS } from '../../services/adapters/ordersAdapter.js';
 import { formatInrFromPaise, isSafeRenderableImageUrl } from '../../utils/formatters.js';
 
+import AdminOrderTracking from './AdminOrderTracking.jsx';
 import {
   FULFILMENT_STATE_TONE,
   ORDER_STATE_TONE,
@@ -421,41 +426,112 @@ function Inspection({ order }) {
 }
 
 function FulfilmentControls({ order, onAction, busy }) {
-  const state = order.fulfilmentState;
+  const [shipOpen, setShipOpen] = useState(false);
+  const [carrierReference, setCarrierReference] = useState('');
+  const [trackingReference, setTrackingReference] = useState('');
+  const primary = primaryFulfilmentAction(order);
   const confirmed = order.orderState === 'confirmed';
-  if (!confirmed || order.reconciliationRequired) return null;
-  const actions = [];
-  if (state === 'unfulfilled') actions.push({ action: 'prepare', label: 'Start Processing' });
-  if (state === 'processing') actions.push({ action: 'pack', label: 'Mark as Packed' });
-  if (state === 'packed' || (order.sandbox && state === 'processing')) {
-    actions.push({ action: 'ship', label: 'Mark as Shipped', needsTracking: true });
+  if (!confirmed || order.reconciliationRequired) {
+    return (
+      <div className={styles.detailPanel} data-testid="fulfilment-controls">
+        <h2>Order status</h2>
+        <div className={styles.detailContent}>
+          <button type="button" className={styles.inspect} disabled>
+            {order.orderState === 'cancelled' ? 'Order Cancelled' : primary.label}
+          </button>
+        </div>
+      </div>
+    );
   }
-  if (state === 'shipped') actions.push({ action: 'deliver', label: 'Mark as Delivered' });
-  if (!actions.length) return null;
+
+  if (!primary.action) {
+    return (
+      <div className={styles.detailPanel} data-testid="fulfilment-controls">
+        <h2>Order status</h2>
+        <div className={styles.detailContent}>
+          <button type="button" className={styles.inspect} disabled>
+            {primary.label}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.detailPanel} data-testid="fulfilment-controls">
-      <h2>Fulfilment actions</h2>
+      <h2>Order status</h2>
       <div className={styles.detailContent}>
-        {actions.map((item) => (
+        {primary.action !== 'ship' || !shipOpen ? (
           <button
-            key={item.action}
             type="button"
             className={styles.inspect}
-            disabled={busy}
+            disabled={busy || primary.disabled}
             onClick={() => {
-              if (item.needsTracking) {
-                const carrierReference = window.prompt('Carrier reference');
-                const trackingReference = window.prompt('Tracking reference');
-                if (!carrierReference || !trackingReference) return;
-                onAction({ action: 'ship', carrierReference, trackingReference });
+              if (primary.action === 'ship') {
+                setShipOpen(true);
                 return;
               }
-              onAction({ action: item.action });
+              onAction({ action: primary.action });
             }}
           >
-            {item.label}
+            {primary.label}
           </button>
-        ))}
+        ) : (
+          <form
+            data-testid="ship-modal-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const carrier = carrierReference.trim();
+              const tracking = trackingReference.trim();
+              if (!carrier || !tracking) return;
+              onAction({ action: 'ship', carrierReference: carrier, trackingReference: tracking });
+              setShipOpen(false);
+              setCarrierReference('');
+              setTrackingReference('');
+            }}
+          >
+            <p className={styles.muted}>Enter genuine courier details only. Do not invent tracking numbers.</p>
+            <label style={{ display: 'block', marginTop: '0.75rem' }}>
+              Courier / carrier
+              <input
+                value={carrierReference}
+                onChange={(event) => setCarrierReference(event.target.value)}
+                disabled={busy}
+                required
+                maxLength={100}
+                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+              />
+            </label>
+            <label style={{ display: 'block', marginTop: '0.75rem' }}>
+              Tracking number
+              <input
+                value={trackingReference}
+                onChange={(event) => setTrackingReference(event.target.value)}
+                disabled={busy}
+                required
+                maxLength={120}
+                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
+              <button
+                type="submit"
+                className={styles.inspect}
+                disabled={busy || !carrierReference.trim() || !trackingReference.trim()}
+              >
+                Confirm Shipped
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                disabled={busy}
+                onClick={() => setShipOpen(false)}
+              >
+                Keep as Packed
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -463,8 +539,10 @@ function FulfilmentControls({ order, onAction, busy }) {
 
 function CancelControls({ order, onCancel, busy }) {
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  if (!canAdminCancelOrder(order)) return null;
+  const [reasonCode, setReasonCode] = useState(ADMIN_CANCEL_REASONS[0].value);
+  const [customerVisibleReason, setCustomerVisibleReason] = useState('');
+  const [internalNote, setInternalNote] = useState('');
+  if (!canAdminCancelOrder(order) && order.canCancel !== true) return null;
   return (
     <div className={styles.detailPanel} data-testid="cancel-controls">
       <h2>Cancel order</h2>
@@ -480,28 +558,76 @@ function CancelControls({ order, onCancel, busy }) {
           </button>
         ) : (
           <form
+            data-testid="admin-cancel-modal"
             onSubmit={(event) => {
               event.preventDefault();
-              const trimmed = reason.trim();
-              if (!trimmed) return;
-              onCancel(trimmed);
+              const visible = customerVisibleReason.trim();
+              if (!visible) return;
+              if (reasonCode === 'other' && visible.length < 8) return;
+              onCancel({
+                reasonCode,
+                customerVisibleReason: visible,
+                internalNote: internalNote.trim() || undefined,
+              });
             }}
           >
-            <label>
-              Cancellation reason (required)
+            <p className={styles.muted}>
+              Order {order.orderNumber || order.id} · {order.contact?.fullName || 'Customer'} ·{' '}
+              {orderLabel(order.orderState)} / {orderLabel(order.fulfilmentState)}
+            </p>
+            <label style={{ display: 'block', marginTop: '0.75rem' }}>
+              Cancellation reason
+              <select
+                value={reasonCode}
+                onChange={(event) => setReasonCode(event.target.value)}
+                disabled={busy}
+                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+              >
+                {ADMIN_CANCEL_REASONS.map((entry) => (
+                  <option key={entry.value} value={entry.value}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display: 'block', marginTop: '0.75rem' }}>
+              Customer-visible explanation (required)
               <textarea
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
+                value={customerVisibleReason}
+                onChange={(event) => setCustomerVisibleReason(event.target.value)}
                 rows={3}
                 required
                 maxLength={500}
                 disabled={busy}
-                style={{ display: 'block', width: '100%', marginTop: '0.5rem' }}
+                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
               />
             </label>
+            <label style={{ display: 'block', marginTop: '0.75rem' }}>
+              Internal note (private)
+              <textarea
+                value={internalNote}
+                onChange={(event) => setInternalNote(event.target.value)}
+                rows={2}
+                maxLength={2000}
+                disabled={busy}
+                style={{ display: 'block', width: '100%', marginTop: '0.35rem' }}
+              />
+            </label>
+            <p className={styles.muted} style={{ marginTop: '0.75rem' }}>
+              Confirm-on-order lines skip inventory debit; tracked inventory is restored once where
+              allocated.
+            </p>
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
-              <button type="submit" className={styles.inspect} disabled={busy || !reason.trim()}>
-                Confirm cancellation
+              <button
+                type="submit"
+                className={styles.inspect}
+                disabled={
+                  busy ||
+                  !customerVisibleReason.trim() ||
+                  (reasonCode === 'other' && customerVisibleReason.trim().length < 8)
+                }
+              >
+                Confirm Cancellation
               </button>
               <button
                 type="button"
@@ -509,10 +635,11 @@ function CancelControls({ order, onCancel, busy }) {
                 disabled={busy}
                 onClick={() => {
                   setOpen(false);
-                  setReason('');
+                  setCustomerVisibleReason('');
+                  setInternalNote('');
                 }}
               >
-                Keep order
+                Keep Order
               </button>
             </div>
           </form>
@@ -870,11 +997,11 @@ function OrderInspectionRoute({ id }) {
   );
 
   const runCancel = useCallback(
-    async (reason) => {
+    async (payload) => {
       setBusy(true);
       setActionError(null);
       try {
-        await adapter.cancelOrder(id, reason);
+        await adapter.cancelOrder(id, payload);
         reload();
       } catch (err) {
         setActionError(err?.message || 'Cancellation failed');
@@ -967,17 +1094,24 @@ function OrderInspectionRoute({ id }) {
         </section>
       ) : (
         <>
-          <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
-          <ChargeAndPaymentControls
-            order={order}
-            onConfirmCharges={runConfirmCharges}
-            onRecordPayment={runRecordPayment}
-            busy={busy}
-          />
-          <CancelControls order={order} onCancel={runCancel} busy={busy} />
-          <NoteControls onAdd={runNote} busy={busy} />
-          {actionError && <OrderError message={actionError} onRetry={reload} />}
-          <Inspection order={order} />
+          <AdminOrderTracking order={order} />
+          <div className={styles.detailWorkbench}>
+            <div className={styles.detailWorkbenchMain}>
+              <Inspection order={order} />
+            </div>
+            <aside className={styles.detailWorkbenchAside}>
+              <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
+              <ChargeAndPaymentControls
+                order={order}
+                onConfirmCharges={runConfirmCharges}
+                onRecordPayment={runRecordPayment}
+                busy={busy}
+              />
+              <CancelControls order={order} onCancel={runCancel} busy={busy} />
+              <NoteControls onAdd={runNote} busy={busy} />
+              {actionError && <OrderError message={actionError} onRetry={reload} />}
+            </aside>
+          </div>
         </>
       )}
       <p className={styles.privacy}>

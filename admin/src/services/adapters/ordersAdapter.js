@@ -207,6 +207,9 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         paymentMethod = '',
         page = 1,
         pageSize = 12,
+        placedFrom = '',
+        placedTo = '',
+        sortDir = '',
       } = params;
 
       const trimmedId = String(id ?? '').trim();
@@ -237,6 +240,9 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       if (reconciliationRequired === 'true' || reconciliationRequired === 'false') {
         sp.set('reconciliationRequired', reconciliationRequired);
       }
+      if (placedFrom) sp.set('placedFrom', placedFrom);
+      if (placedTo) sp.set('placedTo', placedTo);
+      if (sortDir === 'asc' || sortDir === 'desc') sp.set('sortDir', sortDir);
 
       const res = await apiClient.get(`/admin/orders?${sp.toString()}`, { signal });
       return {
@@ -268,10 +274,19 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       return res?.data?.order || null;
     },
 
-    async cancelOrder(orderId, reason, { signal } = {}) {
+    async cancelOrder(orderId, payload, { signal } = {}) {
+      const body =
+        typeof payload === 'string'
+          ? { reason: payload, customerVisibleReason: payload, reasonCode: 'other' }
+          : {
+              reasonCode: payload.reasonCode,
+              customerVisibleReason: payload.customerVisibleReason || payload.reason,
+              reason: payload.customerVisibleReason || payload.reason,
+              internalNote: payload.internalNote,
+            };
       const res = await apiClient.post(
         `/admin/orders/${encodeURIComponent(orderId)}/cancellation`,
-        { reason },
+        body,
         { signal },
       );
       return res?.data?.order || null;

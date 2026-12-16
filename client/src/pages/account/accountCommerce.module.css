@@ -122,3 +122,185 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+.detailHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.detailTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.statusBadge[data-state='cancelled'] {
+  border-color: color-mix(in srgb, var(--color-error, #9a4a4a) 45%, var(--color-border-subtle));
+  color: color-mix(in srgb, var(--color-error, #9a4a4a) 75%, #1a1a1a);
+}
+
+.detailGrid {
+  display: grid;
+  gap: var(--space-6);
+}
+
+@media (min-width: 960px) {
+  .detailGrid {
+    grid-template-columns: minmax(0, 1.4fr) minmax(16rem, 0.85fr);
+    align-items: start;
+  }
+}
+
+.detailMain,
+.detailAside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.productRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.productRow {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+  align-items: start;
+}
+
+.thumb {
+  width: 4.5rem;
+  height: 4.5rem;
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface-muted, #f3efe8);
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.productCopy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.infoList {
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.infoList div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.infoList dt {
+  font-size: var(--font-size-caption);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.infoList dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+
+.activityList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.activityList li {
+  padding-block: var(--space-2);
+  border-block-end: var(--border-width-hairline) solid var(--color-border-subtle);
+}
+
+.activityList p {
+  margin: 0;
+}
+
+.cancelPanel {
+  padding: var(--space-4);
+  border: var(--border-width-hairline) solid
+    color-mix(in srgb, var(--color-error, #9a4a4a) 35%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-error, #9a4a4a) 6%, transparent);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.asideActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.cancelDialog {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cancelDialog label {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.cancelDialog select,
+.cancelDialog textarea {
+  width: 100%;
+  font: inherit;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-hairline) solid var(--color-border-subtle);
+  background: var(--color-surface, #fff);
+}
+
+.detailSkeleton {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.detailSkeleton > div {
+  height: 3.5rem;
+  background: color-mix(in srgb, var(--color-border-subtle) 55%, transparent);
+}

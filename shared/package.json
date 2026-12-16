@@ -13,7 +13,8 @@
     "./styles/reset.css": "./styles/reset.css",
     "./styles/accessibility.css": "./styles/accessibility.css",
     "./constants": "./constants/index.js",
-    "./api": "./api/index.js"
+    "./api": "./api/index.js",
+    "./commerce": "./commerce/orderJourney.js"
   },
   "scripts": {
     "test": "vitest run"
