@@ -64,9 +64,10 @@ export function mapProductCard(dto) {
     label: null,
     material: null,
     variantNote: variantCount > 1 ? `${variantCount} options` : null,
-    available: dto.availability === 'in-stock',
+    available: dto.availability === 'in-stock' || dto.availability === 'confirm-on-order',
     featured: Boolean(dto.featured),
     tags: [],
+    ...(dto.fulfilment === 'confirm_on_order' ? { confirmOnOrder: true } : {}),
   });
 }
 
@@ -158,8 +159,13 @@ export function mapProductDetail(dto) {
         productId: product.id,
         options: Object.freeze(flattenVariantOptions(variant.options)),
         price: variant.pricePaise,
-        available: variant.availability === 'in-stock',
+        available:
+          variant.availability === 'in-stock' || variant.availability === 'confirm-on-order',
         ...(variant.fulfilment === 'demonstration' ? { demonstration: true } : {}),
+        ...(variant.fulfilment === 'confirm_on_order' ||
+        variant.availability === 'confirm-on-order'
+          ? { confirmOnOrder: true }
+          : {}),
         imageRefs: (Array.isArray(variant.images) ? variant.images : [])
           .map(addImage)
           .filter((index) => index !== null),

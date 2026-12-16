@@ -95,6 +95,7 @@ export function getPurchaseState(detail, selection) {
     variant,
     missing: [],
     ...(variant.demonstration ? { demonstration: true } : {}),
+    ...(variant.confirmOnOrder ? { confirmOnOrder: true } : {}),
   };
 }
 
