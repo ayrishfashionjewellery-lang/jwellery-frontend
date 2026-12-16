@@ -33,29 +33,24 @@ export const RECONCILIATION_REASON_DESCRIPTIONS = Object.freeze({
 });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ORDER_NUMBER_RE = /^AJ-\d{8}-\d{4}$/i;
 
 export function isValidOrderUuid(value) {
   return typeof value === 'string' && UUID_RE.test(value.trim());
 }
 
+export function isValidOrderNumber(value) {
+  return typeof value === 'string' && ORDER_NUMBER_RE.test(value.trim());
+}
+
 /**
- * Projects an order detail response without exposing customer PII (`contact` or street lines),
- * preserving only non-identifying delivery jurisdiction (`city`, `state`, `country`) alongside
- * immutable line snapshots, INR totals, reservation, payment, fulfilment, and audit timeline.
+ * List-safe projection: no street lines or contact details.
+ * Detail views keep the full admin payload (contact, address, coordinates).
  */
-export function sanitizeOrderDetailForMonitoring(order) {
+export function sanitizeOrderListItem(order) {
   if (!order || typeof order !== 'object') return null;
-  const { contact: _contact, deliveryAddress, ...rest } = order;
-  return {
-    ...rest,
-    deliveryRegion: deliveryAddress
-      ? {
-          city: deliveryAddress.city || '',
-          state: deliveryAddress.state || '',
-          country: deliveryAddress.country || 'IN',
-        }
-      : null,
-  };
+  const { contact: _c, deliveryAddress: _d, ...rest } = order;
+  return rest;
 }
 
 function previewUnavailableError() {
@@ -67,12 +62,27 @@ function previewUnavailableError() {
   });
 }
 
+function emptySummary(reason) {
+  return {
+    available: false,
+    unavailableReason: reason,
+    totalOrders: null,
+    awaitingPaymentCount: null,
+    awaitingFulfilmentCount: null,
+    reconciliationCount: null,
+    payLaterPaymentPending: null,
+    collectedRevenuePaise: null,
+    confirmedOrders: null,
+    processingOrders: null,
+    packedOrders: null,
+    shippedOrders: null,
+    deliveredOrders: null,
+    cancelledOrders: null,
+  };
+}
+
 /**
- * Creates the read-only Phase 17 Administrator Orders adapter.
- *
- * Strictly executes authorized read operations (`GET /admin/orders`, `GET /admin/orders/:id`),
- * enforces exact adminOrigin session boundaries via `apiClient`, exposes zero commercial or
- * sandbox mutation methods, and contains zero synthetic order fallbacks.
+ * Creates the Administrator Orders adapter for monitoring and fulfilment.
  */
 export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClient } = {}) {
   const effectiveMode = isProduction ? 'api' : mode;
@@ -81,14 +91,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
       mode: 'preview',
       isPreview: true,
       async getOrderSummaryCounts() {
-        return {
-          available: false,
-          unavailableReason: previewUnavailableError().message,
-          totalOrders: null,
-          awaitingPaymentCount: null,
-          awaitingFulfilmentCount: null,
-          reconciliationCount: null,
-        };
+        return emptySummary(previewUnavailableError().message);
       },
       async getRecentOrders() {
         return {
@@ -126,36 +129,39 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
     mode: 'api',
     isPreview: false,
 
+    async getStats({ signal } = {}) {
+      const res = await apiClient.get('/admin/orders/stats', { signal });
+      return res?.data?.stats ?? null;
+    },
+
     async getOrderSummaryCounts({ signal } = {}) {
       try {
-        const [allRes, awaitingRes, unfulfilledRes, reconRes] = await Promise.all([
-          apiClient.get('/admin/orders?page=1&pageSize=1', { signal }),
-          apiClient.get('/admin/orders?page=1&pageSize=1&orderState=awaiting_payment', { signal }),
-          apiClient.get(
-            '/admin/orders?page=1&pageSize=1&orderState=confirmed&fulfilmentState=unfulfilled',
-            { signal },
-          ),
-          apiClient.get('/admin/orders?page=1&pageSize=1&reconciliationRequired=true', { signal }),
-        ]);
+        const stats = await this.getStats({ signal });
+        if (!stats) return emptySummary('Order statistics are unavailable.');
+        const awaitingSandbox = stats.orderState?.awaiting_payment ?? 0;
+        const payLaterPending = stats.payLaterPaymentPending ?? 0;
         return {
           available: true,
-          totalOrders: allRes?.meta?.totalItems ?? null,
-          awaitingPaymentCount: awaitingRes?.meta?.totalItems ?? null,
-          awaitingFulfilmentCount: unfulfilledRes?.meta?.totalItems ?? null,
-          reconciliationCount: reconRes?.meta?.totalItems ?? null,
+          totalOrders: stats.totalOrders ?? 0,
+          awaitingPaymentCount: awaitingSandbox + payLaterPending,
+          awaitingFulfilmentCount: stats.confirmedUnfulfilled ?? 0,
+          reconciliationCount: stats.paymentState?.reconciliation_required ?? 0,
+          payLaterPaymentPending: payLaterPending,
+          collectedRevenuePaise: stats.collectedRevenuePaise ?? 0,
+          confirmedOrders: stats.confirmedOrders ?? 0,
+          processingOrders: stats.processingOrders ?? 0,
+          packedOrders: stats.packedOrders ?? 0,
+          shippedOrders: stats.shippedOrders ?? 0,
+          deliveredOrders: stats.deliveredOrders ?? 0,
+          cancelledOrders: stats.cancelledOrders ?? 0,
+          capabilities: stats.capabilities ?? null,
         };
       } catch (err) {
         if (err?.name === 'AbortError') throw err;
         if (err?.status === 503 || err?.code === ERROR_CODES.SERVICE_UNAVAILABLE) {
-          return {
-            available: false,
-            unavailableReason:
-              err?.message || 'Commerce write/read storage is currently unavailable (HTTP 503).',
-            totalOrders: null,
-            awaitingPaymentCount: null,
-            awaitingFulfilmentCount: null,
-            reconciliationCount: null,
-          };
+          return emptySummary(
+            err?.message || 'Commerce write/read storage is currently unavailable (HTTP 503).',
+          );
         }
         throw err;
       }
@@ -166,7 +172,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         const res = await apiClient.get(`/admin/orders?page=1&pageSize=${pageSize}`, { signal });
         return {
           available: true,
-          items: res?.data?.items || [],
+          items: (res?.data?.items || []).map(sanitizeOrderListItem).filter(Boolean),
         };
       } catch (err) {
         if (err?.name === 'AbortError') throw err;
@@ -185,20 +191,25 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
     async listOrders(params = {}, { signal } = {}) {
       const {
         id = '',
+        q = '',
+        orderNumber = '',
         orderState = '',
         paymentState = '',
         fulfilmentState = '',
         reservationState = '',
         reconciliationRequired = '',
+        paymentMethod = '',
         page = 1,
         pageSize = 12,
       } = params;
 
       const trimmedId = String(id ?? '').trim();
+      const trimmedQ = String(q ?? '').trim();
+      const trimmedOrderNumber = String(orderNumber ?? '').trim();
+
       if (trimmedId && !isValidOrderUuid(trimmedId)) {
         throw new ApiClientError({
-          message:
-            'Enter a valid exact order UUID (free-text and customer PII search are unsupported).',
+          message: 'Enter a valid exact order UUID.',
           status: 400,
           code: ERROR_CODES.VALIDATION_ERROR,
           details: [{ path: ['query', 'id'], message: 'Invalid UUID format' }],
@@ -210,17 +221,20 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         pageSize: String(pageSize),
       });
       if (trimmedId) sp.set('id', trimmedId);
+      if (trimmedOrderNumber) sp.set('orderNumber', trimmedOrderNumber);
+      if (trimmedQ) sp.set('q', trimmedQ);
       if (orderState) sp.set('orderState', orderState);
       if (paymentState) sp.set('paymentState', paymentState);
       if (fulfilmentState) sp.set('fulfilmentState', fulfilmentState);
       if (reservationState) sp.set('reservationState', reservationState);
+      if (paymentMethod) sp.set('paymentMethod', paymentMethod);
       if (reconciliationRequired === 'true' || reconciliationRequired === 'false') {
         sp.set('reconciliationRequired', reconciliationRequired);
       }
 
       const res = await apiClient.get(`/admin/orders?${sp.toString()}`, { signal });
       return {
-        items: res?.data?.items || [],
+        items: (res?.data?.items || []).map(sanitizeOrderListItem).filter(Boolean),
         meta: res?.meta ?? null,
       };
     },
@@ -235,12 +249,8 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         });
       }
       const res = await apiClient.get(`/admin/orders/${encodeURIComponent(trimmed)}`, { signal });
-      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
-    },
-
-    async getStats({ signal } = {}) {
-      const res = await apiClient.get('/admin/orders/stats', { signal });
-      return res?.data?.stats ?? null;
+      // Authorized admins receive contact, delivery address and coordinates for fulfilment.
+      return res?.data?.order || null;
     },
 
     async updateFulfilment(orderId, body, { signal } = {}) {
@@ -249,7 +259,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         body,
         { signal },
       );
-      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+      return res?.data?.order || null;
     },
 
     async cancelOrder(orderId, reason, { signal } = {}) {
@@ -258,7 +268,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         { reason },
         { signal },
       );
-      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+      return res?.data?.order || null;
     },
 
     async addNote(orderId, body, { signal } = {}) {
@@ -267,7 +277,7 @@ export function createOrdersAdapter({ mode = 'api', isProduction = true, apiClie
         { body },
         { signal },
       );
-      return sanitizeOrderDetailForMonitoring(res?.data?.order || null);
+      return res?.data?.order || null;
     },
   };
 }

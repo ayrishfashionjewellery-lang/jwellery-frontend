@@ -359,7 +359,10 @@ export function OrdersSection() {
                   </Link>
                   <p className={commerce.fine}>
                     Placed {formatDate(order.placedAt)}
-                    {order.paymentMethod === 'pay_later' && ' · Payment pending'}
+                    {order.paymentMethod === 'pay_later' &&
+                      order.orderState !== 'cancelled' &&
+                      order.paymentState === 'pending' &&
+                      ' · Payment pending'}
                     {order.sandbox && ' · Test order'}
                   </p>
                 </div>

@@ -106,13 +106,29 @@ export default function CheckoutQuote({ state, items }) {
           </dd>
         </div>
         <div>
-          <dt>Total payable</dt>
-          <dd data-testid="quote-payable">{notCalculated(quote.totals.payablePaise)}</dd>
+          <dt>
+            {quote.shippingConfirmation === 'pending_team' ||
+            quote.taxConfirmation === 'pending_team'
+              ? 'Merchandise total'
+              : 'Total payable'}
+          </dt>
+          <dd data-testid="quote-payable">
+            {quote.shippingConfirmation === 'pending_team' ||
+            quote.taxConfirmation === 'pending_team'
+              ? notCalculated(quote.totals.merchandiseSubtotalPaise)
+              : notCalculated(quote.totals.payablePaise)}
+          </dd>
         </div>
       </dl>
+      {(quote.shippingConfirmation === 'pending_team' ||
+        quote.taxConfirmation === 'pending_team') && (
+        <p className={styles.fine} data-testid="quote-charges-pending">
+          Final payable amount will be confirmed once delivery and tax are set by the team.
+        </p>
+      )}
       {quote.payable && quote.paymentMethod === 'pay_later' && (
         <p className={styles.fine} data-testid="quote-pay-later">
-          Pay Later — order will be confirmed with payment pending.
+          Pay Later — order will be confirmed with payment pending. No money is collected online.
         </p>
       )}
       {quote.blockers.length > 0 && (

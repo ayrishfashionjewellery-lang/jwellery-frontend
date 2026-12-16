@@ -83,9 +83,25 @@ function makeOrderDetail(overrides = {}) {
 }
 
 describe('Phase 18C orders adapter contract & safety boundary', () => {
-  it('forces live API mode in production, exposes zero mutation methods, and validates UUID queries', async () => {
+  it('forces live API mode in production, supports order-number search, and keeps detail PII for fulfilment', async () => {
     const stubClient = {
       get: vi.fn(async (url) => {
+        if (url === '/admin/orders/stats') {
+          return {
+            data: {
+              stats: {
+                totalOrders: 1,
+                orderState: { awaiting_payment: 1 },
+                paymentState: {},
+                fulfilmentState: {},
+                payLaterPaymentPending: 0,
+                confirmedUnfulfilled: 0,
+                collectedRevenuePaise: 0,
+                capabilities: { payLaterOrders: false, onlinePayments: false },
+              },
+            },
+          };
+        }
         if (url === `/admin/orders/${ORDER_ID_1}`) {
           return { data: { order: makeOrderDetail() } };
         }
@@ -94,6 +110,7 @@ describe('Phase 18C orders adapter contract & safety boundary', () => {
           meta: { page: 1, pageSize: 12, totalItems: 1, totalPages: 1, hasNextPage: false },
         };
       }),
+      post: vi.fn(),
     };
 
     const adapter = createOrdersAdapter({
@@ -106,13 +123,13 @@ describe('Phase 18C orders adapter contract & safety boundary', () => {
     expect(adapter).not.toHaveProperty('expire');
     expect(adapter).not.toHaveProperty('reconcile');
     expect(adapter).not.toHaveProperty('fulfil');
-    expect(adapter).not.toHaveProperty('cancel');
     expect(adapter).not.toHaveProperty('requestRefund');
+    expect(typeof adapter.cancelOrder).toBe('function');
+    expect(typeof adapter.addNote).toBe('function');
 
     await expect(adapter.listOrders({ id: 'john@example.com' })).rejects.toThrow(
       /valid exact order UUID/i,
     );
-    expect(stubClient.get).not.toHaveBeenCalled();
 
     await adapter.listOrders({
       id: ORDER_ID_1,
@@ -129,10 +146,15 @@ describe('Phase 18C orders adapter contract & safety boundary', () => {
       expect.any(Object),
     );
 
-    const sanitized = await adapter.getOrderDetail(ORDER_ID_1);
-    expect(sanitized.contact).toBeUndefined();
-    expect(sanitized.deliveryAddress).toBeUndefined();
-    expect(sanitized.deliveryRegion).toEqual({ city: 'Pune', state: 'Maharashtra', country: 'IN' });
+    await adapter.listOrders({ q: 'private-shopper@example.test', page: 1, pageSize: 12 });
+    expect(stubClient.get).toHaveBeenCalledWith(
+      '/admin/orders?page=1&pageSize=12&q=private-shopper%40example.test',
+      expect.any(Object),
+    );
+
+    const detail = await adapter.getOrderDetail(ORDER_ID_1);
+    expect(detail.contact.email).toBe('private-shopper@example.test');
+    expect(detail.deliveryAddress.line1).toBe('Private Secret Street 42');
   });
 
   it('handles HTTP 503 unavailable commerce storage cleanly in summary vs non-available modes', async () => {
@@ -225,64 +247,55 @@ describe('Phase 18C Orders, OrderDetail, Reconciliation & Overview UI', () => {
     expect(screen.queryByText(/No orders recorded yet/i)).not.toBeInTheDocument();
   });
 
-  it('renders immutable snapshots, INR totals (preserving nulls), reservation, audit, and zero PII/mutations on OrderDetail', async () => {
+  it('renders contact, delivery address, and cancel controls for eligible pay-later orders', async () => {
+    const user = userEvent.setup();
     const adapter = {
       getOrderDetail: vi.fn().mockResolvedValue({
-        id: ORDER_ID_2,
-        placedAt: '2026-12-11T04:10:00.000Z',
-        orderState: 'expired',
-        paymentState: 'reconciliation_required',
-        fulfilmentState: 'unfulfilled',
-        refundState: 'requested',
-        totals: {
-          merchandiseSubtotalPaise: 450000,
-          shippingPaise: null,
-          taxPaise: null,
-          discountPaise: null,
-          payablePaise: null,
-          currency: 'INR',
-        },
-        sandbox: true,
-        lines: makeOrderDetail().lines,
-        shipment: null,
-        deliveryRegion: { city: 'Pune', state: 'Maharashtra', country: 'IN' },
-        reservation: {
-          id: '33333333-3333-4333-8333-333333333333',
-          state: 'released',
-          expiresAt: '2026-12-11T04:25:00.000Z',
-          changedAt: '2026-12-11T04:26:00.000Z',
-        },
-        paymentProvider: 'sandbox',
-        paymentReference: 'pay-ref-002',
-        reconciliationRequired: true,
-        reconciliationReason: 'payment-after-reservation',
-        audit: [
-          { event: 'placed', actor: 'customer', at: '2026-12-11T04:10:00.000Z' },
-          {
-            event: 'payment-after-reservation',
-            actor: 'provider:sandbox',
-            at: '2026-12-11T04:27:00.000Z',
+        ...makeOrderDetail({
+          id: ORDER_ID_2,
+          orderState: 'confirmed',
+          paymentState: 'pending',
+          paymentMethod: 'pay_later',
+          sandbox: false,
+          amountPaidPaise: 0,
+          shippingConfirmation: 'pending_team',
+          taxConfirmation: 'pending_team',
+          deliveryAddress: {
+            ...makeOrderDetail().deliveryAddress,
+            latitude: 18.5204,
+            longitude: 73.8567,
           },
-        ],
+          reservation: {
+            id: '33333333-3333-4333-8333-333333333333',
+            state: 'committed',
+            expiresAt: null,
+            changedAt: '2026-12-11T04:10:00.000Z',
+          },
+        }),
+      }),
+      cancelOrder: vi.fn().mockResolvedValue({}),
+      addNote: vi.fn().mockResolvedValue({}),
+      updateFulfilment: vi.fn().mockResolvedValue({}),
+      getStats: vi.fn().mockResolvedValue({
+        capabilities: { payLaterOrders: true, onlinePayments: false },
       }),
     };
 
     renderRoute(`/orders/${ORDER_ID_2}`, { ordersAdapter: adapter });
 
     expect((await screen.findAllByText('Aurelia Solitaire Ring'))[0]).toBeVisible();
-    expect(screen.getByText(/× ₹2,250/)).toBeInTheDocument();
-    expect(screen.getAllByText('₹4,500').length).toBeGreaterThan(0);
-    await userEvent.setup().click(screen.getByText('Payment information', { selector: 'h2' }));
-    expect(screen.getAllByText('Unavailable / Pending').length).toBeGreaterThanOrEqual(4);
-    expect(screen.getAllByText(/payment-after-reservation/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/no funds have been returned/i)).toBeInTheDocument();
+    expect(screen.getByText(/private-shopper@example\.test/i)).toBeInTheDocument();
+    expect(screen.getByText(/Private Secret Street/i)).toBeInTheDocument();
+    expect(screen.getByText(/18\.5204, 73\.8567/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel Order' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Processing' })).toBeInTheDocument();
 
-    // Zero customer PII exposed and zero commercial mutation controls
-    expect(screen.queryByText(/private-shopper@example\.test/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Private Secret Street/i)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Mark as paid|Cancel Order|Issue Refund|Ship Order/i }),
-    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel Order' }));
+    await user.type(screen.getByLabelText(/Cancellation reason/i), 'Address not serviceable');
+    await user.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+    await waitFor(() =>
+      expect(adapter.cancelOrder).toHaveBeenCalledWith(ORDER_ID_2, 'Address not serviceable'),
+    );
   });
 
   describe('commerce operations notice follows server capabilities', () => {

@@ -100,7 +100,7 @@ test.describe('pay-later order journey', () => {
         response.url().endsWith('/api/v1/admin/orders/' + order.id + '/fulfilment') &&
         response.request().method() === 'POST',
     );
-    await controls.getByRole('button', { name: 'Mark processing' }).click();
+    await controls.getByRole('button', { name: 'Start Processing' }).click();
     const fulfilment = await fulfilled;
     expect(fulfilment.status()).toBe(200);
     expect((await fulfilment.json()).data.order).toMatchObject({

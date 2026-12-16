@@ -91,18 +91,53 @@ function OrderItem({ line }) {
   );
 }
 
+function formatAddress(address) {
+  if (!address || typeof address !== 'object') return null;
+  return [
+    address.line1,
+    address.line2,
+    address.area,
+    [address.city, address.state, address.pinCode].filter(Boolean).join(', '),
+    address.country,
+    address.landmark ? `Landmark: ${address.landmark}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function canAdminCancelOrder(order) {
+  if (!order || order.reconciliationRequired) return false;
+  if (!['unfulfilled', 'processing'].includes(order.fulfilmentState)) return false;
+  if (order.paymentMethod === 'pay_later' && order.sandbox === false) {
+    return order.orderState === 'confirmed' && ['pending', 'paid'].includes(order.paymentState);
+  }
+  return (
+    ['awaiting_payment', 'expired'].includes(order.orderState) &&
+    ['pending', 'failed'].includes(order.paymentState)
+  );
+}
+
 function Inspection({ order }) {
   const adminPath = useAdminPath();
   const totals = order.totals;
   const reservation = order.reservation;
   const shipment = order.shipment;
-  const region = order.deliveryRegion;
+  const address = order.deliveryAddress;
+  const contact = order.contact;
   const scope =
     order.sandbox === true
       ? 'Sandbox only'
       : order.sandbox === false
         ? 'Commercial record'
         : 'Unavailable';
+  const merchandiseLabel =
+    order.shippingConfirmation === 'pending_team' || order.taxConfirmation === 'pending_team'
+      ? 'Merchandise subtotal'
+      : 'Order total';
+  const merchandiseValue =
+    order.shippingConfirmation === 'pending_team' || order.taxConfirmation === 'pending_team'
+      ? totals?.merchandiseSubtotalPaise
+      : totals?.payablePaise;
 
   return (
     <>
@@ -117,8 +152,8 @@ function Inspection({ order }) {
             <strong>{formatOrderTimestamp(order.placedAt)}</strong>
           </div>
           <div>
-            <span>Order total</span>
-            <strong className={styles.detailTotal}>{money(totals?.payablePaise)}</strong>
+            <span>{merchandiseLabel}</span>
+            <strong className={styles.detailTotal}>{money(merchandiseValue)}</strong>
           </div>
         </div>
         <dl className={styles.detailStatuses} aria-label="Order, payment and fulfilment status">
@@ -186,6 +221,28 @@ function Inspection({ order }) {
       </Disclosure>
 
       <div className={styles.detailGrid}>
+        <Disclosure title="Customer and delivery" initialOpen>
+          <Facts
+            rows={[
+              ['Customer', contact?.fullName],
+              ['Email', contact?.email],
+              ['Mobile', contact?.mobile],
+              [
+                'Delivery address',
+                formatAddress(address) ? (
+                  <span style={{ whiteSpace: 'pre-line' }}>{formatAddress(address)}</span>
+                ) : null,
+              ],
+              [
+                'Map coordinates',
+                Number.isFinite(address?.latitude) && Number.isFinite(address?.longitude)
+                  ? `${address.latitude}, ${address.longitude}`
+                  : null,
+              ],
+            ]}
+          />
+        </Disclosure>
+
         <Disclosure title="Payment information">
           <Facts
             rows={[
@@ -193,17 +250,35 @@ function Inspection({ order }) {
                 'Payment state',
                 <OrderStatus value={order.paymentState} tones={PAYMENT_STATE_TONE} />,
               ],
+              ['Payment method', order.paymentMethod === 'pay_later' ? 'Pay Later' : order.paymentMethod],
+              ['Amount collected', money(order.amountPaidPaise ?? 0)],
               ['Provider', order.paymentProvider],
               ['Merchandise subtotal', money(totals?.merchandiseSubtotalPaise)],
-              ['Shipping charges', money(totals?.shippingPaise)],
-              ['Tax', money(totals?.taxPaise)],
+              [
+                'Shipping charges',
+                order.shippingConfirmation === 'pending_team'
+                  ? 'Confirmed by team'
+                  : money(totals?.shippingPaise),
+              ],
+              [
+                'Tax',
+                order.taxConfirmation === 'pending_team'
+                  ? 'Confirmed by team'
+                  : money(totals?.taxPaise),
+              ],
               [
                 'Discount',
                 Number.isSafeInteger(totals?.discountPaise) && totals.discountPaise !== 0
                   ? `−${money(Math.abs(totals.discountPaise))}`
                   : money(totals?.discountPaise),
               ],
-              ['Final payable total', money(totals?.payablePaise)],
+              [
+                order.shippingConfirmation === 'pending_team' ||
+                order.taxConfirmation === 'pending_team'
+                  ? 'Merchandise due (final charges pending)'
+                  : 'Final payable total',
+                money(totals?.payablePaise),
+              ],
               ['Refund state', orderLabel(order.refundState)],
             ]}
           />
@@ -234,12 +309,6 @@ function Inspection({ order }) {
                 'Fulfilment state',
                 <OrderStatus value={order.fulfilmentState} tones={FULFILMENT_STATE_TONE} />,
               ],
-              [
-                'Delivery region',
-                (region &&
-                  [region.city, region.state, region.country].filter(Boolean).join(', ')) ||
-                  null,
-              ],
               ['Carrier reference', shipment?.carrierReference],
               ['Tracking reference', shipment?.trackingReference],
               ...[
@@ -250,9 +319,7 @@ function Inspection({ order }) {
               ]
                 .filter(([, value]) => value)
                 .map(([label, value]) => [label, formatOrderTimestamp(value)]),
-              ['Payment method', order.paymentMethod],
               ['Order number', order.orderNumber],
-              ['Amount paid (paise)', Number.isSafeInteger(order.amountPaidPaise) ? String(order.amountPaidPaise) : null],
             ]}
           />
         </Disclosure>
@@ -308,6 +375,33 @@ function Inspection({ order }) {
         )}
       </Disclosure>
 
+      {order.adminNotes?.length > 0 && (
+        <Disclosure title={`Internal notes (${order.adminNotes.length})`}>
+          <ul className={styles.identifierList}>
+            {order.adminNotes.map((note, index) => (
+              <li key={`${note.at}-${index}`}>
+                <strong>{note.body}</strong>
+                <span>
+                  {formatOrderTimestamp(note.at)} · {note.actor}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+
+      {order.cancellationReason && (
+        <Disclosure title="Cancellation" initialOpen>
+          <Facts
+            rows={[
+              ['Reason', order.cancellationReason],
+              ['Cancelled by', order.cancelledBy],
+              ['Cancelled at', formatOrderTimestamp(order.cancelledAt)],
+            ]}
+          />
+        </Disclosure>
+      )}
+
       {order.audit?.length > 0 && (
         <Disclosure title={`Recorded activity (${order.audit.length})`}>
           <ul className={styles.identifierList}>
@@ -331,12 +425,12 @@ function FulfilmentControls({ order, onAction, busy }) {
   const confirmed = order.orderState === 'confirmed';
   if (!confirmed || order.reconciliationRequired) return null;
   const actions = [];
-  if (state === 'unfulfilled') actions.push({ action: 'prepare', label: 'Mark processing' });
-  if (state === 'processing') actions.push({ action: 'pack', label: 'Mark packed' });
+  if (state === 'unfulfilled') actions.push({ action: 'prepare', label: 'Start Processing' });
+  if (state === 'processing') actions.push({ action: 'pack', label: 'Mark as Packed' });
   if (state === 'packed' || (order.sandbox && state === 'processing')) {
-    actions.push({ action: 'ship', label: 'Mark shipped', needsTracking: true });
+    actions.push({ action: 'ship', label: 'Mark as Shipped', needsTracking: true });
   }
-  if (state === 'shipped') actions.push({ action: 'deliver', label: 'Mark delivered' });
+  if (state === 'shipped') actions.push({ action: 'deliver', label: 'Mark as Delivered' });
   if (!actions.length) return null;
   return (
     <div className={styles.detailPanel} data-testid="fulfilment-controls">
@@ -367,6 +461,106 @@ function FulfilmentControls({ order, onAction, busy }) {
   );
 }
 
+function CancelControls({ order, onCancel, busy }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  if (!canAdminCancelOrder(order)) return null;
+  return (
+    <div className={styles.detailPanel} data-testid="cancel-controls">
+      <h2>Cancel order</h2>
+      <div className={styles.detailContent}>
+        {!open ? (
+          <button
+            type="button"
+            className={styles.inspect}
+            disabled={busy}
+            onClick={() => setOpen(true)}
+          >
+            Cancel Order
+          </button>
+        ) : (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const trimmed = reason.trim();
+              if (!trimmed) return;
+              onCancel(trimmed);
+            }}
+          >
+            <label>
+              Cancellation reason (required)
+              <textarea
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                rows={3}
+                required
+                maxLength={500}
+                disabled={busy}
+                style={{ display: 'block', width: '100%', marginTop: '0.5rem' }}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
+              <button type="submit" className={styles.inspect} disabled={busy || !reason.trim()}>
+                Confirm cancellation
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                disabled={busy}
+                onClick={() => {
+                  setOpen(false);
+                  setReason('');
+                }}
+              >
+                Keep order
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NoteControls({ onAdd, busy }) {
+  const [body, setBody] = useState('');
+  return (
+    <div className={styles.detailPanel} data-testid="note-controls">
+      <h2>Internal note</h2>
+      <div className={styles.detailContent}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const trimmed = body.trim();
+            if (!trimmed) return;
+            onAdd(trimmed).then(() => setBody(''));
+          }}
+        >
+          <label>
+            Add note
+            <textarea
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              rows={2}
+              maxLength={1000}
+              disabled={busy}
+              style={{ display: 'block', width: '100%', marginTop: '0.5rem' }}
+            />
+          </label>
+          <button
+            type="submit"
+            className={styles.inspect}
+            disabled={busy || !body.trim()}
+            style={{ marginTop: '0.75rem' }}
+          >
+            Save note
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 function OrderInspectionRoute({ id }) {
   const adapter = useOrdersAdapter();
   const adminPath = useAdminPath();
@@ -385,6 +579,39 @@ function OrderInspectionRoute({ id }) {
         reload();
       } catch (err) {
         setActionError(err?.message || 'Fulfilment update failed');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, id, reload],
+  );
+
+  const runCancel = useCallback(
+    async (reason) => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        await adapter.cancelOrder(id, reason);
+        reload();
+      } catch (err) {
+        setActionError(err?.message || 'Cancellation failed');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [adapter, id, reload],
+  );
+
+  const runNote = useCallback(
+    async (body) => {
+      setBusy(true);
+      setActionError(null);
+      try {
+        await adapter.addNote(id, body);
+        reload();
+      } catch (err) {
+        setActionError(err?.message || 'Could not save note');
+        throw err;
       } finally {
         setBusy(false);
       }
@@ -426,11 +653,15 @@ function OrderInspectionRoute({ id }) {
       ) : (
         <>
           <FulfilmentControls order={order} onAction={runFulfilment} busy={busy} />
+          <CancelControls order={order} onCancel={runCancel} busy={busy} />
+          <NoteControls onAdd={runNote} busy={busy} />
           {actionError && <OrderError message={actionError} onRetry={reload} />}
           <Inspection order={order} />
         </>
       )}
-      <p className={styles.privacy}>Customer contact and street lines remain protected on list views</p>
+      <p className={styles.privacy}>
+        List views hide street address and contact details. Detail views show them for fulfilment.
+      </p>
     </div>
   );
 }
