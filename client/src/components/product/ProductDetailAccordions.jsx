@@ -96,8 +96,8 @@ export default function ProductDetailAccordions({ detail, variant, selectionSumm
       </AccordionItem>
       <AccordionItem title="Delivery & Returns" headingLevel="h2">
         <p>
-          Delivery, packaging and returns terms are being finalised and will be published before
-          ordering opens.
+          Delivery and packaging details are confirmed by our team after you place a Pay Later
+          order.
         </p>
         <Link className={styles.inlineLink} to="/shipping-info">
           Delivery &amp; Packaging

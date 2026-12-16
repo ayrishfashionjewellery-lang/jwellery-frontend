@@ -46,7 +46,7 @@ export default function BagSummary({ resolved, variant = 'page', heading, childr
       <p className={styles.summaryNote}>
         {compact
           ? `${priceNote} Delivery, any taxes and the final total are not calculated yet.`
-          : `${priceNote} Delivery charges, any taxes and the final payable amount are not calculated in this preview and will be confirmed before payment.`}
+          : `${priceNote} Delivery and any taxes may be confirmed by our team for Pay Later orders before final collection.`}
       </p>
       {resolved.items?.some((item) => item.status === 'available' && item.demonstration) && (
         <p className={styles.summaryNote} role="note" data-testid="bag-demonstration-note">
