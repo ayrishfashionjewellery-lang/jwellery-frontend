@@ -100,6 +100,16 @@ export function useAccountResource(owner, load, reconcile) {
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
+  /** Resolves when the mutation queue is empty (including in-flight work). */
+  const whenIdle = useCallback(
+    () =>
+      queueRef.current.then(
+        () => undefined,
+        () => undefined,
+      ),
+    [],
+  );
+
   let status = 'idle';
   let data = null;
   let error = null;
@@ -113,5 +123,5 @@ export function useAccountResource(owner, load, reconcile) {
       status = 'ready';
     } else status = 'loading';
   }
-  return { status, data, error, retry, mutate, apply };
+  return { status, data, error, retry, mutate, apply, whenIdle };
 }

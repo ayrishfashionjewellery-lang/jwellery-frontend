@@ -56,7 +56,7 @@ describe('sticky View Bag bar', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/');
     const bar = await screen.findByTestId('sticky-view-bag');
-    expect(bar).toHaveAttribute('aria-label', 'View Bag, 3 pieces, ₹3,13,500');
+    expect(bar).toHaveAttribute('aria-label', 'Go to Bag, 3 pieces, ₹3,13,500');
     expect(screen.getByTestId('sticky-view-bag-count')).toHaveTextContent('3 pieces');
     expect(screen.getByTestId('sticky-view-bag-subtotal')).toHaveTextContent('₹3,13,500');
     await user.click(bar);
@@ -75,7 +75,7 @@ describe('sticky View Bag bar', () => {
     await user.click(screen.getByRole('radio', { name: '12' }));
     await user.click(screen.getByTestId('add-to-bag'));
     const bar = await screen.findByTestId('sticky-view-bag');
-    expect(bar).toHaveAttribute('aria-label', 'View Bag, 1 piece, ₹1,85,000');
+    expect(bar).toHaveAttribute('aria-label', 'Go to Bag, 1 piece, ₹1,85,000');
     expect(screen.getByTestId('bag-confirmation')).toHaveTextContent('Added to your bag');
     expect(screen.getAllByRole('button', { name: 'Bag, 1 items' }).length).toBeGreaterThan(0);
   });

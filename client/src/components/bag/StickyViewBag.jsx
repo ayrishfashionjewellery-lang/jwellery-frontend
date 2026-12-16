@@ -57,7 +57,7 @@ function usePresence(open, reduced) {
       return undefined;
     }
     setState('closed');
-    const timer = window.setTimeout(() => setMounted(false), 280);
+    const timer = window.setTimeout(() => setMounted(false), 180);
     return () => window.clearTimeout(timer);
   }, [open, reduced, mounted]);
 
@@ -74,7 +74,9 @@ export default function StickyViewBag() {
   const { resolved, accountPending } = useBagActions();
   const count = resolved.itemCount;
   const onShoppingPage = showStickyViewBag(pathname);
-  const hasItems = !accountPending && count > 0;
+  // Local bag count is the source of truth for visibility. Only the initial account cart
+  // load (or a hard error with no data) keeps the bar hidden — never a pending mutation.
+  const hasItems = count > 0 && !accountPending;
   const { mounted, state } = usePresence(hasItems, reduced);
   const previousCount = useRef(count);
   const [acknowledgement, setAcknowledgement] = useState(0);
@@ -118,7 +120,7 @@ export default function StickyViewBag() {
       ? formatPrice(resolved.subtotal)
       : null;
   const summary = pieces(count);
-  const label = priced ? `View Bag, ${summary}, ${priced}` : `View Bag, ${summary}`;
+  const label = priced ? `Go to Bag, ${summary}, ${priced}` : `Go to Bag, ${summary}`;
 
   return (
     <Link
@@ -147,7 +149,7 @@ export default function StickyViewBag() {
         )}
       </span>
       <span className={styles.action}>
-        View Bag
+        Go to Bag
         <Icon icon={ArrowRight} size={16} className={styles.arrow} />
       </span>
     </Link>

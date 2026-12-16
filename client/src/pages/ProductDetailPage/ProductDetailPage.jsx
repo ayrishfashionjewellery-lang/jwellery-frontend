@@ -206,6 +206,18 @@ function ProductDetailView({ detail }) {
       variantId: variant.id,
       options: variant.options,
       quantity: 1,
+      preview: {
+        unitPricePaise: variant.price,
+        availableQuantity: MAX_LINE_QUANTITY,
+        display: {
+          name: product.name,
+          slug: product.slug,
+          image: product.images?.[0]
+            ? { url: product.images[0].src, alt: product.images[0].alt ?? '' }
+            : null,
+        },
+        variantDescription: summary || undefined,
+      },
     });
     if (result.status === 'invalid') return;
     if (result.status === 'error') {
@@ -216,11 +228,22 @@ function ProductDetailView({ detail }) {
       });
       return;
     }
+    const confirmationKey = `${variant.id}-${Date.now()}`;
     setConfirmation({
-      key: `${variant.id}-${Date.now()}`,
+      key: confirmationKey,
       status: result.status,
       message: confirmationMessage(result, product, summary),
     });
+    if (result.sync) {
+      const synced = await result.sync;
+      if (synced?.status === 'error') {
+        setConfirmation({
+          key: `${confirmationKey}-error`,
+          status: 'limit',
+          message: describeCommerceError(synced.error, 'add this piece to your bag'),
+        });
+      }
+    }
   };
 
   const productPath = `/products/${product.slug}`;

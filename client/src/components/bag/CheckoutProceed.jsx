@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { signInPath } from '../../services/account/returnPath.js';
+import { describeCommerceError } from '../../services/commerce/messages.js';
 import { AUTH_STATUS, useOptionalAuth } from '../../state/authStore.js';
+import { useBag } from '../../state/bagStore.js';
 import Dialog from '../overlays/Dialog.jsx';
 import Button from '../ui/Button.jsx';
 
@@ -12,10 +14,12 @@ const CHECKOUT = { pathname: '/checkout' };
 
 /**
  * Shopping-bag checkout control. Guests keep the bag; continuing requires the existing customer
- * session. Signed-in customers go straight to checkout. Purchasing stays disabled there.
+ * session. Signed-in customers flush pending bag mutations, then go to checkout. Purchasing
+ * stays disabled there.
  */
 export default function CheckoutProceed({ ready, size, fullWidth = true, onNavigate }) {
   const auth = useOptionalAuth();
+  const bag = useBag();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -47,11 +51,36 @@ export default function CheckoutProceed({ ready, size, fullWidth = true, onNavig
     );
   }
 
+  const goCheckout = async () => {
+    setNotice('');
+    setChecking(true);
+    try {
+      const flushed = await bag.flushPending?.();
+      if (flushed && flushed.ok === false) {
+        setNotice(describeCommerceError(flushed.error, 'update your bag before checkout'));
+        return;
+      }
+      onNavigate?.();
+      navigate('/checkout');
+    } catch (error) {
+      setNotice(describeCommerceError(error, 'update your bag before checkout'));
+    } finally {
+      setChecking(false);
+    }
+  };
+
   if (signedIn) {
     return (
-      <Button to="/checkout" size={size} fullWidth={fullWidth} onClick={onNavigate}>
-        Proceed to Checkout
-      </Button>
+      <>
+        <Button size={size} fullWidth={fullWidth} loading={checking} onClick={goCheckout}>
+          Proceed to Checkout
+        </Button>
+        {notice && (
+          <p className={styles.notice} role="status">
+            {notice}
+          </p>
+        )}
+      </>
     );
   }
 

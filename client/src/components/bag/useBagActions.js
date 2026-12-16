@@ -62,26 +62,25 @@ export function useBagActions() {
     requestAnimationFrame(() => focusTargetRef.current?.focus({ preventScroll: true }));
   };
 
-  // Guest actions return booleans synchronously; account actions resolve after the server
-  // acknowledges (`true`) or refuses (`{ ok: false, error }`). The UI changes only on success.
+  // Guest actions are synchronous. Account actions paint optimistically and resolve when the
+  // background sync settles (`true`) or refuses (`{ ok: false, error }`).
   const changeQuantity = useCallback(
     async (item, quantity) => {
-      const result = await bag.updateQuantity(item.key, quantity);
-      if (result === true) announce(`Quantity of ${item.name} is now ${quantity}.`);
-      else if (result?.error) announce(describeCommerceError(result.error, 'change the quantity'));
+      const pending = bag.updateQuantity(item.key, quantity);
+      if (pending !== false) announce(`Quantity of ${item.name} is now ${quantity}.`);
+      const result = await pending;
+      if (result?.error) announce(describeCommerceError(result.error, 'change the quantity'));
     },
     [bag, announce],
   );
 
   const remove = useCallback(
     async (item) => {
+      // Optimistic remove paints immediately; announce now and reconcile if sync fails.
+      announce(`Removed ${item.name} from your bag.`);
+      restoreFocus();
       const result = await bag.removeItem(item.key);
-      if (result === true) {
-        announce(`Removed ${item.name} from your bag.`);
-        restoreFocus();
-      } else if (result?.error) {
-        announce(describeCommerceError(result.error, 'remove this piece'));
-      }
+      if (result?.error) announce(describeCommerceError(result.error, 'remove this piece'));
     },
     [bag, announce],
   );

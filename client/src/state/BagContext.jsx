@@ -26,8 +26,16 @@ import {
   serializeBag,
   setLineQuantity,
 } from './bagStore.js';
+import {
+  projectAddLine,
+  projectRemoveLine,
+  projectSetQuantity,
+  reconcileWithDesires,
+} from './optimisticCart.js';
 import { readWithMigration, writeStored } from './storage.js';
 import { useAccountMerge } from './useAccountMerge.js';
+
+const QUANTITY_COALESCE_MS = 200;
 
 function readInitialLines() {
   const { raw } = readWithMigration(BAG_STORAGE_KEY, {
@@ -50,10 +58,10 @@ const toLine = ({ productId, variantId, quantity }) => ({
  *
  * - **Guest** (signed out): the device bag in localStorage (`ayra:bag:v2`) — identity and
  *   quantity only, validated on read, followed across tabs. Unchanged from Phase 11.
- * - **Account** (customer signed in): the Phase 17 server bag (`/me/cart`) is the only source
- *   shown. It lives in memory for the current customer only and is dropped on sign-out, expiry
- *   or account switch. Mutations are acknowledged by the server before the UI changes
- *   (no optimistic quantities), queued in order, and stale responses are ignored.
+ * - **Account** (customer signed in): the Phase 17 server bag (`/me/cart`) is the source of
+ *   truth, shown through an optimistic local projection so add/remove/quantity updates paint
+ *   immediately. Network sync runs in the background (quantity changes coalesce ~200ms);
+ *   authoritative responses reconcile without letting a slower reply overwrite a newer desire.
  *
  * The guest bag stays on the device while signed in. After a sign-in in this tab it is merged
  * once with the retry-safe merge contract; only acknowledged quantities leave the device.
@@ -128,12 +136,29 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
     (options) => call(() => commerceApi.getCart(options)),
     [call, commerceApi],
   );
-  const account = useAccountResource(customerId, loadCart, carryCartDisplay);
+  const desiresRef = useRef(new Map());
+  const reconcileCart = useCallback((previous, next) => {
+    const carried = carryCartDisplay(previous, next);
+    return reconcileWithDesires(carried, desiresRef.current);
+  }, []);
+  const account = useAccountResource(customerId, loadCart, reconcileCart);
   const [busy, setBusy] = useState(() => new Set());
   const accountRef = useRef(account);
+  const qtyCoalesceRef = useRef(new Map());
+  const customerIdRef = useRef(customerId);
   useEffect(() => {
     accountRef.current = account;
   });
+  useEffect(() => {
+    customerIdRef.current = customerId;
+    if (!customerId) {
+      desiresRef.current.clear();
+      for (const entry of qtyCoalesceRef.current.values()) {
+        window.clearTimeout(entry.timer);
+      }
+      qtyCoalesceRef.current.clear();
+    }
+  }, [customerId]);
 
   const track = useCallback(async (variantId, task) => {
     setBusy((previous) => new Set(previous).add(variantId));
@@ -148,6 +173,18 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
     }
   }, []);
 
+  const paintOptimistic = useCallback((projected) => {
+    const owner = customerIdRef.current;
+    if (!owner || !projected) return;
+    accountRef.current.apply(owner, projected);
+  }, []);
+
+  const clearDesire = useCallback((variantId, quantity) => {
+    const current = desiresRef.current.get(variantId);
+    if (!current) return;
+    if (current.quantity === quantity) desiresRef.current.delete(variantId);
+  }, []);
+
   const serverQuantity = useCallback(
     (variantId) =>
       accountRef.current.data?.lines.find((line) => line.variantId === variantId)?.quantity ?? 0,
@@ -157,56 +194,152 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
 
   const addAccount = useCallback(
     async (item) => {
-      const { productId, variantId, quantity = 1 } = item;
+      const { productId, variantId, quantity = 1, preview = null } = item;
       if (!isValidIdentity(productId, variantId) || !isValidQuantity(quantity)) {
         return { status: 'invalid' };
       }
       const before = serverQuantity(variantId);
       if (before >= MAX_LINE_QUANTITY) return { status: 'limit', count: countOf() };
-      const outcome = await track(variantId, () =>
+      const addQty = Math.min(quantity, MAX_LINE_QUANTITY - before);
+      const { cart: projected, status: projectedStatus } = projectAddLine(
+        accountRef.current.data,
+        { productId, variantId, quantity: addQty },
+        preview,
+      );
+      if (projectedStatus === 'limit' || projectedStatus === 'invalid') {
+        return { status: projectedStatus, count: countOf() };
+      }
+      const desireQty = before + addQty;
+      const projectedLine = projected.lines.find((entry) => entry.variantId === variantId);
+      desiresRef.current.set(variantId, { quantity: desireQty, line: projectedLine });
+      paintOptimistic(projected);
+
+      const sync = track(variantId, () =>
         accountRef.current.mutate(() =>
           call(() =>
             commerceApi.addCartLine({
               productId,
               variantId,
-              quantity: Math.min(quantity, MAX_LINE_QUANTITY - before),
+              quantity: addQty,
             }),
           ),
         ),
-      );
-      if (!outcome.ok) return { status: 'error', error: outcome.error, count: countOf() };
-      const line = outcome.data.lines.find((entry) => entry.variantId === variantId);
+      ).then((outcome) => {
+        if (!outcome.ok) {
+          clearDesire(variantId, desireQty);
+          accountRef.current.retry();
+          return { status: 'error', error: outcome.error };
+        }
+        clearDesire(variantId, desireQty);
+        accountRef.current.apply(customerIdRef.current, outcome.data);
+        return { status: 'ok', data: outcome.data };
+      });
+
       return {
         status: before ? 'incremented' : 'added',
-        line: line && toLine(line),
-        count: countItems(outcome.data.lines),
+        line: projectedLine && toLine(projectedLine),
+        count: countItems(projected.lines),
+        sync,
       };
     },
-    [call, commerceApi, track, serverQuantity, countOf],
+    [call, commerceApi, track, serverQuantity, countOf, paintOptimistic, clearDesire],
+  );
+
+  const flushQuantity = useCallback(
+    (variantId) => {
+      const pending = qtyCoalesceRef.current.get(variantId);
+      if (!pending) return Promise.resolve(true);
+      window.clearTimeout(pending.timer);
+      qtyCoalesceRef.current.delete(variantId);
+      const target = pending.quantity;
+      const resolvers = pending.resolvers;
+      const run = track(variantId, () =>
+        accountRef.current.mutate(() => call(() => commerceApi.setCartQuantity(variantId, target))),
+      ).then((outcome) => {
+        const result = outcome.ok ? true : { ok: false, error: outcome.error };
+        if (outcome.ok) {
+          clearDesire(variantId, target);
+          accountRef.current.apply(customerIdRef.current, outcome.data);
+        } else {
+          clearDesire(variantId, target);
+          accountRef.current.retry();
+        }
+        for (const resolve of resolvers) resolve(result);
+        return result;
+      });
+      return run;
+    },
+    [call, commerceApi, track, clearDesire],
   );
 
   const updateAccount = useCallback(
     async (variantId, quantity) => {
       if (!isValidQuantity(quantity)) return false;
       const amount = Math.min(MAX_LINE_QUANTITY, quantity);
-      if (serverQuantity(variantId) === amount) return false;
-      const outcome = await track(variantId, () =>
-        accountRef.current.mutate(() => call(() => commerceApi.setCartQuantity(variantId, amount))),
-      );
-      return outcome.ok ? true : { ok: false, error: outcome.error };
+      if (serverQuantity(variantId) === amount && !desiresRef.current.has(variantId)) {
+        return false;
+      }
+      desiresRef.current.set(variantId, { quantity: amount });
+      paintOptimistic(projectSetQuantity(accountRef.current.data, variantId, amount));
+
+      return new Promise((resolve) => {
+        const existing = qtyCoalesceRef.current.get(variantId);
+        if (existing) {
+          window.clearTimeout(existing.timer);
+          existing.quantity = amount;
+          existing.resolvers.push(resolve);
+          existing.timer = window.setTimeout(() => {
+            void flushQuantity(variantId);
+          }, QUANTITY_COALESCE_MS);
+          return;
+        }
+        const entry = {
+          quantity: amount,
+          resolvers: [resolve],
+          timer: window.setTimeout(() => {
+            void flushQuantity(variantId);
+          }, QUANTITY_COALESCE_MS),
+        };
+        qtyCoalesceRef.current.set(variantId, entry);
+      });
     },
-    [call, commerceApi, track, serverQuantity],
+    [serverQuantity, paintOptimistic, flushQuantity],
   );
 
   const removeAccount = useCallback(
     async (variantId) => {
+      const coalesced = qtyCoalesceRef.current.get(variantId);
+      if (coalesced) {
+        window.clearTimeout(coalesced.timer);
+        qtyCoalesceRef.current.delete(variantId);
+        for (const resolve of coalesced.resolvers) resolve(true);
+      }
+      desiresRef.current.set(variantId, { quantity: 0 });
+      paintOptimistic(projectRemoveLine(accountRef.current.data, variantId));
+
       const outcome = await track(variantId, () =>
         accountRef.current.mutate(() => call(() => commerceApi.removeCartLine(variantId))),
       );
-      return outcome.ok ? true : { ok: false, error: outcome.error };
+      if (!outcome.ok) {
+        desiresRef.current.delete(variantId);
+        accountRef.current.retry();
+        return { ok: false, error: outcome.error };
+      }
+      desiresRef.current.delete(variantId);
+      accountRef.current.apply(customerIdRef.current, outcome.data);
+      return true;
     },
-    [call, commerceApi, track],
+    [call, commerceApi, track, paintOptimistic],
   );
+
+  const flushPending = useCallback(async () => {
+    const variants = [...qtyCoalesceRef.current.keys()];
+    const results = await Promise.all(variants.map((variantId) => flushQuantity(variantId)));
+    await accountRef.current.whenIdle();
+    const failed = results.find((result) => result && result.ok === false);
+    if (failed) return failed;
+    return { ok: true };
+  }, [flushQuantity]);
 
   /* ------------------------------------------------------------------- guest merge */
 
@@ -246,6 +379,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
         removeItem: removeGuest,
         updateQuantity: updateGuest,
         clearBag,
+        flushPending: async () => ({ ok: true }),
         busy,
         serverCart: null,
         merge: null,
@@ -265,6 +399,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
       updateQuantity: updateAccount,
       // Clearing the account bag is not offered by the storefront design.
       clearBag: () => false,
+      flushPending,
       busy,
       deviceLineCount: lines.length,
       merge,
@@ -281,6 +416,7 @@ export function BagProvider({ children, commerceApi = defaultCommerceApi }) {
     addAccount,
     removeAccount,
     updateAccount,
+    flushPending,
     busy,
     merge,
   ]);

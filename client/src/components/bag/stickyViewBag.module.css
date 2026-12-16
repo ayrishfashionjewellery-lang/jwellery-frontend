@@ -22,9 +22,9 @@
   opacity: 0;
   transform: translate3d(0, 0.75rem, 0);
   transition:
-    opacity 250ms var(--ease-editorial),
-    transform 280ms var(--ease-editorial),
-    inset-block-end 250ms var(--ease-editorial);
+    opacity 180ms var(--ease-editorial),
+    transform 180ms var(--ease-editorial),
+    inset-block-end 180ms var(--ease-editorial);
 }
 
 .bar[data-state='open'] {

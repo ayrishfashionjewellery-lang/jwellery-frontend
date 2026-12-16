@@ -139,6 +139,17 @@ export default function WishlistPage() {
       variantId: option.variant.id,
       options: option.variant.options,
       quantity: 1,
+      preview: {
+        unitPricePaise: option.variant.price,
+        display: {
+          name: product.name,
+          slug: product.slug,
+          image: product.images?.[0]
+            ? { url: product.images[0].src, alt: product.images[0].alt ?? '' }
+            : null,
+        },
+        variantDescription: option.summary || undefined,
+      },
     });
     if (result.status === 'invalid') return;
     if (result.status === 'error') {
@@ -153,6 +164,13 @@ export default function WishlistPage() {
           }.`;
     setMessage(text);
     setAdded({ id: product.id, text });
+    if (result.sync) {
+      const synced = await result.sync;
+      if (synced?.status === 'error') {
+        setMessage(describeCommerceError(synced.error, 'add this piece to your bag'));
+        setAdded(null);
+      }
+    }
   };
 
   return (
