@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -1189,9 +1190,7 @@ export default function SettingsPage() {
         <p>Store preferences, policies and launch readiness.</p>
       </header>
       <section className={styles.identity} aria-labelledby="settings-store-name">
-        <span className={styles.wordmark} aria-hidden="true">
-          {adminBrand.wordmark}
-        </span>
+        <BrandLogo variant="symbol" decorative className={styles.identitySymbol} />
         <div className={styles['store-summary']}>
           <h2 id="settings-store-name">
             {general.displayName || adminBrand.storeName}

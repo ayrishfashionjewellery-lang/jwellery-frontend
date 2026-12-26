@@ -67,7 +67,10 @@ describe('Phase 08 — Newsletter, Editorial Footer & Wordmark', () => {
     expect(screen.getByRole('contentinfo')).toBeTruthy();
     expect(screen.getByRole('navigation', { name: /Footer navigation/i })).toBeTruthy();
     expect(screen.queryByTestId('footer-mobile-accordions')).toBeNull();
-    expect(screen.getByTestId('footer-wordmark').textContent).toBe('AYRISH JEWELS');
+    expect(screen.getByTestId('footer-wordmark').querySelector('img')).toHaveAttribute(
+      'alt',
+      'AYRISH JEWELS',
+    );
     expect(screen.queryByRole('banner')).toBeNull();
   });
 

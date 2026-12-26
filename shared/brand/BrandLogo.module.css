@@ -1,0 +1,75 @@
+/* Intrinsic width/height attributes reserve the box before the image loads; each placement sets
+   one dimension and the other follows the artwork's own proportions. */
+.logo {
+  display: block;
+  flex: none;
+  max-inline-size: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.logo[data-brand-logo='header'] {
+  block-size: 3.25rem; /* 52 in the 60px phone row */
+  inline-size: auto;
+}
+
+@media (min-width: 768px) {
+  .logo[data-brand-logo='header'] {
+    block-size: 3.75rem; /* 60 in the 68px row */
+  }
+}
+
+.logo[data-brand-logo='checkout'] {
+  block-size: 3.25rem;
+  inline-size: auto;
+}
+
+@media (min-width: 768px) {
+  .logo[data-brand-logo='checkout'] {
+    block-size: 3.75rem;
+  }
+}
+
+.logo[data-brand-logo='drawer'] {
+  block-size: 3.5rem;
+  inline-size: auto;
+}
+
+.logo[data-brand-logo='footer'] {
+  inline-size: 13.75rem;
+  block-size: auto;
+}
+
+@media (min-width: 768px) {
+  .logo[data-brand-logo='footer'] {
+    inline-size: 20rem;
+  }
+}
+
+.logo[data-brand-logo='auth'],
+.logo[data-brand-logo='message'] {
+  inline-size: 9.375rem;
+  block-size: auto;
+}
+
+.logo[data-brand-logo='intro'] {
+  inline-size: min(62vw, 24rem);
+  block-size: auto;
+}
+
+@media (min-width: 768px) {
+  .logo[data-brand-logo='intro'] {
+    inline-size: min(38vw, 30rem);
+  }
+}
+
+.logo[data-brand-logo='adminSidebar'] {
+  inline-size: 6.875rem;
+  block-size: auto;
+}
+
+/* The symbol takes its width from the consumer (--brand-symbol-size). */
+.logo[data-brand-logo='symbol'] {
+  inline-size: var(--brand-symbol-size, 3rem);
+  block-size: auto;
+}

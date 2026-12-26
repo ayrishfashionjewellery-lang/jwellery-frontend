@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { LoadingState } from '../components/ui/StateBlocks.jsx';
@@ -16,6 +17,7 @@ export default function ProtectedRoute() {
   if (status === 'checking') {
     return (
       <main style={{ padding: '4rem 1.5rem' }}>
+        <BrandLogo variant="symbol" style={{ marginBlockEnd: '1.5rem', marginInline: 'auto' }} />
         <LoadingState label="Verifying administrator session…" />
       </main>
     );

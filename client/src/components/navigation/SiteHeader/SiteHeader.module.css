@@ -108,6 +108,6 @@
   }
 
   .header[data-compact='true'] .wordmark {
-    transform: scale(0.84);
+    transform: scale(0.77); /* 60px logo inside the 50px compact row */
   }
 }

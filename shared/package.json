@@ -14,7 +14,8 @@
     "./styles/accessibility.css": "./styles/accessibility.css",
     "./constants": "./constants/index.js",
     "./api": "./api/index.js",
-    "./commerce": "./commerce/orderJourney.js"
+    "./commerce": "./commerce/orderJourney.js",
+    "./brand": "./brand/index.js"
   },
   "scripts": {
     "test": "vitest run"

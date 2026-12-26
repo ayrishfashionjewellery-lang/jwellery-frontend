@@ -14,6 +14,9 @@ export const brand = Object.freeze({
   wordmark: 'AYRISH JEWELS',
   descriptor: '',
   website: 'https://ayrishjewels.com',
+  /** Stable public URLs (client/public/brand) for structured data and social cards. */
+  logoPath: '/brand/ayrish-jewels-logo.png',
+  shareImagePath: '/brand/ayrish-jewels-share.png',
   /** Appended to page titles: "Rings · Ayrish Jewels". */
   titleSeparator: ' · ',
   homeTitle: 'Ayrish Jewels',

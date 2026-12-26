@@ -1,8 +1,8 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { useId, useState } from 'react';
 import { ArrowRight, Heart, Plus, ShoppingBag, User } from 'lucide-react';
 import { Link } from 'react-router';
 
-import { brand } from '../../../config/brand.js';
 import { utilityNavigation } from '../../../config/navigation.js';
 import { AUTH_STATUS, useOptionalAuth } from '../../../state/authStore.js';
 import Drawer from '../../overlays/Drawer.jsx';
@@ -68,7 +68,7 @@ export default function MobileNavigation({ open, onClose, items }) {
       onClose={onClose}
       side="start"
       ariaLabel="Menu"
-      title={<span className={styles.wordmark}>{brand.wordmark}</span>}
+      title={<BrandLogo variant="drawer" />}
       width="min(26rem, 88vw)"
       className={styles.drawer}
       testId="mobile-navigation"

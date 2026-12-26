@@ -52,7 +52,7 @@ describe('dedicated checkout layout', () => {
     expect(screen.queryByTestId('footer-wordmark')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: /Footer navigation/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Ayrish Jewels, home/ })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Ayrish Jewels').tagName).toBe('SPAN');
+    expect(screen.getByRole('img', { name: 'AYRISH JEWELS' }).closest('a')).toBeNull();
     expect(screen.getByTestId('checkout-secure-label')).toHaveTextContent('Checkout');
     expect(screen.getByTestId('checkout-secure-label').closest('a')).toBeNull();
 

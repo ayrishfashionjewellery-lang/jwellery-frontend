@@ -32,6 +32,7 @@ export function organizationJsonLd(config = site) {
     '@id': `${url}#organization`,
     name: brand.name,
     url,
+    logo: absoluteUrl(brand.logoPath, config),
   };
 }
 

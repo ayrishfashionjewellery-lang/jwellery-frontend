@@ -70,7 +70,7 @@ test.describe('Phase 08 — Newsletter, Editorial Footer & Complete Homepage Aud
     await expect(section.getByRole('status')).toContainText('subscriptions are not connected yet');
   });
 
-  test('footer displays 4 desktop columns, oversized Marcellus wordmark, and mobile accordions', async ({
+  test('footer displays 4 desktop columns, the official logo band, and mobile accordions', async ({
     browser,
     baseURL,
   }, info) => {
@@ -89,16 +89,11 @@ test.describe('Phase 08 — Newsletter, Editorial Footer & Complete Homepage Aud
       const wordmark = footer.getByTestId('footer-wordmark');
       await wordmark.scrollIntoViewIfNeeded();
       await expect(wordmark).toHaveAttribute('data-revealed', 'true');
-      const style = await wordmark
-        .locator('div')
-        .first()
-        .evaluate((el) => {
-          const s = getComputedStyle(el);
-          return { family: s.fontFamily, weight: s.fontWeight, fontSize: parseFloat(s.fontSize) };
-        });
-      expect(style.family).toContain('Marcellus');
-      expect(style.weight).toBe('400');
-      expect(style.fontSize).toBeGreaterThan(150);
+      // The official artwork, loaded and undistorted (1068 × 696).
+      const logo = wordmark.getByRole('img', { name: 'AYRISH JEWELS' });
+      await expect.poll(() => logo.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+      const box = await logo.boundingBox();
+      expect(box.width / box.height).toBeCloseTo(1068 / 696, 1);
 
       await footer.getByRole('button', { name: /Back to top/i }).click();
       await expect

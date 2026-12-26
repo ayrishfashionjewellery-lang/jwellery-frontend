@@ -39,19 +39,15 @@
 }
 .identity {
   display: grid;
-  grid-template-columns: minmax(7.75rem, 11.5rem) minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 24px;
   background: var(--color-charcoal);
   color: var(--color-text-inverse);
   padding: 22px 24px;
 }
-.wordmark {
-  padding: 13px 15px 13px 0;
-  border-inline-end: 1px solid color-mix(in srgb, var(--color-text-inverse) 25%, transparent);
-  font: 400 0.95rem/1.2 var(--font-display);
-  letter-spacing: 0.08em;
-  color: var(--color-champagne);
+.identitySymbol {
+  --brand-symbol-size: 4rem;
 }
 .store-summary h2 {
   font: 400 22px/1.25 var(--font-display);
@@ -351,10 +347,8 @@
     gap: 10px 8px;
     padding: 14px;
   }
-  .wordmark {
-    padding: 0;
-    border: 0;
-    font-size: 0.95rem;
+  .identitySymbol {
+    --brand-symbol-size: 3rem;
   }
   .store-summary {
     grid-column: 1/-1;

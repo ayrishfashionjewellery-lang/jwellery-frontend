@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { ArrowUp } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router';
@@ -72,7 +73,12 @@ export default function SiteFooter({ config = footerConfig }) {
         <div className={styles.inner}>
           <div className={styles.upperGrid}>
             <div className={styles.houseSummary}>
-              <p className={styles.houseLabel}>{brand.name}</p>
+              <BrandLogo
+                variant="symbol"
+                decorative
+                loading="lazy"
+                className={styles.houseSymbol}
+              />
               <p className={styles.tagline}>{tagline}</p>
             </div>
 
@@ -124,10 +130,9 @@ export default function SiteFooter({ config = footerConfig }) {
               />
             </button>
           </div>
-
-          <FooterWordmark word={brand.wordmark} />
         </div>
       </Container>
+      <FooterWordmark />
     </footer>
   );
 }

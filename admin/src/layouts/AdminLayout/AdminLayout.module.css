@@ -61,12 +61,13 @@
   min-width: 0;
 }
 
-.wordmark {
-  max-inline-size: 9.5rem;
-  font-size: 0.8125rem;
-  letter-spacing: 0.08em;
-  line-height: 1.15;
-  color: var(--color-ivory);
+/* The logo's lettering is dark, so on the espresso rail it sits on an ivory plate. */
+.logoPlate {
+  display: grid;
+  justify-self: start;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-ivory);
 }
 
 .descriptor {
@@ -77,21 +78,8 @@
   color: var(--color-champagne);
 }
 
-.monogramBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 2.125rem;
-  block-size: 2.125rem;
-  border-radius: var(--radius-lg);
-  border: var(--border-width-hairline) solid rgb(182 155 105 / 45%);
-  background-color: rgb(250 248 243 / 7%);
-  color: var(--color-ivory);
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-size: 1.0625rem;
-  font-synthesis: none;
-  flex-shrink: 0;
+.railSymbol {
+  --brand-symbol-size: 2.5rem;
 }
 
 .collapseBtn,
@@ -293,20 +281,8 @@
   padding: 0.5rem;
 }
 
-.footerMonogram {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
-  border-radius: var(--radius-md);
-  border: var(--border-width-hairline) solid rgb(182 155 105 / 40%);
-  background-color: rgb(250 248 243 / 8%);
-  color: var(--color-champagne);
-  font-family: var(--font-display);
-  font-size: 0.875rem;
-  font-synthesis: none;
-  flex-shrink: 0;
+.footerSymbol {
+  --brand-symbol-size: 2rem;
 }
 
 .footerMeta {

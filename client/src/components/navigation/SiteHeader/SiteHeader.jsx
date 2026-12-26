@@ -51,7 +51,7 @@ export default function SiteHeader({ compact = false }) {
               <SearchTrigger showLabel expanded={searchOpen} onClick={() => setSearchOpen(true)} />
             </div>
             <div className={styles.centre}>
-              <BrandWordmark size="lg" className={styles.wordmark} />
+              <BrandWordmark className={styles.wordmark} />
             </div>
             <div className={styles.end}>
               <UtilityLinks counts={counts} onOpenBag={openBag} />
@@ -66,7 +66,7 @@ export default function SiteHeader({ compact = false }) {
             <SearchTrigger expanded={searchOpen} onClick={() => setSearchOpen(true)} />
           </div>
           <div className={styles.centre}>
-            <BrandWordmark size="md" />
+            <BrandWordmark />
           </div>
           <div className={styles.end}>
             <UtilityLinks ids={['wishlist', 'bag']} counts={counts} onOpenBag={openBag} />

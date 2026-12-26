@@ -27,7 +27,6 @@ const BRAND_TITLE = brand.name;
 const SEPARATOR = ' · ';
 const stubPath = () =>
   fileURLToPath(new URL('../src/data/mock/productionStub.js', import.meta.url));
-const HOME_IMAGE = 'src/assets/images/hero-campaign-video-desktop-poster.webp';
 
 export function excludeMockCatalogue() {
   return {
@@ -98,10 +97,7 @@ export function staticSeoPages(config) {
       if (!index || typeof index.source !== 'string' || !PLACEHOLDER.test(index.source)) {
         this.error('index.html must contain the <!-- seo:start --> … <!-- seo:end --> block');
       }
-      const homeAsset = Object.values(bundle).find((file) =>
-        (file.originalFileNames ?? []).some((name) => name.endsWith(HOME_IMAGE)),
-      );
-      const homeImage = homeAsset ? absoluteUrl(`/${homeAsset.fileName}`, config) : null;
+      const shareImage = absoluteUrl(brand.shareImagePath, config);
       const template = index.source;
       const page = (head) => template.replace(PLACEHOLDER, head.trimStart());
 
@@ -110,7 +106,7 @@ export function staticSeoPages(config) {
       // Homepage only. Client routes without a static file use spa.html, which has no canonical,
       // so a product URL is not statically canonicalised to the homepage.
       index.source = page(
-        headFor(home, config, homeImage, [organizationJsonLd(config), websiteJsonLd(config)]),
+        headFor(home, config, shareImage, [organizationJsonLd(config), websiteJsonLd(config)]),
       );
       const fallback = {
         title: null,
@@ -120,7 +116,7 @@ export function staticSeoPages(config) {
       this.emitFile({
         type: 'asset',
         fileName: 'spa.html',
-        source: page(headFor(fallback, config, homeImage)),
+        source: page(headFor(fallback, config, shareImage)),
       });
 
       for (const route of routes) {
@@ -128,7 +124,7 @@ export function staticSeoPages(config) {
         this.emitFile({
           type: 'asset',
           fileName: `${route.path.slice(1)}.html`,
-          source: page(headFor(route, config, null)),
+          source: page(headFor(route, config, shareImage)),
         });
       }
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robotsTxt(config) });

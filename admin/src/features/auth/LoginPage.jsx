@@ -1,3 +1,5 @@
+import { BrandLogo } from '@jewellery/shared/brand';
+import { adminPageTitle } from '../../config/brand.js';
 import { useEffect, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, Lock } from 'lucide-react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
@@ -7,7 +9,6 @@ import heroPortraitImage from '../../../../client/src/assets/images/hero-slide-0
 import curatedFlatlayImage from '../../../../client/src/assets/intro/intro-07.webp';
 import sculptedEarringsImage from '../../../../client/src/assets/occasions/occasion-celebrations.webp';
 import NoticeBanner from '../../components/ui/NoticeBanner.jsx';
-import { adminBrand, adminPageTitle } from '../../config/brand.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { joinAdminPath, useAdminBasePath } from '../../routes/adminPaths.js';
 import { countCodePoints } from '../../utils/formatters.js';
@@ -131,9 +132,7 @@ export default function LoginPage() {
       <div className={styles.shell}>
         <main id="login-card" className={styles.authPanel} tabIndex={-1}>
           <div className={styles.brandHeader}>
-            <span className={styles.wordmark} data-brand-mark="">
-              {adminBrand.wordmark}
-            </span>
+            <BrandLogo variant="auth" data-brand-mark="" />
           </div>
 
           <div className={styles.mobileBanner} aria-hidden="true">

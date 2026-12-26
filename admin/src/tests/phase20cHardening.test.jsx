@@ -127,7 +127,8 @@ describe('Phase 20C security, performance & accessibility hardening', () => {
     });
 
     expect(await screen.findByText('Unsafe Item')).toBeInTheDocument();
-    const imgs = document.querySelectorAll('img');
+    // The bundled brand logos in the chrome are not catalogue media.
+    const imgs = document.querySelectorAll('img:not([data-brand-logo])');
     expect(imgs).toHaveLength(1);
     expect(imgs[0]).toHaveAttribute('src', 'https://cdn.ayra.test/ring.webp');
   });

@@ -1,74 +1,12 @@
+/* Logo sizes live with the shared BrandLogo component; this is only the link box around it. */
 .wordmark {
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.3em;
-  color: var(--color-charcoal);
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-synthesis: none;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.mark {
-  /* Optical centring: trailing tracking would push the letters left of centre. */
-  margin-inline-end: calc(var(--wordmark-tracking) * -1);
-  letter-spacing: var(--wordmark-tracking);
-}
-
-.descriptor {
-  font-family: var(--font-body);
-  font-size: max(0.3em, 0.5625rem);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.32em;
-  margin-inline-end: -0.32em;
-  text-transform: uppercase;
-}
-
-/* The narrowest phones keep the wordmark alone so it never meets the header controls; the full
-   name stays in the link's accessible label. */
-@media (max-width: 359.98px) {
-  .descriptor {
-    display: none;
-  }
-}
-
-.wordmark[data-size='lg'] {
-  --wordmark-tracking: 0.12em;
-  font-size: clamp(1.35rem, 1rem + 1.25vw, 2.15rem);
-}
-
-.wordmark[data-size='md'] {
-  --wordmark-tracking: 0.04em;
-  font-size: clamp(0.8rem, 0.55rem + 1.6vw, 1.35rem);
-}
-
-.wordmark[data-size='sm'] {
-  --wordmark-tracking: 0.08em;
-  font-size: clamp(0.95rem, 0.85rem + 0.4vw, 1.15rem);
-}
-
-@media (min-width: 600px) {
-  .wordmark[data-size='md'] {
-    --wordmark-tracking: 0.08em;
-    font-size: clamp(1.25rem, 1rem + 1.2vw, 1.65rem);
-  }
-}
-
-/* The full wordmark is much longer than a four-letter mark. Tighten it before it meets the icons. */
-@media (max-width: 359.98px) {
-  .wordmark[data-size='md'] {
-    --wordmark-tracking: 0.01em;
-    font-size: 0.72rem;
-  }
-}
-
-.link {
-  text-decoration: none;
+  justify-content: center;
+  min-block-size: 2.75rem;
 }
 
 .link:focus-visible {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
-  outline-offset: var(--focus-ring-offset);
+  outline-offset: calc(var(--focus-ring-width) * -1);
 }

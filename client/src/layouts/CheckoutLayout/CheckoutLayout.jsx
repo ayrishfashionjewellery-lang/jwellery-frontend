@@ -24,7 +24,7 @@ export default function CheckoutLayout() {
           <span className={styles.backLabel}>Back to Bag</span>
         </Link>
         <div className={styles.brand}>
-          <BrandWordmark size="md" asLink={false} />
+          <BrandWordmark variant="checkout" asLink={false} />
         </div>
         <p className={styles.secure} data-testid="checkout-secure-label">
           <Icon icon={Lock} size={14} />

@@ -11,7 +11,7 @@
   --color-text-secondary: rgb(250 248 243 / 78%);
   --color-border-subtle: rgb(250 248 243 / 18%);
   --color-focus-ring: var(--color-ivory);
-  padding-block: clamp(3.5rem, 2.5rem + 3.5vw, 6rem) clamp(1.75rem, 1.25rem + 1.5vw, 3rem);
+  padding-block: clamp(3.5rem, 2.5rem + 3.5vw, 6rem) 0;
 }
 
 .inner {
@@ -32,15 +32,8 @@
   max-inline-size: 22rem;
 }
 
-.houseLabel {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-synthesis: none;
-  font-size: 0.875rem;
-  letter-spacing: 0.28em;
-  color: var(--color-champagne); /* 5.32:1 contrast on #302A24 */
-  text-transform: uppercase;
+.houseSymbol {
+  --brand-symbol-size: 3.5rem;
 }
 
 .tagline {
@@ -234,61 +227,23 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* ---- Oversized Animated Company Wordmark ---- */
+/* ---- Closing brand band ---- */
 .wordmarkBand {
-  position: relative;
-  padding-block-start: clamp(2rem, 1.5rem + 2vw, 3.5rem);
-  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  margin-block-start: clamp(1.75rem, 1.25rem + 1.5vw, 3rem);
+  padding-block: var(--space-8) calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+  padding-inline: var(--container-gutter);
+  background-color: var(--color-ivory);
 }
 
-.wordmarkBand::before {
-  content: '';
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  block-size: var(--border-width-hairline);
-  background-color: var(--color-border-subtle);
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 900ms var(--ease-editorial);
+.bandLogo {
+  opacity: 0;
+  transition: opacity 820ms var(--ease-editorial) 120ms;
 }
 
-.wordmarkBand[data-revealed='true']::before {
-  transform: scaleX(1);
-}
-
-.wordmark {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0;
-  inline-size: 100%;
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-synthesis: none;
-  font-size: clamp(1.05rem, 7.15vw, 6.5rem);
-  line-height: 0.9;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: rgb(250 248 243 / 92%);
-  user-select: none;
-}
-
-.glyphMask {
-  display: inline-block;
-  overflow: clip;
-  padding-block-end: 0.06em;
-  margin-block-end: -0.06em;
-}
-
-.glyph {
-  display: inline-block;
-  transform: translate3d(0, 108%, 0);
-  transition: transform 820ms var(--ease-editorial) calc(120ms + var(--glyph-index, 0) * 75ms);
-}
-
-.wordmarkBand[data-revealed='true'] .glyph {
-  transform: translate3d(0, 0, 0);
+.wordmarkBand[data-revealed='true'] .bandLogo {
+  opacity: 1;
 }
 
 /* Tablet & Desktop proportions */
@@ -313,17 +268,9 @@
   .legalLink,
   .topButton,
   .topButtonArrow,
-  .wordmarkBand::before,
-  .glyph {
+  .bandLogo {
+    opacity: 1;
     transition: none;
-  }
-
-  .wordmarkBand::before {
-    transform: none;
-  }
-
-  .glyph {
-    transform: none;
   }
 }
 
@@ -332,15 +279,10 @@
 :global([data-motion='reduced']) .legalLink,
 :global([data-motion='reduced']) .topButton,
 :global([data-motion='reduced']) .topButtonArrow,
-:global([data-motion='reduced']) .wordmarkBand::before,
-:global([data-motion='reduced']) .glyph {
+:global([data-motion='reduced']) .bandLogo {
   transition: none;
 }
 
-:global([data-motion='reduced']) .wordmarkBand::before {
-  transform: none;
-}
-
-:global([data-motion='reduced']) .glyph {
-  transform: none;
+:global([data-motion='reduced']) .bandLogo {
+  opacity: 1;
 }

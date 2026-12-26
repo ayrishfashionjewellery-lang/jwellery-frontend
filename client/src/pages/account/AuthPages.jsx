@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -70,6 +71,7 @@ function AuthShell({ name, title, intro, children, footer }) {
       <meta name="referrer" content="no-referrer" />
       <Container size="narrow">
         <div className={styles.authCard}>
+          <BrandLogo variant="auth" className={styles.authLogo} />
           <p className={styles.eyebrow}>Your account</p>
           <h1 className={styles.title}>{title}</h1>
           {intro && <p className={styles.lede}>{intro}</p>}

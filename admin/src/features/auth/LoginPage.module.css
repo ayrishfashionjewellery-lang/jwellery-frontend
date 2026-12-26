@@ -87,15 +87,6 @@
   justify-content: space-between;
 }
 
-.wordmark {
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-size: clamp(1rem, 2vw, 1.3rem);
-  letter-spacing: 0.1em;
-  line-height: 1.15;
-  color: var(--color-charcoal);
-}
-
 .mobileBanner {
   display: none;
 }

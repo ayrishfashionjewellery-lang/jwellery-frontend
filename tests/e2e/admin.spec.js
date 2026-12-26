@@ -28,7 +28,7 @@ test.describe('Ayrish Jewels administrator operations console', () => {
       await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
     }
 
-    await expect(page.locator('[data-brand-mark]')).toHaveText('AYRISH JEWELS');
+    await expect(page.locator('[data-brand-mark]')).toHaveAttribute('alt', 'AYRISH JEWELS');
     await expect(page.getByRole('heading', { level: 1, name: 'Welcome back.' })).toBeVisible();
     await expect(page.getByText(/Store Management/i)).toBeVisible();
     await expect(page.getByRole('link', { name: /register|sign up|create account/i })).toHaveCount(

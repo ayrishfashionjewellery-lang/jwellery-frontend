@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -11,7 +12,6 @@ import { Link } from 'react-router';
 
 import PageMeta from '../../components/seo/PageMeta.jsx';
 import Icon from '../../components/ui/Icon.jsx';
-import { brand } from '../../config/brand.js';
 import { ROBOTS_PRIVATE } from '../../config/site.js';
 
 import styles from './account.module.css';
@@ -54,9 +54,7 @@ export function AccountWelcome({ fullName }) {
     <header className={styles.welcome}>
       <div className={styles.welcomeTop}>
         <p className={styles.welcomeEyebrow}>Your personal space.</p>
-        <span className={styles.welcomeWordmark} aria-hidden="true">
-          {brand.wordmark}
-        </span>
+        <BrandLogo variant="symbol" decorative className={styles.welcomeSymbol} />
       </div>
       <div className={styles.welcomeBody}>
         <span className={styles.avatar} aria-hidden="true">

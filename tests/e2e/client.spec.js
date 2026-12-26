@@ -29,8 +29,8 @@ test.describe('customer storefront basics', () => {
 
   test('loads the real Marcellus and Inter fonts (not fallbacks)', async ({ page }) => {
     await page.goto('/');
-    // Browsers fetch a face only when text uses it. The storefront header uses Marcellus 400 and
-    // Inter 400/500; request 600 explicitly so its self-hosted file is verified too.
+    // Browsers fetch a face only when text uses it. Storefront headings use Marcellus 400 and the
+    // header Inter 400/500; request 600 explicitly so its self-hosted file is verified too.
     await page.evaluate(async () => {
       await document.fonts.load('600 16px Inter');
       await document.fonts.ready;
@@ -46,9 +46,9 @@ test.describe('customer storefront basics', () => {
       expect(loaded('Inter', weight), `Inter ${weight}`).toBe(true);
     }
 
+    // The header carries the logo artwork, so the live Marcellus text to check is the hero heading.
     const headingFont = await page
-      .getByRole('link', { name: 'Ayrish Jewels, home' })
-      .filter({ visible: true })
+      .getByRole('heading', { level: 1 })
       .evaluate((el) => getComputedStyle(el).fontFamily);
     expect(headingFont).toMatch(/^"?Marcellus"?,/);
     expect(await page.evaluate(() => document.fonts.check('400 16px Marcellus'))).toBe(true);

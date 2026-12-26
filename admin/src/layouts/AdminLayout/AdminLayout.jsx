@@ -1,3 +1,4 @@
+import { BrandLogo } from '@jewellery/shared/brand';
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
@@ -26,7 +27,6 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
-import { adminBrand } from '../../config/brand.js';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useBusinessAdapter } from '../../hooks/useBusinessAdapter.js';
 import { useCatalogueAdapter } from '../../hooks/useCatalogueAdapter.js';
@@ -477,7 +477,6 @@ export default function AdminLayout() {
   const displayName = administrator?.fullName || 'Store Owner';
   const roleLabel = administrator?.role || 'Administrator';
   const breadcrumbSegments = resolveBreadcrumbSegments(pathname, basePath);
-  const monogram = adminBrand.wordmark?.slice(0, 1) || 'A';
 
   return (
     <div className={`${styles.shell} ${railCollapsed ? styles.shellCollapsed : ''}`}>
@@ -500,14 +499,12 @@ export default function AdminLayout() {
       >
         <div className={styles.brandHeader}>
           {railCollapsed ? (
-            <span className={styles.monogramBadge} aria-label={adminBrand.wordmark}>
-              {monogram}
-            </span>
+            <BrandLogo variant="symbol" className={styles.railSymbol} />
           ) : (
             <div className={styles.brandIdentity}>
-              <div className={styles.wordmark} data-brand-mark="">
-                {adminBrand.wordmark}
-              </div>
+              <span className={styles.logoPlate}>
+                <BrandLogo variant="adminSidebar" data-brand-mark="" />
+              </span>
               <div className={styles.descriptor}>Store Atelier</div>
             </div>
           )}
@@ -638,9 +635,7 @@ export default function AdminLayout() {
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <span className={styles.footerMonogram} aria-hidden="true">
-            {monogram}
-          </span>
+          <BrandLogo variant="symbol" decorative className={styles.footerSymbol} />
           {!railCollapsed ? (
             <div className={styles.footerMeta}>
               <span className={styles.footerTitle}>Ayrish Jewels Admin</span>
