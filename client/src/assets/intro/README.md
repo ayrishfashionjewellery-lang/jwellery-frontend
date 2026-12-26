@@ -6,7 +6,14 @@
 > explicit owner approval. The one allowed change is dropping a higher-resolution
 > `intro-06.webp` in under the same name, which needs no code change.
 >
-> **Verified baseline:** 175 unit tests passed (shared 14, client 156, admin 5). 249 browser
+> **Final brand reveal replaced (2026-12-26, approved by the owner)** At the owner's
+> request the last stage is now the golden lotus blossom on plain Warm Ivory, ending in the official
+> logo (`src/components/LogoBlossom`, `src/config/logoBlossom.js`; see `docs/DECISIONS.md` ADR-040).
+> **The opening no longer uses slot 07 photography**: `intro-07*.webp` stay only because the admin
+> sign-in page uses `intro-07.webp`. Stages before it are unchanged and remain frozen. Text below
+> about slot 07 and the black wordmark records the earlier version.
+>
+> **Verified baseline (2026-12-10):** 175 unit tests passed (shared 14, client 156, admin 5). 249 browser
 > tests passed, 0 failed, 156 intentional skips (capture-only specs and tests for one viewport
 > only). Formatting, lint and production builds pass. Both original hero video SHA-256 checksums
 > are unchanged (desktop `a6ae6b3e…f1997`, mobile `3b50860e…f1184`). The hero video and its

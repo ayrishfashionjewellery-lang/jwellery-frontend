@@ -22,7 +22,7 @@ function devIntroMode() {
  * Pure decision, taken once when the homepage mounts:
  * - eligible: the session's first page load was the homepage and the opening has not run in this
  *   session (refresh, internal navigation, product/bag/wishlist pages never replay it);
- * - play: eligible and motion allowed (reduced motion bypasses it entirely);
+ * - play: the overlay is shown; still: reduced motion, so only the finished logo is shown, briefly;
  * - preset: config default, or DEV `?intro=reference`. DEV `?intro=replay|reference` force a replay.
  */
 export function decideOpening({ reduced, force = false } = {}) {
@@ -30,5 +30,5 @@ export function decideOpening({ reduced, force = false } = {}) {
   const preset = dev === 'reference' ? 'reference' : OPENING_TIMING.preset;
   const replay = dev === 'replay' || dev === 'reference';
   const eligible = force || replay || (!readSessionFlag(OPENING_SEEN_KEY) && landingPath() === '/');
-  return { eligible, play: eligible && !reduced, preset };
+  return { eligible, play: eligible, still: Boolean(reduced), preset };
 }

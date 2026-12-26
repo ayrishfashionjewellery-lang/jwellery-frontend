@@ -3,9 +3,9 @@ import { createPortal } from 'react-dom';
 
 import { openingExperience } from '../../config/openingExperience.js';
 import { useScrollLock } from '../../hooks/useScrollLock.js';
+import { LogoBlossom } from '../LogoBlossom/index.js';
 import { pushLayer, removeLayer } from '../overlays/layerStack.js';
 
-import IntroBrandReveal from './IntroBrandReveal.jsx';
 import IntroImageSequence from './IntroImageSequence.jsx';
 import styles from './OpeningExperience.module.css';
 import RollingCounter from './RollingCounter.jsx';
@@ -16,9 +16,17 @@ const getSiteHeader = () => document.querySelector('[data-testid="site-header"]'
 
 /**
  * The opening overlay itself: the reference choreography (GSAP) above the whole page.
+ * `still` (reduced motion) shows only the finished logo on the ivory.
  * Loaded on demand (its own chunk, with GSAP) only when the opening actually plays.
  */
-export default function OpeningOverlay({ preset, timeScale, onReveal, onHandover, onComplete }) {
+export default function OpeningOverlay({
+  preset,
+  still = false,
+  timeScale,
+  onReveal,
+  onHandover,
+  onComplete,
+}) {
   const config = openingExperience;
   const rootRef = useRef(null);
   const stageRef = useRef(null);
@@ -27,7 +35,7 @@ export default function OpeningOverlay({ preset, timeScale, onReveal, onHandover
   const readoutRef = useRef(null);
   const digitRefs = useRef([]);
   const imageRefs = useRef([]);
-  const charRefs = useRef([]);
+  const logoRef = useRef(null);
   const refs = useMemo(
     () => ({
       root: rootRef,
@@ -37,7 +45,7 @@ export default function OpeningOverlay({ preset, timeScale, onReveal, onHandover
       readout: readoutRef,
       digits: digitRefs,
       images: imageRefs,
-      chars: charRefs,
+      logo: logoRef,
     }),
     [],
   );
@@ -64,6 +72,7 @@ export default function OpeningOverlay({ preset, timeScale, onReveal, onHandover
   const { skip } = useOpeningTimeline({
     refs,
     preset,
+    still,
     timeScale,
     getHeader: getSiteHeader,
     onReveal,
@@ -91,28 +100,29 @@ export default function OpeningOverlay({ preset, timeScale, onReveal, onHandover
       aria-modal="true"
       aria-label={`${config.name} — opening`}
       data-testid="opening-experience"
-      data-preset={preset}
+      data-preset={still ? 'still' : preset}
     >
-      <div ref={stageRef} className={styles.stage} data-testid="opening-stage">
-        <IntroImageSequence
-          images={config.images}
-          imageRefs={imageRefs}
-          portraitQuery={config.portraitQuery}
-        />
-      </div>
-      <IntroBrandReveal
-        text={config.wordmark}
-        descriptor={config.descriptor}
-        tone={config.wordmarkTone}
-        charRefs={charRefs}
-      />
-      <div ref={preloaderRef} className={styles.preloader} aria-hidden="true">
-        <div ref={readoutRef} className={styles.readout}>
-          <p className={styles.label}>{config.label}</p>
-          <RollingCounter digitRefs={digitRefs} />
+      {!still && (
+        <div ref={stageRef} className={styles.stage} data-testid="opening-stage">
+          <IntroImageSequence
+            images={config.images}
+            imageRefs={imageRefs}
+            portraitQuery={config.portraitQuery}
+          />
         </div>
-        <div ref={barRef} className={styles.bar} data-testid="opening-progress" />
+      )}
+      <div className={styles.brand}>
+        <LogoBlossom ref={logoRef} still={still} />
       </div>
+      {!still && (
+        <div ref={preloaderRef} className={styles.preloader} aria-hidden="true">
+          <div ref={readoutRef} className={styles.readout}>
+            <p className={styles.label}>{config.label}</p>
+            <RollingCounter digitRefs={digitRefs} />
+          </div>
+          <div ref={barRef} className={styles.bar} data-testid="opening-progress" />
+        </div>
+      )}
       <button ref={skipRef} type="button" className={styles.skip} onClick={skip}>
         {config.skipLabel}
       </button>

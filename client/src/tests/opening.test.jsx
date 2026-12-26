@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,8 +12,9 @@ import {
   SLOT_DUE_EVENT,
   stagesFor,
 } from '../components/intro/useOpeningTimeline.js';
+import { BLOSSOM_TIMING, logoBlossom } from '../config/logoBlossom.js';
 import { REDUCED_MOTION_QUERY } from '../components/motion/motionContext.js';
-import { openingExperience, openingImages, OPENING_TIMING } from '../config/openingExperience.js';
+import { openingImages, OPENING_TIMING } from '../config/openingExperience.js';
 import { heroCampaigns } from '../config/heroCampaign.js';
 import { INTRO_SEEN_KEY } from '../hooks/useHeroEntrance.js';
 
@@ -52,7 +53,7 @@ beforeEach(() => {
 });
 
 describe('opening configuration', () => {
-  it('defines seven ordered slots; slot 07 falls back to a Warm Ivory surface, never a photograph', () => {
+  it('defines seven ordered slots; slot 07 is the plain ivory canvas, never a photograph', () => {
     expect(openingImages.map((slot) => slot.id)).toEqual([
       'intro-01',
       'intro-02',
@@ -64,15 +65,14 @@ describe('opening configuration', () => {
     ]);
     for (const slot of openingImages.slice(0, 6)) expect(slot.fallback.desktop).toBeTruthy();
     const last = openingImages[6];
-    expect(last.fallback).toBeNull(); // no dark photograph behind the black wordmark
+    expect(last.supplied).toBeNull();
+    expect(last.fallback).toBeNull();
     expect(last.surface).toBe('ivory');
     for (const slot of openingImages) {
       expect(slot.focal.desktop).toMatch(/%/);
       expect(slot.focal.mobile).toMatch(/%/);
       expect(slot.temporary).toBe(!slot.supplied);
     }
-    expect(openingExperience.wordmark).toBe('AYRISH JEWELS');
-    expect(openingExperience.descriptor).toBe('');
   });
 
   it('defaults to the cinematic preset and keeps the reference preset for comparison', () => {
@@ -80,6 +80,17 @@ describe('opening configuration', () => {
     expect(Object.keys(OPENING_TIMING.presets).sort()).toEqual(['cinematic', 'reference']);
   });
 });
+
+/** The parts LogoBlossom exposes, on detached elements (the flower itself is not drawn). */
+function logoParts(draw = null) {
+  const el = () => {
+    const node = document.createElement('div');
+    node.append(document.createElement('img'));
+    return node;
+  };
+  const names = ['logo', 'flower', 'canvas', 'art', 'wordmark', 'jewels', 'lineLeft', 'lineRight'];
+  return { ...Object.fromEntries(names.map((name) => [name, el()])), draw };
+}
 
 /** Builds the timeline for a preset on detached elements and indexes its tweens by role. */
 function buildFor(preset) {
@@ -91,7 +102,7 @@ function buildFor(preset) {
     preloader: el(),
     images: Array.from({ length: 7 }, el),
     stage: el(),
-    chars: Array.from({ length: 5 }, el),
+    logo: logoParts(),
     overlay: el(),
     header: el(),
   };
@@ -145,10 +156,9 @@ describe('reference preset', () => {
     ]);
     expect(parts.images[0].style.clipPath).toBe(CLIP_COLLAPSED);
     expect(on(parts.stage)).toMatchObject([{ at: 9, duration: 3, ease: 'power3.inOut' }]);
-    expect(on(parts.chars[0])).toMatchObject([
-      { at: 11, each: 1, stagger: 0.1, ease: 'power3.out' },
-    ]);
-    expect(tl.labels.handover).toBe(12.6);
+    // The logo blossom replaces the heading, once the last panel (9 + 6 × 0.25 + 1) has landed.
+    expect(tl.labels.brandReveal).toBeGreaterThanOrEqual(11.4);
+    expect(tl.labels.handover).toBeCloseTo(tl.labels.brandReveal + BLOSSOM_TIMING.end);
     tl.kill();
   });
 });
@@ -195,30 +205,25 @@ describe('cinematic preset (default)', () => {
     expect(zoom).toMatchObject({ at: reveal.at, ease: 'power3.inOut' });
     expect(zoom.duration).toBeCloseTo(4);
 
-    // E — black wordmark: 1–1.2s per character, 0.12–0.15s stagger, power3.out, directly on
-    // the photograph (no glow); then a 0.6–0.8s settled hold.
-    const [rise] = on(parts.chars[0]);
-    expect(rise.ease).toBe('power3.out');
-    expect(rise.each).toBeGreaterThanOrEqual(1);
-    expect(rise.each).toBeLessThanOrEqual(1.2);
-    expect(rise.stagger).toBeGreaterThanOrEqual(0.12);
-    expect(rise.stagger).toBeLessThanOrEqual(0.15);
-    expect(tl.labels.brandReveal).toBe(rise.at);
-    expect(tl.labels.brandHold).toBeCloseTo(end(rise));
-    const hold = tl.labels.frameExit - tl.labels.brandHold;
-    expect(hold).toBeGreaterThanOrEqual(0.6);
-    expect(hold).toBeLessThanOrEqual(0.8);
+    // E — the blossom starts as the ivory canvas finishes covering the last photograph, is
+    // complete before the frame leaves, and the finished logo rests.
+    const covered = reveal.at + 6 * reveal.stagger.each + reveal.each;
+    expect(Math.abs(tl.labels.brandReveal - covered)).toBeLessThan(0.15);
+    expect(tl.labels.frameExit - tl.labels.brandHold).toBeGreaterThanOrEqual(0.3);
+    // From the bud to the logo having left the screen: about 3.7s; the whole exit, about 4s.
+    expect(tl.labels.heroContent - tl.labels.brandReveal).toBeGreaterThanOrEqual(3.6);
+    expect(tl.labels.heroContent - tl.labels.brandReveal).toBeLessThanOrEqual(4.1);
 
-    // F — the whole frame slides fully left (xPercent 0 → -100) over 1.5–1.8s, power3.inOut,
-    // only after the wordmark has settled; the header lands by the time the frame is gone.
+    // F — the whole frame slides fully left (xPercent 0 → -100), power3.inOut,
+    // only after the logo has settled; the header lands by the time the frame is gone.
     const [exit] = on(parts.overlay);
     expect(exit).toMatchObject({
       at: tl.labels.frameExit,
       ease: 'power3.inOut',
       props: ['xPercent'],
     });
-    expect(exit.duration).toBeGreaterThanOrEqual(1.5);
-    expect(exit.duration).toBeLessThanOrEqual(1.8);
+    expect(exit.duration).toBeGreaterThanOrEqual(0.8);
+    expect(exit.duration).toBeLessThanOrEqual(1.1);
     expect(tl.labels.handover).toBe(tl.labels.frameExit);
     const [headerIn] = on(parts.header);
     expect(headerIn.at).toBeGreaterThan(exit.at);
@@ -254,7 +259,7 @@ describe('cinematic preset (default)', () => {
       preloader: el(),
       images: Array.from({ length: 7 }, el),
       stage: el(),
-      chars: Array.from({ length: 5 }, el),
+      logo: logoParts(),
       overlay: el(),
       header: null,
       onReveal: () => calls.push('reveal'),
@@ -302,14 +307,20 @@ describe('cinematic preset (default)', () => {
 });
 
 describe('opening decision', () => {
-  it('plays only on an eligible first homepage load with motion allowed', () => {
+  it('plays only on an eligible first homepage load', () => {
     expect(decideOpening({ reduced: false })).toMatchObject({ eligible: false, play: false });
     expect(decideOpening({ reduced: false, force: true })).toMatchObject({
       eligible: true,
       play: true,
       preset: 'cinematic',
     });
-    expect(decideOpening({ reduced: true, force: true })).toMatchObject({ play: false });
+    expect(decideOpening({ reduced: false, force: true }).still).toBe(false);
+    // Reduced motion: only the finished logo, briefly.
+    expect(decideOpening({ reduced: true, force: true })).toMatchObject({
+      play: true,
+      still: true,
+    });
+    expect(decideOpening({ reduced: true })).toMatchObject({ play: false });
   });
 
   it('never replays once seen in this session', () => {
@@ -325,8 +336,10 @@ describe('opening overlay', () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Skip intro' })).toHaveFocus();
     expect(screen.getByTestId('opening-counter')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByTestId('opening-wordmark').querySelectorAll('span')).toHaveLength(13);
-    expect(screen.queryByTestId('opening-descriptor')).not.toBeInTheDocument();
+    const logo = screen.getByTestId('logo-blossom');
+    expect(logo).toHaveAttribute('aria-hidden', 'true');
+    expect(logo).toHaveStyle({ visibility: 'hidden' }); // until the blossom begins
+    expect(logo.querySelectorAll('[data-part]')).toHaveLength(5);
     expect(document.querySelectorAll('[data-slot]')).toHaveLength(7);
     expect(document.body.style.overflow).toBe('hidden');
     expect(heroHeld()).toBe('true');
@@ -363,12 +376,18 @@ describe('opening overlay', () => {
     outside.remove();
   });
 
-  it('reduced motion bypasses the sequence', () => {
+  it('reduced motion shows only the finished logo, then reveals the site', async () => {
     setMediaQuery(REDUCED_MOTION_QUERY, true);
-    renderOpening();
-    expect(overlay()).not.toBeInTheDocument();
-    expect(screen.queryByTestId('opening-cover')).not.toBeInTheDocument();
+    await renderPlaying();
+    expect(overlay()).toHaveAttribute('data-preset', 'still');
+    expect(screen.getByTestId('logo-blossom').querySelector('canvas')).toBeNull();
+    expect(screen.queryByTestId('opening-counter')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot]')).toHaveLength(0);
+    const { fadeIn, hold, fadeOut } = logoBlossom.still;
+    expect(fadeIn + hold + fadeOut).toBeLessThanOrEqual(2);
+    await waitFor(() => expect(overlay()).not.toBeInTheDocument(), { timeout: 5000 });
     expect(heroHeld()).toBe('false');
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('a photograph that fails falls back, then to a tonal panel — never a broken image', async () => {
@@ -380,12 +399,9 @@ describe('opening overlay', () => {
     expect(slot.querySelector('img')).toBeNull();
   });
 
-  it('the final photograph falls straight to a plain Warm Ivory surface when it fails', async () => {
+  it('the final slot is a plain ivory canvas with no photograph to load', async () => {
     await renderPlaying();
     const slot = document.querySelector('[data-slot="intro-07"]');
-    expect(slot.dataset.source).toBe('supplied');
-    fireEvent.error(slot.querySelector('img'));
-    expect(slot.dataset.source).toBe('tonal');
     expect(slot.dataset.surface).toBe('ivory');
     expect(slot.querySelector('img')).toBeNull();
   });

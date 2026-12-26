@@ -1,7 +1,9 @@
 import { gsap } from 'gsap';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 
+import { logoBlossom } from '../../config/logoBlossom.js';
 import { OPENING_TIMING } from '../../config/openingExperience.js';
+import { buildLogoBlossomTimeline } from '../LogoBlossom/index.js';
 
 /** Clip-paths from the reference: collapsed on the right edge → revealed leftwards. */
 export const CLIP_COLLAPSED = 'polygon(100% 0%, 100% 0%, 100% 100%, 100% 100%)';
@@ -28,8 +30,8 @@ export function stagesFor(preset) {
  *   B  progress bar → 30%, → 100% while fading; the preloader is then hidden
  *   C  seven photographs reveal right → left (clip-path), staggered
  *   D  the composition scales 1 → 1.3 (the overlay only)
- *   E  brandReveal → brandHold: the black wordmark's characters rise through their mask, left
- *      to right, on the photograph's own light negative space; the settled wordmark then holds
+ *   E  brandReveal → brandHold: on a clean ivory canvas (slot 07) a closed lotus bud blossoms
+ *      into the official logo (components/LogoBlossom, its own timeline nested here); it then holds
  *   F  frameExit → heroReveal → heroContent → complete: the whole final frame slides off to
  *      the left (cinematic preset; the reference preset dissolves), uncovering the real hero
  *      already in place beneath it; the hero film starts as the last sliver leaves, its copy
@@ -46,18 +48,16 @@ export function buildOpeningTimeline({
   preloader,
   images,
   stage,
-  chars,
+  logo,
   overlay,
   header,
   onReveal,
   onHandover,
   stages = stagesFor('reference'),
 }) {
-  const { counter, bar: barSpec, images: reveal, zoom, wordmark, handover } = stages;
+  const { counter, bar: barSpec, images: reveal, zoom, blossom, handover } = stages;
   const [hundreds, tens, units] = digits;
   gsap.set(images, { clipPath: CLIP_COLLAPSED });
-  // y: 0 discards the CSS pre-hide transform GSAP would otherwise parse as a pixel offset.
-  gsap.set(chars, { y: 0, yPercent: 115 });
 
   const roll = (column, { at, duration }) =>
     tl.to(column, { y: () => rollDistance(column), duration, ease: counter.ease }, at);
@@ -124,26 +124,21 @@ export function buildOpeningTimeline({
     )
     .set(stage, { willChange: 'auto' }, zoom.at + zoom.duration);
 
-  // E — brand reveal: characters rise through the wordmark's mask, left to right, on the
-  // final photograph's light negative space. Then the settled wordmark holds before the frame leaves.
-  const riseEnd =
-    wordmark.at + wordmark.stagger * Math.max(chars.length - 1, 0) + wordmark.duration;
-  tl.addLabel('brandReveal', wordmark.at)
-    .set(chars, { willChange: 'transform' }, 'brandReveal')
-    .to(
-      chars,
-      { yPercent: 0, duration: wordmark.duration, ease: wordmark.ease, stagger: wordmark.stagger },
-      'brandReveal',
-    )
-    .set(chars, { willChange: 'auto' }, riseEnd);
-  tl.addLabel('brandHold', riseEnd);
+  // E — the golden lotus blossoms into the logo once the ivory canvas is clean, then rests.
+  // Hidden until then: the logo sits above the photographs.
+  const blossoming = buildLogoBlossomTimeline(logo);
+  gsap.set(logo.logo, { visibility: 'hidden' });
+  tl.addLabel('brandReveal', blossom.at)
+    .set(logo.logo, { visibility: 'visible' }, 'brandReveal')
+    .add(blossoming, 'brandReveal')
+    .addLabel('brandHold', blossom.at + blossoming.duration());
 
   // F — handover. 'frameExit' is also exposed as 'handover' (the stage both presets share).
-  const exitAt = riseEnd + handover.hold;
+  const exitAt = blossom.at + blossom.end;
   const exitEnd = exitAt + handover.exit.duration;
   tl.addLabel('frameExit', exitAt).addLabel('handover', exitAt);
   if (handover.exit.mode === 'slide') {
-    // The whole final frame — photograph, wordmark, background, skip — leaves to the
+    // The whole final frame — ivory, logo, skip — leaves to the
     // left as ONE composited layer; the real hero is uncovered beneath it from the right.
     tl.set(overlay, { willChange: 'transform' }, 'frameExit').to(
       overlay,
@@ -182,12 +177,27 @@ export function buildOpeningTimeline({
   return tl;
 }
 
+/**
+ * Reduced motion: no counter, photographs, blossom or slide. The finished logo fades in on the
+ * ivory, rests, and the overlay dissolves into the homepage.
+ */
+export function buildStillTimeline({ logo, overlay, still, onReveal, onHandover }) {
+  const out = still.fadeIn + still.hold;
+  return gsap
+    .timeline({ paused: true })
+    .fromTo(logo.logo, { opacity: 0 }, { opacity: 1, duration: still.fadeIn, ease: 'sine.out' }, 0)
+    .addLabel('heroReveal', out)
+    .call(() => onReveal?.(), [], 'heroReveal')
+    .to(overlay, { autoAlpha: 0, duration: still.fadeOut, ease: 'sine.inOut' }, out)
+    .call(() => onHandover?.(), [], out + still.fadeOut);
+}
+
 /** Longest the opening waits for its photographs to decode before it starts anyway. */
 export const DECODE_WAIT_MS = 1200;
 
 /**
  * Resolves when every <img> in `root` is decoded (or failed) and the web fonts are ready (the
- * counter's Inter, the wordmark's Marcellus: no swap mid-reveal), or after `ms` at most.
+ * counter's: no swap mid-roll), or after `ms` at most.
  */
 export function whenImagesReady(root, ms = DECODE_WAIT_MS) {
   const images = [...(root?.querySelectorAll('img') ?? [])];
@@ -212,6 +222,7 @@ export function whenImagesReady(root, ms = DECODE_WAIT_MS) {
 export function useOpeningTimeline({
   refs,
   preset,
+  still = false,
   timeScale: timeScaleOverride,
   getHeader,
   onReveal,
@@ -241,20 +252,26 @@ export function useOpeningTimeline({
     try {
       const root = refs.root.current;
       ctx = gsap.context(() => {
-        const tl = buildOpeningTimeline({
+        const shared = {
+          logo: refs.logo.current,
+          overlay: root,
+          onReveal: () => callbacks.current.onReveal?.(),
+          onHandover: () => callbacks.current.onHandover?.(),
+        };
+        const full = () => ({
+          ...shared,
           digits: refs.digits.current,
           bar: refs.bar.current,
           readout: refs.readout?.current ?? null,
           preloader: refs.preloader.current,
           images: refs.images.current.filter(Boolean),
           stage: refs.stage.current,
-          chars: refs.chars.current.filter(Boolean),
-          overlay: root,
           header: getHeader?.() ?? null,
-          onReveal: () => callbacks.current.onReveal?.(),
-          onHandover: () => callbacks.current.onHandover?.(),
           stages: stagesFor(preset),
         });
+        const tl = still
+          ? buildStillTimeline({ ...shared, still: logoBlossom.still })
+          : buildOpeningTimeline(full());
         const scale = timeScaleOverride ?? 1;
         tl.timeScale(scale);
         tl.eventCallback('onComplete', finish);
@@ -278,7 +295,7 @@ export function useOpeningTimeline({
       if (import.meta.env.DEV) delete window.__openingTimeline;
       ctx?.revert();
     };
-  }, [finish, getHeader, preset, refs, timeScaleOverride]);
+  }, [finish, getHeader, preset, refs, still, timeScaleOverride]);
 
   return { skip: finish, timelineRef };
 }

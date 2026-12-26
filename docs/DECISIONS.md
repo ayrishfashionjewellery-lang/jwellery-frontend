@@ -255,3 +255,14 @@ Format: context → decision → alternatives → consequences. Status values: A
   - Licence: GSAP "Standard no-charge licence" (gsap.com/standard-license), suitable for this commercial site; no Club plugins are used.
 - **Supersedes in part ADR-036:** when the opening plays, it is the session's brand introduction, so the hero's own first-visit veil does not run. The veil remains for sessions whose opening is not eligible (e.g. landing on another page first) and is unchanged otherwise.
 - **Consequences:** main JS +6.25 KB raw (+2.39 KB gzip; includes the timing presets); lazy chunk 77.26 KB (30.26 KB gzip) + 3.79 KB CSS, first-visit homepage only. No new library beyond GSAP.
+
+## ADR-040 The opening ends with the official logo blossoming (Accepted — approved by the owner)
+
+- **Context:** the owner asked for the final brand reveal (wordmark over a photograph) to become a closed golden lotus bud that opens into the official AYRISH JEWELS logo on plain ivory, with the supplied PNG as the only source of truth.
+- **Decision:**
+  - `components/LogoBlossom` draws the lotus with WebGL2. Each petal is two strokes measured from the supplied PNG (`scripts/logo-blossom/extract.py` generates `lotusGeometry.js` and the lossless cutout) and is bent, narrowed and shortened from its fixed root to form the bud. Fully open, the points are the measured edges of the logo; the drawing then crossfades to the artwork itself.
+  - AYRISH, JEWELS and the lines are windows onto that same cutout, never fonts or redrawn vectors.
+  - All durations, eases, staggers and bud shapes live in `config/logoBlossom.js`. The blossom is one GSAP timeline nested in the opening's.
+  - Without WebGL2 the lotus artwork is unveiled from its root. With reduced motion the finished logo fades in and out (previously the opening was bypassed).
+- **Amends ADR-039:** stage E is replaced and the exit is a 0.95s slide; stages A–D are unchanged. No new dependency.
+- **Consequences:** the `OpeningOverlay` chunk is 104.7 KB (41.5 KB gzip) and the logo cutout 181 KB, loaded only when the opening plays. The slot 07 photographs are no longer loaded by the storefront.

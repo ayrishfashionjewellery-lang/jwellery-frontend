@@ -2,6 +2,23 @@
 
 All notable changes to this project. Format based on Keep a Changelog.
 
+## [Unreleased] — Opening: golden lotus blossom (2026-12-26) — approved by the owner
+
+### Added
+
+- `components/LogoBlossom` and `config/logoBlossom.js`: a closed golden lotus opens into the official
+  AYRISH JEWELS logo (ADR-040); extraction script and source PNG in `client/scripts/logo-blossom/`.
+
+### Changed
+
+- The opening's final stage uses plain Warm Ivory instead of the slot 07 photograph, and its exit
+  takes 0.95s. Earlier stages are unchanged.
+- Reduced motion shows the finished logo with a short fade instead of bypassing the opening.
+
+### Removed
+
+- `components/intro/IntroBrandReveal.jsx` (the per-character wordmark).
+
 ## [Unreleased] — Phases 11–13 verification and backend contract handover (2026-12-11)
 
 ### Added

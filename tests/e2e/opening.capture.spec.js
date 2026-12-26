@@ -34,7 +34,8 @@ const MOBILE = { width: 390, height: 844 };
 const REFERENCE_FRAMES = [0.5, 3, 6, 7.5, 8.8, 9.6, 10.4, 11.2, 11.8, 12.4];
 /** Cinematic-preset key frames, one or more per stage (config/openingExperience.js). */
 const CINEMATIC_FRAMES = [
-  0.6, 1.8, 3.0, 4.3, 4.9, 5.6, 6.2, 6.6, 7.0, 7.4, 7.8, 8.2, 8.6, 9.0, 9.4, 9.9, 10.5, 10.9,
+  0.6, 1.8, 3.0, 4.3, 4.9, 5.6, 6.2, 6.6, 7.0, 7.4, 7.8, 8.2, 8.6, 9.0, 9.3, 9.6, 9.8, 10.0, 10.2,
+  10.5, 10.8, 11.1, 11.6, 12.2, 12.5,
 ];
 
 test.skip(process.env.CAPTURE !== '1', 'Set CAPTURE=1 to capture the opening recordings.');
@@ -234,7 +235,7 @@ test('6 · Skip intro', async () => {
   await chrome.close();
 });
 
-test('7 · reduced motion (no overlay)', async () => {
+test('7 · reduced motion (finished logo only)', async () => {
   const chrome = await launchChrome();
   await record(
     chrome,

@@ -51,7 +51,7 @@ test.describe('opening experience', () => {
   test('plays on the first homepage load, covers the site, then hands over to the hero', async ({
     page,
   }) => {
-    test.setTimeout(60_000); // the full ≈11.5s cinematic opening, then the hero entrance
+    test.setTimeout(60_000); // the full ≈12.8s cinematic opening, then the hero entrance
     await page.goto('/?hero-media=test');
     const dialog = page.getByRole('dialog', { name: /opening/ });
     await expect(dialog).toBeVisible();
@@ -66,13 +66,10 @@ test.describe('opening experience', () => {
     await expect(hero(page)).toHaveAttribute('data-held', 'true');
     expect(await videoTime(page)).toBe(0);
 
-    // Decorative counter and wordmark are hidden from assistive technology.
-    await expect(page.getByTestId('opening-wordmark').locator('..')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    await expect(page.getByTestId('opening-wordmark').locator('span')).toHaveCount(13);
-    await expect(page.getByTestId('opening-descriptor')).toHaveCount(0);
+    // The logo is decorative (the dialog carries the name) and waits, hidden, for its blossom.
+    const logo = page.getByTestId('logo-blossom');
+    await expect(logo).toHaveAttribute('aria-hidden', 'true');
+    await expect(logo).toBeHidden();
     await expect(page.locator('[data-slot]')).toHaveCount(7);
 
     // Every photograph is revealed right → left before the handover.
@@ -85,6 +82,15 @@ test.describe('opening experience', () => {
         { timeout: 12_000 },
       )
       .toEqual(Array(7).fill(REVEALED));
+
+    // On the clean ivory canvas the bud opens, then the official artwork takes over from it.
+    await expect(logo).toBeVisible();
+    await expect(page.locator('[data-slot="intro-07"] img')).toHaveCount(0);
+    await expect
+      .poll(() => logo.locator('[data-part="lotus"]').evaluate((n) => n.style.opacity), {
+        timeout: 6000,
+      })
+      .toBe('1');
 
     await expect(overlay(page)).toHaveCount(0, { timeout: 15_000 });
     await expectSiteRestored(page);
@@ -147,19 +153,42 @@ test.describe('opening experience', () => {
     await expect(hero(page)).toHaveAttribute('data-held', 'false');
   });
 
-  test('reduced motion bypasses the sequence entirely', async ({ page }) => {
+  test('reduced motion shows only the finished logo, briefly', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/?hero-media=test');
-    await expect(hero(page)).toBeVisible();
-    await expect(overlay(page)).toHaveCount(0);
-    await expect(hero(page)).toHaveAttribute('data-held', 'false');
+    await expect(overlay(page)).toHaveAttribute('data-preset', 'still');
+    await expect(page.getByTestId('logo-blossom')).toBeVisible();
+    await expect(page.getByTestId('logo-blossom').locator('canvas')).toHaveCount(0);
+    await expect(page.locator('[data-slot]')).toHaveCount(0);
+    await expect(overlay(page)).toHaveCount(0, { timeout: 6000 });
+    await expectSiteRestored(page);
+  });
+
+  test('the logo is centred and fully inside the viewport at every width', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'desktop-1440', 'Widths are swept in the desktop project.');
+    await page.goto('/?hero-media=test');
+    await expect(overlay(page)).toBeVisible();
+    for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+      const height = width < 768 ? 700 : 900;
+      await page.setViewportSize({ width, height });
+      const box = await page.getByTestId('logo-blossom').evaluate((node) => {
+        const { x, y, width: w, height: h } = node.getBoundingClientRect();
+        return { x, y, w, h };
+      });
+      expect(Math.abs(box.x + box.w / 2 - width / 2), `x at ${width}px`).toBeLessThan(1);
+      expect(Math.abs(box.y + box.h / 2 - height / 2), `y at ${width}px`).toBeLessThan(1);
+      expect(box.w, `width at ${width}px`).toBeLessThanOrEqual(width * 0.75);
+      expect(box.w / box.h).toBeCloseTo(1076 / 701, 2);
+    }
   });
 
   test('no layout shift, no horizontal overflow at any width while it plays', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1440', 'Widths are swept in the desktop project.');
-    test.setTimeout(200_000); // seven full plays of the ≈11.5s opening
+    test.setTimeout(200_000); // seven full plays of the ≈12.8s opening
     for (const width of [1920, 1440, 1280, 1024, 768, 390, 320]) {
       await page.setViewportSize({ width, height: width < 768 ? 800 : 900 });
       if (page.url().startsWith('http')) await page.evaluate(() => window.sessionStorage.clear());

@@ -1,0 +1,57 @@
+/*
+ * The official logo, assembled from one lossless cutout. Every part is the full artwork shown
+ * through its own window, so the parts cannot drift: together they are the supplied logo.
+ */
+.logo {
+  position: relative;
+  /* Never wider than the artwork needs, never cramped: 230px on a 320px phone, 704px on wide. */
+  inline-size: min(72vw, max(26rem, 36vw), 44rem, 100svh);
+  aspect-ratio: var(--logo-ratio);
+  user-select: none;
+}
+
+.part {
+  position: absolute;
+  inset: 0;
+  /* Its own layer throughout: an image joining or leaving one is resampled, a visible twitch. */
+  will-change: transform;
+}
+
+.part img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.flower {
+  position: absolute;
+  inset: 0;
+}
+
+.art {
+  clip-path: inset(0 0 46.2% 0);
+}
+
+/* Exactly the artwork's box, so both round to the same device pixels and coincide. */
+.canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.wordmark {
+  clip-path: inset(54.9% 0 18% 0);
+}
+
+.jewels {
+  clip-path: inset(86.6% 24.6% 0 23.9%);
+}
+
+.lineLeft {
+  clip-path: inset(91.6% 77.2% 5.7% 0);
+}
+
+.lineRight {
+  clip-path: inset(91.6% 0 5.7% 77.7%);
+}

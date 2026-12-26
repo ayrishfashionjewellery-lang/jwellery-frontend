@@ -45,7 +45,7 @@
   );
 }
 
-/* Slot 07's surface (the black wordmark's backdrop): plain Warm Ivory, no gradient. */
+/* Slot 07: the plain Warm Ivory canvas for the logo blossom, identical to the overlay. */
 .image[data-surface='ivory'] {
   background-color: var(--color-ivory);
 }
@@ -62,70 +62,14 @@
   object-position: var(--focal-desktop, center);
 }
 
-/* ---- Brand reveal (reference .header h1 + h1 span) ---- */
+/* ---- Brand reveal: the logo blossom, centred in the visible viewport ---- */
 .brand {
   position: absolute;
   inset: 0;
   z-index: 1;
   display: grid;
   place-items: center;
-  align-content: center;
-  row-gap: clamp(0.5rem, 1.4vw, 1.25rem);
-  padding-inline: clamp(0.75rem, 3vw, 2.5rem);
   pointer-events: none;
-}
-
-.wordmark {
-  display: flex;
-  justify-content: center;
-  max-inline-size: 100%;
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-regular);
-  font-synthesis: none;
-  font-size: clamp(1.2rem, 6.2vw, 6.5rem);
-  line-height: 1.05;
-  letter-spacing: 0.04em;
-  margin-inline-end: -0.04em; /* optical centring of the tracked caps */
-  text-transform: uppercase;
-  color: var(--color-ivory);
-  /* The reference's mask: characters rise from below into this clipped line. */
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-}
-
-/* Small descriptor beneath the wordmark: spaced capitals rising through their own mask. */
-.descriptor {
-  display: flex;
-  justify-content: center;
-  font-family: var(--font-body);
-  font-weight: var(--font-weight-medium);
-  font-size: clamp(0.75rem, 1.35vw, 1.375rem);
-  line-height: 1.3;
-  letter-spacing: 0.42em;
-  margin-inline-end: -0.42em;
-  text-transform: uppercase;
-  color: var(--color-ivory);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
-}
-
-.descriptor[data-tone='charcoal'] {
-  color: var(--color-charcoal);
-}
-
-.descriptor[data-tone='black'] {
-  color: #000;
-}
-
-.wordmark[data-tone='charcoal'] {
-  color: var(--color-charcoal);
-}
-
-.wordmark[data-tone='black'] {
-  color: #000;
-}
-
-.char {
-  display: inline-block;
-  transform: translateY(115%);
 }
 
 /* ---- Preloader (reference .pre-loader, .counter, .progress-bar) ---- */

@@ -255,13 +255,13 @@ not measure loading and nothing waits on it beyond a bounded image decode (≤ 1
 | B     | Bar → 30% (2s @7, `power4.inOut`), → 100% + fade (2s @8.5, `power3.out`), preloader hidden | Champagne Gold `#B69B69`, 4px (3px ≤ 900px); preloader 200% wide as reference |
 | C     | 7 images, clip-path right → left, 1s each, stagger 0.25, @9, `power4.inOut`                | Project photography (config slots, see `src/assets/intro/README.md`)          |
 | D     | Composition scales 1 → 1.3 (3s @9, `power3.inOut`)                                         | Overlay stage only; the site never scales                                     |
-| E     | Heading characters rise through a clipped line (1s, stagger 0.1 @11, `power3.out`)         | Brand wordmark (SIGMA, `config/brand.js`), Marcellus 400, ivory, no fade      |
-| F     | Reference nav drops from y −150 @11                                                        | @12.6: overlay fades, the **real** header enters from above; hero takes over  |
+| E     | Heading characters rise through a clipped line (1s, stagger 0.1 @11, `power3.out`)         | Golden lotus blossoms into the official logo on plain Warm Ivory (ADR-040)    |
+| F     | Reference nav drops from y −150 @11                                                        | The frame slides off to the left; the **real** header enters from above       |
 
 - **Background** Warm Ivory `#FAF8F3`; the reference's yellow, Montserrat and PP Neue World are not used.
 - **Label** "Welcome" (not "Loading": the counter is not progress).
 - **Presets** (`config/openingExperience.js`, one place, per stage — never a uniform
-  `timeScale`): `cinematic` (default, ≈10.3s to the exit, site fully revealed ≈11.6s) and
+  `timeScale`): `cinematic` (default, ≈11.85s to the exit, site fully revealed ≈12.8s) and
   `reference` (script.js verbatim, ≈13.6s). DEV: `?intro=reference`, `?intro=replay`.
 
   | Stage (cinematic) | Timing                                                                              |
@@ -270,21 +270,19 @@ not measure loading and nothing waits on it beyond a bounded image decode (≤ 1
   | B bar             | → 30% 4.4–5.35s, → 100% 5.35–6.6s (power3.inOut, no speed jump); fade 5.9–6.7s      |
   | C photographs     | from 5.85s: 1.1s each, 0.32s apart (power4.inOut), 3.0s in all                      |
   | D zoom            | 5.85–9.85s, 1 → 1.3 (power3.inOut)                                                  |
-  | E wordmark        | 8.3s: 1.0s per character, 0.12s apart (power3.out); settled hold 0.52s              |
-  | F exit / handover | 10.3s: overlay 1.0s (power2.inOut); header +0.15s, 1.1s; hero released at +0.4s     |
+  | E blossom         | 8.75s: bud, petals open, lotus rises; AYRISH +1.8s, JEWELS and lines +2.12s         |
+  | F exit / handover | 11.85s: frame slides left 0.95s (power3.inOut); header +0.25s, 0.7s; hero at −0.3s  |
 
 - **Rendering:** the bar scales from the right edge (`scaleX`) while the readout slides left by
   the same distance — the reference's width-driven push, without per-frame layout. The counter's
   rectangular mask is an overflow clip. `will-change` is applied only while a layer moves; a
   photograph fully covered by the next stops being painted. Start waits (≤1.2s) for image decode
   and web fonts.
-- **Handover:** the overlay's final photograph is the hero campaign's own frame (slot 7 fallback =
-  video posters); slide 1's media is already present beneath, so the overlay dissolves into the
-  same image as live video (starts at 0:00), the real header drops in and the hero copy enters.
-  Carousel autoplay, slide progress and the video are held until then.
+- **Handover:** the ivory frame, logo and skip button leave to the left as one, uncovering the
+  hero already in place beneath. Carousel autoplay, slide progress and the video are held until then.
 - **Skip:** "Skip intro" (Inter, top right, focused on open) and Escape stop at once.
-- **Reduced motion:** the sequence is bypassed entirely (no overlay, no cover).
-- **Photography:** seven slots, swapped by dropping files into `src/assets/intro/` (no code
+- **Reduced motion:** the finished logo only: fades in 0.45s, rests 0.9s, fades out 0.45s.
+- **Photography:** six slots (01–06), swapped by dropping files into `src/assets/intro/` (no code
   change). Current slots are TEMPORARY existing homepage photography.
 
 ## 8. Motion system (Phase 01)

@@ -35,9 +35,10 @@ function OpeningCover() {
 }
 
 /**
- * Homepage-only provider. Decides once (first homepage load of the session, motion allowed),
+ * Homepage-only provider. Decides once (first homepage load of the session),
  * lazy-loads and renders the opening overlay above everything (GSAP is downloaded only then), and tells the homepage when to hold and when to
- * take over (`active`). Reduced motion bypasses the sequence entirely.
+ * take over (`active`). With reduced motion the overlay
+ * shows only the finished logo, briefly, and dissolves.
  *
  * Phases: 'playing' (overlay owns the screen; hero holds) → 'revealing' (the frame is almost
  * off-screen: the hero film starts, its copy still holds) → 'handover' (frame gone: the hero copy
@@ -84,6 +85,7 @@ export default function OpeningExperience({ children, force = false, timeScale }
         <Suspense fallback={<OpeningCover />}>
           <OpeningOverlay
             preset={decision.preset}
+            still={decision.still}
             timeScale={timeScale}
             onReveal={onReveal}
             onHandover={onHandover}
